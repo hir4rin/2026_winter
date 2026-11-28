@@ -19,7 +19,7 @@ namespace
 
 	const char* const kItemNames[] =
 	{
-		"敵の種類", "敵の数", "敵の動き", "倒したら", "敵のHP", "敵の欠損", "自分のHP", "ゲージ",
+		"敵の種類", "敵の数", "敵の動き", "敵のHP", "敵の欠損", "自分のHP", "ゲージ",
 		"トレーニング終了",
 	};
 	//選択肢(TrainingManager::Settings の番号の順)//項目名と重ならないように4文字まで
@@ -28,7 +28,6 @@ namespace
 		{ "刀", "銃", "バズーカ", "混ぜる", "ボス" },
 		{ "1体", "3体", "5体" },
 		{ "立つだけ", "ガード", "攻撃する", "通常" },
-		{ "出し直す", "そのまま" },
 		{ "通常", "無限" },
 		{ "通常", "必ず欠損", "欠損なし" },
 		{ "無限", "通常" },
@@ -39,7 +38,6 @@ namespace
 		"練習する相手。混ぜるは刀・銃・バズーカを順に出す。ボスはキングメックを広場の真ん中に1体だけ出す。",
 		"同時に出す数。1体は円の真ん中、3体はこちらに開いた弧、5体は円の上に並べる。",
 		"",//敵の動きは選んでいる値ごとに変える(kAiHelps)
-		"出し直すなら、倒した敵を1秒後に同じ場所へ同じ種類で出す。",
 		"無限にすると倒れないので、長いコンボを試せる。",
 		"通常は技ごとの確率で腕が取れる。必ず欠損は攻撃が通るとすぐ取れる(確殺の練習)。ボスは対象外。",
 		"無限なら敵の攻撃を受けても減らない。",
@@ -93,7 +91,6 @@ int* TrainingMenuScene::ValueOf(TrainingManager::Settings& settings, MenuItem it
 	case MenuItem::EnemyType: return &settings.enemyType;
 	case MenuItem::EnemyCount: return &settings.enemyCount;
 	case MenuItem::EnemyAi: return &settings.enemyAi;
-	case MenuItem::Respawn: return &settings.respawn;
 	case MenuItem::EnemyHp: return &settings.enemyHp;
 	case MenuItem::PartBreak: return &settings.partBreak;
 	case MenuItem::PlayerHp: return &settings.playerHp;

@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スキルのボタンUI 色と飾り</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#141217;color:#ddd;font-family:"游明朝","Yu Mincho",serif}
+header{padding:8px 16px;border-bottom:1px solid #333}
+header h1{font-size:16px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;margin:4px 0;font-size:13px}
+.row>b{width:84px;color:#aaa;font-weight:normal}
+button.tab{background:#222;color:#ccc;border:1px solid #444;padding:3px 8px;cursor:pointer;font-family:inherit;font-size:12.5px}
+button.tab.on{background:#8a1a24;color:#fff;border-color:#dc3a48}
+label.ex{background:#1d1b21;border:1px solid #333;padding:2px 7px;cursor:pointer}
+label.ex.on{border-color:#dc3a48;color:#fff}
+main{padding:12px 16px}
+.top{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
+@media (max-width:1000px){.top{grid-template-columns:1fr 1fr}.top .full{grid-column:1/-1}}
+.panel h3{font-size:13px;margin:0 0 4px;color:#bbb;font-weight:normal}
+.full .frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:url(bg_game.jpg) center/cover}
+.stage svg{position:absolute}
+.crop{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:url(bg_game.jpg) no-repeat}
+.crop svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.desc{font-size:12.5px;color:#aaa;line-height:1.7;margin-top:8px}
+.sheet h2{font-size:14px;margin:16px 0 8px}
+.sgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.scell{background:#1b191f;padding:6px;border:1px solid #2a2830;cursor:pointer}
+.scell.on{border-color:#dc3a48}
+.scell .pair{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.scell h4{font-size:12.5px;margin:2px 0 4px;font-weight:normal}
+.scell p{font-size:11.5px;color:#999;margin:4px 0 0;line-height:1.5}
+.sw{display:inline-block;width:12px;height:12px;border:1px solid #000;vertical-align:-2px;margin-right:1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>スキルのボタンUI ─ 色づかいと追加のオブジェクト(形は C2・B6・D1・O4、左下)</h1>
+  <div class="row"><b>色</b><span id="rK"></span></div>
+  <div class="row"><b>追加の物</b><span id="rE" style="display:flex;flex-wrap:wrap;gap:5px"></span></div>
+  <div class="row"><b>操作</b>
+    <label>スキルゲージ <input type="range" id="gauge" min="0" max="100" value="55"> <span id="gv"></span></label>
+    <button class="tab" id="fill">ゲージを0からためる(たまる瞬間を見る)</button>
+    <label>弱スキルの段 <input type="range" id="step" min="0" max="3" value="1"></label>
+    <label><input type="checkbox" id="lbFull" checked> 左の画面を LB 中にする</label>
+  </div>
+</header>
+<main>
+  <div class="top">
+    <div class="panel full"><h3>ゲームの大きさ(1280×720)</h3><div class="frame"><div class="stage" id="stage"></div></div></div>
+    <div class="panel"><h3>普段(拡大)</h3><div class="crop" id="cropN"></div></div>
+    <div class="panel"><h3>LB を押している間(拡大)</h3><div class="crop" id="cropL"></div></div>
+  </div>
+  <div class="desc" id="desc"></div>
+  <div class="sheet"><h2>色を並べる(追加の物は今の選び方のまま。クリックで選ぶ)</h2><div class="sgrid" id="sheet"></div></div>
+</main>
+
+<script>
+const COST=20, WN="閃", HN="昇", WNAME="瞬閃", HNAME="昇月"; // 名前は仮
+const IMG={X:"../../2026_winter/data/UI/button/X.png",Y:"../../2026_winter/data/UI/button/Y.png",A:"../../2026_winter/data/UI/button/A.png",B:"../../2026_winter/data/UI/button/B.png",LB:"../../2026_winter/data/UI/button/LB.png"};
+
+/* ---------- 色 ----------
+ plate=板の地, plateA=板の濃さ, line=線・縁, metal=鋲の縁・家紋, accent=鋲・印, card=札の地, glyph=札の字, label=普段の字, glow=光 */
+const PAL={
+ K1:{name:"K1 今のまま(銀＋赤)",desc:"細部のモックの色。黒い板・白銀の線・赤い鋲と字。",plate:"#08060a",plateA:.5,line:"#d8dde6",metal:"#d8dde6",accent:"#dc3a48",card:"#08060a",glyph:"#e8303f",label:"#eeeeee",glow:"#ff4455"},
+ K2:{name:"K2 HUDの静脈血と白銀",desc:"HUDのHPと同じ3段の赤(暗 #8a1a24・中 #dc3a48・つや #ff9aa4)。板にも暗い赤を少し混ぜて、HUDと同じ持ち物に見せる。",plate:"#1a0609",plateA:.62,line:"#c9ced8",metal:"#e6eaf0",accent:"#dc3a48",card:"#2a080d",glyph:"#ff9aa4",label:"#f2e8ea",glow:"#ff9aa4"},
+ K3:{name:"K3 墨と朱",desc:"板は墨の黒、線は生成りの白、赤は朱(橙寄り)。筆・印の和の感じ。",plate:"#050403",plateA:.7,line:"#e6dcc6",metal:"#e6dcc6",accent:"#e2452c",card:"#050403",glyph:"#ef5a3a",label:"#efe6d2",glow:"#ff7a50"},
+ K4:{name:"K4 黒漆と金",desc:"銀を金にした黒漆の拵え。赤は深い赤。豪華・重い。",plate:"#070506",plateA:.62,line:"#c9a45a",metal:"#e2c27a",accent:"#a3121f",card:"#0b0607",glyph:"#e7c77e",label:"#f1e2bf",glow:"#ffd27a"},
+ K5:{name:"K5 白銀だけ(赤は合図)",desc:"普段は白と灰だけ。赤は『スキルが使える』ときの鋲・字だけに使うので、使えるかどうかが色で分かる。",plate:"#0a0a0c",plateA:.55,line:"#b8bdc6",metal:"#eef1f5",accent:"#dc3a48",card:"#0a0a0c",glyph:"#ffffff",label:"#e6e8ec",glow:"#ffffff",redOnlyReady:true},
+ K6:{name:"K6 紺と赤",desc:"板を必殺技ゲージの縄と同じ紺に。左上の必殺技ゲージの青とつながる。",plate:"#0d1430",plateA:.62,line:"#a9b8dd",metal:"#d8e0f2",accent:"#dc3a48",card:"#0d1430",glyph:"#ff6070",label:"#e6ecfa",glow:"#7aa2ff"},
+ K7:{name:"K7 血の黒赤",desc:"板が暗い赤、線は黒、字は明るい赤。全体が血の色で、一番荒々しい。",plate:"#3a070d",plateA:.62,line:"#0c0204",metal:"#c9ced8",accent:"#ff3b4d",card:"#1c0306",glyph:"#ff4a5a",label:"#ffd8dc",glow:"#ff3b4d"},
+ K8:{name:"K8 和紙の白",desc:"板を明るい和紙の色にして黒い字。暗い画面でも白い敵の上でも形が分かる(重さは一番軽い)。",plate:"#e9e1cf",plateA:.82,line:"#3a2a22",metal:"#3a2a22",accent:"#c4202e",card:"#efe7d6",glyph:"#1a1210",label:"#ffffff",glow:"#ffffff",light:true},
+};
+/* ---------- 追加の物 ---------- */
+const EXTRAS={
+ ink:{name:"墨のにじみ",desc:"十字の後ろに大きな墨のにじみ。白い敵の上でも読める。"},
+ edge:{name:"板の縁をゲージが走る",desc:"X・Y の板(LB 中は札)の縁に、1回分のゲージがたまっていく線。たまると縁が光る。"},
+ count:{name:"使える回数の印",desc:"右上の斜めに、今のゲージで使える回数(20ごと)を小さな菱形で並べる。"},
+ ready:{name:"使えるときの赤い印",desc:"普段の X・Y の板の外の角に赤い小さな菱形。使えるときだけ灯って、ゆっくり脈打つ。"},
+ flash:{name:"たまった瞬間の光",desc:"ゲージが1回分に届いた瞬間、X・Y の板が白く光って輪が広がる。"},
+ name:{name:"技名",desc:"LB 中、札の外に小さく技名(仮「瞬閃」「昇月」)。"},
+ veil:{name:"足りない分の暗い幕",desc:"LB 中、ゲージが足りない札は下から暗い幕。幕の高さ=足りない分。"},
+ tassel:{name:"下の房",desc:"A の板の下の角から赤い房が垂れる(HUDの房と同じ)。"},
+ lbplate:{name:"LB の板",desc:"十字の左上に LB だけの小さな菱形の板。普段は暗く、押すと光る(LB で替わることを普段から見せる)。"},
+};
+const S={K:"K7",ex:new Set(["edge","ready","flash","veil","lbplate"]),gauge:55,step:1,lbFull:true,flashAt:-999,filling:false};
+
+const CX=130, CY=130, DD=62;
+const POS={Y:[CX,CY-DD],X:[CX-DD,CY],B:[CX+DD,CY],A:[CX,CY+DD]};
+const dia=(h)=>`M0 ${-h} L${h} 0 L0 ${h} L${-h} 0Z`;
+const kanji=(x,y,k,c,size,stroke)=>`<text x="${x}" y="${y+size*.36}" text-anchor="middle" font-size="${size}" font-family="KSO黒龍爽,游明朝,serif" font-weight="bold" fill="${c}" stroke="${stroke||'rgba(0,0,0,.55)'}" stroke-width="1.2" style="paint-order:stroke">${k}</text>`;
+const hexA=(hex,a)=>{const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+let T=0; // 時間(フレーム)
+
+function crossSvg(lb,P,ex){
+  const ok=S.gauge>=COST, rate=Math.min(S.gauge/COST,1), shadow=P.light?'rgba(255,255,255,.5)':'rgba(0,0,0,.55)';
+  const acc=(P.redOnlyReady&&!ok)?"#777":P.accent;
+  const flashAge=T-S.flashAt, flash=ex.has("flash")&&flashAge>=0&&flashAge<30 ? 1-flashAge/30 : 0;
+  let h=`<defs><filter id="ink" x="-30%" y="-30%" width="160%" height="160%"><feTurbulence baseFrequency=".035" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="26"/><feGaussianBlur stdDeviation="4"/></filter>
+   <filter id="lbg"><feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="${P.glow}"/></filter>
+   <filter id="gl"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+  const g=(s)=>`<g transform="translate(${CX},${CY})">${s}</g>`;
+  if(ex.has("ink")) h+=g(`<ellipse rx="112" ry="108" fill="rgba(0,0,0,.6)" filter="url(#ink)"/>`);
+  // B6 四つの菱形の板
+  for(const k of ["Y","X","B","A"]){
+    const [x,y]=POS[k], sk=k==="X"||k==="Y";
+    h+=`<path transform="translate(${x},${y})" d="${dia(44)}" fill="${hexA(P.plate,P.plateA)}" stroke="${hexA(P.line,.55)}" stroke-width="1.3"/>`;
+    if(sk&&!lb&&flash>0) h+=`<path transform="translate(${x},${y})" d="${dia(44)}" fill="${hexA(P.glow,.5*flash)}"/>`+
+      `<path transform="translate(${x},${y}) scale(${1+.6*(1-flash)})" d="${dia(44)}" fill="none" stroke="${P.glow}" stroke-opacity="${flash}" stroke-width="2"/>`;
+    if(sk&&!lb&&ex.has("edge")) h+=edgeGauge(x,y,44,rate,ok,P);
+    if(sk&&!lb&&ex.has("ready")){
+      const pulse=ok? .65+.35*Math.sin(T/18):0, [ox,oy]=k==="X"?[x-44,y]:[x,y-44];
+      h+=`<path transform="translate(${ox},${oy})" d="${dia(5.5)}" fill="${ok?P.accent:'#333'}" stroke="${P.metal}" stroke-width="1" opacity="${ok?pulse:.7}" ${ok?'filter="url(#gl)"':''}/>`;
+    }
+  }
+  // D1 斜めの銀線
+  h+=g([45,135,225,315].map(a=>`<line transform="rotate(${a})" x1="32" y1="0" x2="82" y2="0" stroke="${hexA(P.line,.55)}" stroke-width="1.2"/>`).join(""));
+  if(ex.has("tassel")){
+    const [x,y]=POS.A, sway=Math.sin(T/40)*3;
+    h+=`<path d="M${x} ${y+44} C${x+2} ${y+52} ${x+sway} ${y+56} ${x+sway} ${y+60}" fill="none" stroke="${P.accent}" stroke-width="2"/>
+      <circle cx="${x+sway}" cy="${y+61}" r="3" fill="${P.accent}" stroke="${P.metal}" stroke-width=".8"/>`;
+  }
+  if(ex.has("count")){
+    const n=Math.floor(S.gauge/COST);
+    for(let i=0;i<5;i++){const x=184+i*11, y=34; // 右上の空き(LB の板と重ならない所)
+      h+=`<path transform="translate(${x},${y})" d="${dia(4.2)}" fill="${i<n?P.accent:'rgba(0,0,0,.5)'}" stroke="${hexA(P.metal,.8)}" stroke-width=".9"/>`;}
+  }
+  if(ex.has("lbplate")){
+    const x=38,y=38;
+    h+=`<path transform="translate(${x},${y})" d="${dia(22)}" fill="${hexA(P.plate,P.plateA+.1)}" stroke="${lb?P.glow:hexA(P.line,.55)}" stroke-width="${lb?2:1.2}"/>
+      <image href="${IMG.LB}" x="${x-14}" y="${y-14}" width="28" height="28" opacity="${lb?1:.45}" ${lb?'filter="url(#lbg)"':''}/>`;
+  }
+  // O4 真ん中の家紋(LB 中は LB)
+  if(!lb) h+=g([[0,-6],[6,0],[0,6],[-6,0]].map(([x,y])=>`<path transform="translate(${x},${y})" d="${dia(5)}" fill="${P.metal}"/>`).join(""));
+  const label={X:"弱",Y:"強",A:"跳",B:"避"};
+  for(const k of ["Y","X","B","A"]){
+    const [x,y]=POS[k], sk=k==="X"||k==="Y";
+    if(lb&&sk){
+      const name=k==="X"?WN:HN, glyph=(P.redOnlyReady&&!ok)?"#888":(ok?P.glyph:"#666");
+      // C2 四隅に鋲
+      h+=`<g transform="translate(${x},${y})"><path d="${dia(33)}" fill="${hexA(P.card,.92)}" stroke="${ok?P.metal:'#555'}" stroke-width="2"/>
+        ${[[0,-33],[33,0],[0,33],[-33,0]].map(([a,b])=>`<circle cx="${a}" cy="${b}" r="3.2" fill="${ok?acc:'#444'}" stroke="${ok?P.metal:'#555'}" stroke-width="1"/>`).join("")}
+        ${ex.has("veil")&&!ok?`<clipPath id="cv${k}${P.name.length}"><path d="${dia(32)}"/></clipPath><rect x="-33" y="${33-66*(1-rate)}" width="66" height="${66*(1-rate)}" fill="rgba(0,0,0,.6)" clip-path="url(#cv${k}${P.name.length})"/>`:''}
+        ${kanji(0,0,name,glyph,32,shadow)}</g>`;
+      if(ex.has("edge")) h+=edgeGauge(x,y,33,rate,ok,P);
+      h+=`<image href="${IMG[k]}" x="${x-4}" y="${y-4}" width="56" height="56"/>`;
+      if(k==="X"){h+=[0,1,2].map(i=>`<path transform="translate(${x-9+i*9},${y+44})" d="${dia(3.6)}" fill="${i<S.step?P.accent:'#111'}" stroke="${P.metal}" stroke-width="1"/>`).join("");
+        h+=`<text x="${x-40}" y="${y+4}" text-anchor="end" font-size="12" fill="${ok?P.metal:'#e66'}" stroke="#000" stroke-width="2" style="paint-order:stroke">${COST}</text>`;
+        if(ex.has("name")) h+=`<text x="${x}" y="${y+60}" text-anchor="middle" font-size="11" fill="${P.label}" stroke="#000" stroke-width="2.4" style="paint-order:stroke" font-family="游明朝">${WNAME}</text>`;}
+      else{h+=`<text x="${x+40}" y="${y-14}" font-size="12" fill="${ok?P.metal:'#e66'}" stroke="#000" stroke-width="2" style="paint-order:stroke">${COST}</text>`;
+        if(ex.has("name")) h+=`<text x="${x+40}" y="${y+4}" font-size="11" fill="${P.label}" stroke="#000" stroke-width="2.4" style="paint-order:stroke" font-family="游明朝">${HNAME}</text>`;}
+    }else{
+      const dim=lb&&!sk, size=sk?96:54;
+      h+=`<image href="${IMG[k]}" x="${x-size/2}" y="${y-size/2}" width="${size}" height="${size}" opacity="${dim?.25:1}" style="${dim?'filter:grayscale(1)':''}"/>`;
+      if(!lb){const lx=k==="X"?x-36:k==="B"?x+36:x, ly=k==="Y"?y-34:k==="A"?y+44:y+7;
+        h+=`<text x="${lx}" y="${ly}" text-anchor="middle" font-size="18" fill="${P.label}" font-family="KSO黒龍爽,游明朝,serif" font-weight="bold" stroke="#000" stroke-width="3" style="paint-order:stroke">${label[k]}</text>`;}
+    }
+  }
+  if(lb) h+=`<image href="${IMG.LB}" x="${CX-18}" y="${CY-18}" width="36" height="36" filter="url(#lbg)"/>`;
+  return h;
+}
+// 菱形の縁を上の角から時計回りにたまる線
+function edgeGauge(x,y,hh,rate,ok,P){
+  const len=4*Math.SQRT2*hh, on=len*rate;
+  const col= ok?P.glow:P.accent;
+  return `<path transform="translate(${x},${y})" d="${dia(hh)}" fill="none" stroke="${col}" stroke-width="${ok?2.6:2}" stroke-dasharray="${on} ${len}" ${ok?'filter="url(#gl)"':''} opacity="${ok?.9:.85}"/>`;
+}
+
+/* ---------- 画面 ---------- */
+const HUD=`<div style="position:absolute;left:28px;top:28px;width:96px;height:96px;border-radius:50%;border:6px solid #2b3a66;background:#100d14"></div><div style="position:absolute;left:112px;top:62px;width:300px;height:14px;background:#2a0c10;border:2px solid #7d8592"><i style="display:block;height:100%;width:78%;background:linear-gradient(#ff9aa4,#dc3a48 40%,#8a1a24)"></i></div><div style="position:absolute;left:124px;top:82px;width:270px;height:8px;background:#1a1a20;border:1px solid #7d8592"><i id="hudSk" style="display:block;height:100%;background:#d8dde6"></i></div>`;
+function cropBg(el){const s=el.clientWidth/260;el.style.backgroundSize=`${1280*s}px ${720*s}px`;el.style.backgroundPosition=`${-20*s}px ${-460*s}px`}
+function drawTop(){
+  const P=PAL[S.K];
+  document.getElementById("stage").innerHTML=HUD+`<svg style="left:20px;top:460px" width="260" height="260" viewBox="0 0 260 260">${crossSvg(S.lbFull,P,S.ex)}</svg>`;
+  document.getElementById("hudSk").style.width=S.gauge+"%";
+  document.getElementById("cropN").innerHTML=`<svg viewBox="0 0 260 260">${crossSvg(false,P,S.ex)}</svg>`;
+  document.getElementById("cropL").innerHTML=`<svg viewBox="0 0 260 260">${crossSvg(true,P,S.ex)}</svg>`;
+  const f=document.querySelector(".full .frame");document.getElementById("stage").style.transform=`scale(${f.clientWidth/1280})`;
+  document.getElementById("gv").textContent=Math.round(S.gauge);
+}
+function render(){
+  cropBg(document.getElementById("cropN"));cropBg(document.getElementById("cropL"));
+  drawTop();
+  const P=PAL[S.K];
+  document.getElementById("desc").innerHTML=`<b>${P.name}</b> ${P.desc}<br>`+[...S.ex].map(k=>`<b>${EXTRAS[k].name}</b> ${EXTRAS[k].desc}`).join("　／　");
+  document.querySelectorAll("#rK button").forEach(b=>b.classList.toggle("on",b.dataset.v===S.K));
+  document.querySelectorAll("#rE label").forEach(l=>l.classList.toggle("on",S.ex.has(l.dataset.v)));
+  const sh=document.getElementById("sheet");
+  sh.innerHTML=Object.entries(PAL).map(([k,p])=>`<div class="scell ${k===S.K?'on':''}" data-k="${k}"><h4>${["plate","line","accent","glyph"].map(c=>`<span class="sw" style="background:${p[c]}"></span>`).join("")} ${p.name}</h4>
+    <div class="pair"><div class="crop sc"><svg viewBox="0 0 260 260">${crossSvg(false,p,S.ex)}</svg></div><div class="crop sc"><svg viewBox="0 0 260 260">${crossSvg(true,p,S.ex)}</svg></div></div><p>${p.desc}</p></div>`).join("");
+  sh.querySelectorAll(".sc").forEach(cropBg);
+  sh.querySelectorAll(".scell").forEach(c=>c.onclick=()=>{S.K=c.dataset.k;render()});
+  try{history.replaceState(null,"",`#${S.K},${[...S.ex].join("+")}`)}catch(e){}
+}
+window.addEventListener("resize",render);
+for(const [k,p] of Object.entries(PAL)){const b=document.createElement("button");b.className="tab";b.dataset.v=k;b.textContent=p.name;b.onclick=()=>{S.K=k;render()};document.getElementById("rK").appendChild(b)}
+for(const [k,e] of Object.entries(EXTRAS)){const l=document.createElement("label");l.className="ex";l.dataset.v=k;l.innerHTML=`<input type="checkbox"> ${e.name}`;const c=l.firstChild;c.checked=S.ex.has(k);
+  c.onchange=()=>{c.checked?S.ex.add(k):S.ex.delete(k);render()};document.getElementById("rE").appendChild(l)}
+const gEl=document.getElementById("gauge");
+gEl.oninput=e=>{const old=S.gauge;S.gauge=+e.target.value;if(old<COST&&S.gauge>=COST)S.flashAt=T;render()};
+document.getElementById("step").oninput=e=>{S.step=+e.target.value;render()};
+document.getElementById("lbFull").onchange=e=>{S.lbFull=e.target.checked;render()};
+document.getElementById("fill").onclick=()=>{S.gauge=0;S.filling=true;render()};
+// 毎フレーム上の3つだけ描き直す(脈・光・ためる)
+function loop(){T++;
+  if(S.filling){const old=S.gauge;S.gauge=Math.min(S.gauge+0.35,45);if(old<COST&&S.gauge>=COST)S.flashAt=T;gEl.value=S.gauge;if(S.gauge>=45)S.filling=false;}
+  drawTop();requestAnimationFrame(loop)}
+// #色,追加の物(+つなぎ)  例: #K2,edge+ready+flash
+const hs=location.hash.slice(1).split(",");
+if(PAL[hs[0]])S.K=hs[0];
+if(hs[1]!==undefined){S.ex=new Set(hs[1].split("+").filter(k=>EXTRAS[k]));document.querySelectorAll("#rE input").forEach(c=>c.checked=S.ex.has(c.parentElement.dataset.v))}
+render();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

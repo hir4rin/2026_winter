@@ -13,6 +13,7 @@
 #include "Character/Enemy/EnemyBase.h"
 #include "Character/Enemy/EnemyManager.h"
 //#include "../Effect/EffectManager.h"
+#include "Render/EffectManager.h"
 #include "EffekseerForDXLib.h"
 
 namespace
@@ -36,6 +37,14 @@ namespace
 	//着地後にPlayerStateAttackLanding(着地硬直)へ遷移する攻撃//ComboChain.csvのindex
 	constexpr int kLightAttackLandingComboIndex = 12;//空中弱攻撃5(最終段)
 	constexpr int kHeavyAttackLandingComboIndex = 13;//空中強攻撃1
+
+	//上昇攻撃のエフェクト//ComboChain.csvのindex
+	constexpr int kRiseTakeoffComboIndexUp = 7;//切り上げ攻撃//踏み切り
+	constexpr int kRiseTakeoffComboIndexSpin = 28;//回転斬り上げ//踏み切り
+	constexpr int kKickUpComboIndex = 27;//蹴り上げ//足の軌跡
+	constexpr float kRiseTakeoffEffectScale = 20.0f;//エフェクトは1/20で作っている
+	constexpr float kKickUpFootTrailStart = 4.0f;//足の軌跡を出すアニメのフレーム
+	constexpr float kKickUpFootTrailEnd = 16.0f;
 }
 
 
@@ -87,6 +96,8 @@ void PlayerStateAttack::Enter()
 	CreateAttackCol(node);
 
 	m_isSwingSePlayed = false;//振りのSEをまだ再生していない状態にする
+	//踏み切りは地上から出したときだけ//上昇が始まると床から離れるので、ここで決めておく
+	m_isRiseTakeoffPlayed = !player->IsFloor();
 }
 
 void PlayerStateAttack::Update()
@@ -101,6 +112,8 @@ void PlayerStateAttack::Update()
 	SwingSeCheck();
 	//刀の軌跡//CSVの区間の間だけ伸ばす
 	UpdateSlashEffect();
+	//上昇攻撃の踏み切り・足の軌跡
+	UpdateRiseEffect();
 
 
 	//コンボ予約の入力を取る//予約を取ったらもうここは通らないようにする
@@ -169,7 +182,18 @@ void PlayerStateAttack::Update()
 	//コンボ予約がなく、アニメーションが終わったとき//落下攻撃ではないとき
 	int currentComboIndex = player->m_comboInfo.currentComboIndex;
 	const ComboNode& node = player->m_comboChain[currentComboIndex];
-	if (player->m_anim.GetAnimEndFlag() && node.moveSpeedY >= 0)
+	//上昇する技は上がり切ったらAirStayへ(予約があれば上で次の技に行っている)
+	if (node.moveSpeedY > 0)
+	{
+		if (IsRiseEnd())
+		{
+			AttackFinishProcess();
+			player->ChangeState(std::make_shared<PlayerStateAirStay>(m_owner));
+			return;
+		}
+	}
+	//上下差の変化がない技
+	else if (player->m_anim.GetAnimEndFlag() && node.moveSpeedY >= 0)
 	{
 		//攻撃が終了したら、Idle状態に遷移する//コンボインデックスを初期化
 		AttackFinishProcess();
@@ -555,6 +579,33 @@ void PlayerStateAttack::UpdateSlashEffect()
 			return;
 		}
 	}
+}
+
+void PlayerStateAttack::UpdateRiseEffect()
+{
+	auto player = m_owner.lock();
+	if (!player) return;
+	const ComboNode& node = player->m_comboChain[player->m_comboInfo.currentComboIndex];
+
+	//蹴り上げは足の軌跡
+	if (node.index == kKickUpComboIndex)
+	{
+		const float nowFrame = player->m_anim.GetNowAnimFrame();
+		if (nowFrame >= kKickUpFootTrailStart && nowFrame <= kKickUpFootTrailEnd)
+		{
+			player->SetFootTrailEmitting(true);
+		}
+		return;
+	}
+
+	//切り上げ・回転斬り上げは、上昇が始まるフレームに足元で踏み切り
+	if (m_isRiseTakeoffPlayed) return;
+	if (node.index != kRiseTakeoffComboIndexUp && node.index != kRiseTakeoffComboIndexSpin) return;
+	if (GetNowFrame() < node.moveStartFrame) return;
+
+	const Vector3& dir = player->m_targetVec;
+	EffectManager::GetInstance().Play(AsyncData::RiseTakeoffEffect, player->m_rb.m_pos, atan2f(dir.x, dir.z), kRiseTakeoffEffectScale);
+	m_isRiseTakeoffPlayed = true;
 }
 
 void PlayerStateAttack::SwingSeCheck()

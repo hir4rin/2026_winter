@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スキルアイコンの案</title>
+<style>
+:root{--bg:url(bg_game.jpg)}
+*{box-sizing:border-box}
+body{margin:0;background:#141217;color:#ddd;font-family:"游明朝","Yu Mincho",serif}
+header{padding:8px 16px;border-bottom:1px solid #333}
+header h1{font-size:16px;margin:0 0 4px}
+header p{font-size:12.5px;color:#999;margin:0}
+main{padding:12px 16px}
+.top{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start}
+@media (max-width:900px){.top{grid-template-columns:1fr}}
+.big{display:flex;gap:12px}
+.big figure{margin:0;text-align:center;font-size:12px;color:#aaa}
+.big img{width:220px;height:220px;display:block}
+.frame{position:relative;width:100%;max-width:560px;aspect-ratio:16/9;overflow:hidden;background:var(--bg) center/cover}
+.hud{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+.desc{font-size:13px;color:#bbb;line-height:1.7;margin:8px 0}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-top:14px}
+.cell{background:#1b191f;border:1px solid #2a2830;padding:8px;cursor:pointer}
+.cell.on{border-color:#dc3a48}
+.cell h4{font-size:13px;margin:0 0 6px;font-weight:normal}
+.cell .pair{display:flex;gap:8px;align-items:center}
+.cell .pair img{width:96px;height:96px}
+.cell .mini{position:relative;width:70px;height:70px;background:var(--bg) no-repeat;background-size:427px 240px;background-position:-6px -160px;border:1px solid #333}
+.cell p{font-size:11.5px;color:#999;margin:6px 0 0;line-height:1.5}
+.ctrl{display:flex;gap:10px;align-items:center;font-size:13px;margin:6px 0}
+.ctrl button{background:#222;color:#ccc;border:1px solid #444;padding:3px 10px;cursor:pointer;font-family:inherit}
+.sk{position:absolute;border-radius:50%;transition:transform .14s,filter .14s}
+.sk img{position:absolute;inset:0;width:100%;height:100%}
+.sk .ring{position:absolute;inset:-5px;border-radius:50%}
+.pb{position:absolute;background-size:contain;background-repeat:no-repeat;background-position:center}
+.bX{background-image:url(../../2026_winter/data/UI/button/X.png);background-size:180%}
+.bY{background-image:url(../../2026_winter/data/UI/button/Y.png);background-size:180%}
+.bA{background-image:url(../../2026_winter/data/UI/button/A.png)}
+.bB{background-image:url(../../2026_winter/data/UI/button/B.png)}
+.bLB{background-image:url(../../2026_winter/data/UI/button/LB.png)}
+</style>
+</head>
+<body>
+<header>
+  <h1>スキルアイコンの絵の案(弱=LB＋X 閃 ／ 強=LB＋Y 昇、名前は仮)</h1>
+  <p>並べ方はリリンク風(十字にいつも出す)で固定。絵はページの中で描いた仮の物で、決まったら Illustrator などで描き直す。下の案をクリックすると上に大きく出る。</p>
+</header>
+<main>
+  <div class="top">
+    <div><div class="big" id="big"></div><div class="desc" id="desc"></div></div>
+    <div>
+      <div class="ctrl"><button id="lbBtn">LB を押す / 離す</button><label>ゲージ <input type="range" id="gauge" min="0" max="100" value="55"></label></div>
+      <div class="frame" id="frame"><div class="hud" id="hud"></div></div>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+</main>
+<script>
+const COST=20;
+// 決まった順に並ぶ乱数(毎回同じ絵になるように)
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296}}
+const TAU=Math.PI*2, D=Math.PI/180;
+const FONT='"KSO黒龍爽","游明朝","Yu Mincho",serif';
+
+/* ---------- 共通の部品 ---------- */
+function disc(g,c0,c1,c2){const bg=g.createRadialGradient(118,100,8,128,128,128);bg.addColorStop(0,c0);bg.addColorStop(.55,c1);bg.addColorStop(1,c2);g.fillStyle=bg;g.beginPath();g.arc(128,128,126,0,TAU);g.fill()}
+function clipDisc(g,r=124){g.beginPath();g.arc(128,128,r,0,TAU);g.clip()}
+function vignette(g,a=.65){const v=g.createRadialGradient(128,128,86,128,128,128);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,`rgba(0,0,0,${a})`);g.fillStyle=v;g.beginPath();g.arc(128,128,126,0,TAU);g.fill()}
+function gloss(g,a=.2){const gl=g.createLinearGradient(0,10,0,140);gl.addColorStop(0,`rgba(255,255,255,${a})`);gl.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gl;g.beginPath();g.ellipse(128,70,92,58,0,Math.PI,0);g.fill()}
+function rimSilver(g){const r=g.createLinearGradient(0,0,256,256);r.addColorStop(0,"#f4f6fa");r.addColorStop(.45,"#8a909b");r.addColorStop(.55,"#5a5f68");r.addColorStop(1,"#d8dde6");g.strokeStyle=r;g.lineWidth=7;g.beginPath();g.arc(128,128,122,0,TAU);g.stroke();g.strokeStyle="rgba(0,0,0,.7)";g.lineWidth=2;g.beginPath();g.arc(128,128,117,0,TAU);g.stroke()}
+function rimGold(g){const r=g.createLinearGradient(0,0,256,256);r.addColorStop(0,"#fff1c4");r.addColorStop(.45,"#b8893a");r.addColorStop(.6,"#6a4a18");r.addColorStop(1,"#e8c77a");g.strokeStyle=r;g.lineWidth=8;g.beginPath();g.arc(128,128,121,0,TAU);g.stroke()}
+function rimLacquer(g,col){g.strokeStyle="#050405";g.lineWidth=12;g.beginPath();g.arc(128,128,120,0,TAU);g.stroke();g.strokeStyle=col;g.lineWidth=2;g.beginPath();g.arc(128,128,113,0,TAU);g.stroke()}
+// 先が細く真ん中が太い斬撃
+function slash(g,cx,cy,len,w,rot,c0,c1,a=1){g.save();g.translate(cx,cy);g.rotate(rot);g.globalAlpha=a;g.beginPath();g.moveTo(-len/2,0);g.quadraticCurveTo(0,-w,len/2,0);g.quadraticCurveTo(0,w*.35,-len/2,0);g.closePath();
+  const gr=g.createLinearGradient(-len/2,0,len/2,0);gr.addColorStop(0,"rgba(255,255,255,0)");gr.addColorStop(.35,c0);gr.addColorStop(.6,c1);gr.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gr;g.fill();g.restore()}
+// 三日月
+function crescent(g,cx,cy,R,a0,a1,th,rot,c0,c1){g.save();g.translate(cx,cy);g.rotate(rot);g.beginPath();g.arc(0,0,R,a0,a1);g.arc(th,-th*.3,R*.93,a1,a0,true);g.closePath();
+  const gr=g.createLinearGradient(Math.cos(a0)*R,Math.sin(a0)*R,Math.cos(a1)*R,Math.sin(a1)*R);gr.addColorStop(0,"rgba(255,255,255,0)");gr.addColorStop(.45,c0);gr.addColorStop(.75,c1);gr.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gr;g.fill();g.restore()}
+// 筆の線(たくさんの細い線をずらして重ねる)
+function brush(g,pts,w,col,seed,alpha=.9){const r=rng(seed);g.save();g.strokeStyle=col;g.lineCap="round";
+  for(let k=0;k<26;k++){const off=(r()-.5)*w, a=alpha*(.35+r()*.65);g.globalAlpha=a;g.lineWidth=1+r()*2.6;g.beginPath();
+    for(let i=0;i<pts.length;i++){const [x,y]=pts[i],t=i/(pts.length-1),taper=Math.sin(Math.PI*Math.min(1,t*1.15+.02));const o=off*taper;
+      const nx=i<pts.length-1?pts[i+1][1]-y:y-pts[i-1][1], ny=i<pts.length-1?x-pts[i+1][0]:pts[i-1][0]-x, l=Math.hypot(nx,ny)||1;
+      const px=x+nx/l*o, py=y+ny/l*o; i?g.lineTo(px,py):g.moveTo(px,py)}
+    g.stroke()}g.restore()}
+function curve(x0,y0,cx,cy,x1,y1,n=24){const p=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;p.push([u*u*x0+2*u*t*cx+t*t*x1,u*u*y0+2*u*t*cy+t*t*y1])}return p}
+// 忍の人影(塗り)。pose=dash/jump
+function ninja(g,x,y,s,rot,fill){g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);g.fillStyle=fill;g.strokeStyle=fill;g.lineJoin="round";g.lineCap="round";
+  g.beginPath();g.arc(10,-38,9,0,TAU);g.fill();
+  g.beginPath();g.moveTo(4,-31);g.quadraticCurveTo(-18,-46,-44,-40);g.quadraticCurveTo(-20,-36,0,-26);g.fill();          // 襟巻
+  g.beginPath();g.moveTo(6,-30);g.lineTo(18,-26);g.lineTo(8,2);g.lineTo(-8,0);g.closePath();g.fill();                   // 胴
+  g.beginPath();g.moveTo(-8,-2);g.lineTo(-30,16);g.lineTo(-38,28);g.lineTo(-28,28);g.lineTo(-2,8);g.fill();             // 後ろ足
+  g.beginPath();g.moveTo(2,0);g.lineTo(22,12);g.lineTo(20,30);g.lineTo(29,30);g.lineTo(30,10);g.lineTo(10,-6);g.fill();  // 前足
+  g.lineWidth=7;g.beginPath();g.moveTo(14,-24);g.lineTo(32,-14);g.stroke();                                           // 腕
+  g.beginPath();g.moveTo(30,-14);g.lineTo(76,-50);g.lineTo(34,-10);g.closePath();g.fill();                            // 刀
+  g.restore()}
+function glowOn(g,col,b){g.shadowColor=col;g.shadowBlur=b}
+function sparks(g,n,seed,col1,col2,up=0,star=false){const r=rng(seed);for(let i=0;i<n;i++){const a=r()*TAU,rad=24+r()*88,x=128+Math.cos(a)*rad,y=128+Math.sin(a)*rad-up*r(),s=1.2+r()*2.2;
+  g.fillStyle=r()<.4?col1:col2;g.beginPath();if(star){g.moveTo(x,y-s*2.6);g.lineTo(x+s*.7,y);g.lineTo(x,y+s*2.6);g.lineTo(x-s*.7,y);g.closePath()}else g.arc(x,y,s,0,TAU);g.fill()}}
+function canvas(){const c=document.createElement("canvas");c.width=c.height=256;return [c,c.getContext("2d")]}
+
+/* ---------- 案(make(kind) が canvas を返す。kind=W 弱 / H 強) ---------- */
+const W_COL={glow:"#8fd0ff",mid:"#bfe6ff",core:"#ffffff"}, H_COL={glow:"#ff4a32",mid:"#ff8a6a",core:"#ffe2d6"};
+const P={
+ P1:{name:"P1 光る斬撃(今の案)",desc:"弱=6方向から斬り抜ける星形の斬撃、強=下から斬り上げる三日月。銀の縁、地は暗い青/赤。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#2c5a8f","#0f2546","#050a16"):disc(g,"#7a1a18","#3a070b","#120203");
+   g.save();clipDisc(g);g.globalAlpha=.1;g.strokeStyle=C.mid;for(let r=30;r<126;r+=14){g.beginPath();g.arc(128,128,r,0,TAU);g.stroke()}g.restore();
+   g.save();g.globalCompositeOperation="lighter";glowOn(g,C.glow,22);
+   if(W){slash(g,128,128,210,16,-28*D,C.mid,C.core);slash(g,128,128,200,14,32*D,C.mid,C.core);slash(g,128,128,190,13,92*D,C.mid,C.core);}
+   else{crescent(g,150,150,92,Math.PI*.55,Math.PI*1.38,22,.25,C.mid,C.core);crescent(g,150,150,70,Math.PI*.62,Math.PI*1.3,12,.25,C.mid,C.core)}
+   sparks(g,14,W?3:5,C.core,C.mid,W?0:30,W);g.restore();vignette(g);gloss(g);rimSilver(g);return c}},
+ P2:{name:"P2 光る分身の影",desc:"光る忍の人影が残像で重なる。弱=前へ斬り抜ける影が横に3つ、強=上へ跳ぶ影が下から3つ。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#22406a","#0b1a33","#040810"):disc(g,"#5a1012","#2a0508","#0c0102");
+   g.save();clipDisc(g);g.globalCompositeOperation="lighter";
+   for(let i=0;i<3;i++){const a=[.22,.45,1][i];g.globalAlpha=a;glowOn(g,C.glow,i===2?18:8);
+     if(W)ninja(g,92+i*22,150-i*4,1.25,0,i===2?C.core:C.mid);else ninja(g,118,196-i*34,1.2,-62*D,i===2?C.core:C.mid)}
+   g.globalAlpha=1;if(W)slash(g,128,140,230,10,-8*D,C.mid,C.core,.8);else slash(g,128,128,230,10,-75*D,C.mid,C.core,.8);
+   g.restore();vignette(g);gloss(g,.15);rimSilver(g);return c}},
+ P3:{name:"P3 刀",desc:"刀そのもの。弱=3本の刀が中心で交わる(まわりから斬る)、強=1本の刀が下から上へ斬り上げ、刃の軌跡が残る。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#30455e","#141e2c","#06080c"):disc(g,"#4a1414","#220708","#0a0202");
+   const katana=(x,y,rot,s)=>{g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);
+     const bl=g.createLinearGradient(0,-6,0,6);bl.addColorStop(0,"#ffffff");bl.addColorStop(.5,"#aab3c0");bl.addColorStop(1,"#4a525e");g.fillStyle=bl;
+     g.beginPath();g.moveTo(-70,-3);g.quadraticCurveTo(20,-6,92,-1);g.lineTo(84,4);g.quadraticCurveTo(10,3,-70,3);g.closePath();g.fill();
+     g.fillStyle="#c9a45a";g.fillRect(-76,-9,6,18);g.fillStyle="#1a1012";g.fillRect(-118,-4.5,42,9);
+     g.strokeStyle="#8a1a24";g.lineWidth=1.5;for(let i=0;i<5;i++){g.beginPath();g.moveTo(-114+i*8,-4.5);g.lineTo(-110+i*8,4.5);g.stroke()}g.restore()};
+   g.save();clipDisc(g);
+   if(W){g.save();g.globalCompositeOperation="lighter";glowOn(g,C.glow,16);[[-30],[30],[90]].forEach(([r])=>slash(g,128,128,220,8,r*D,C.mid,C.core,.55));g.restore();
+     glowOn(g,"rgba(0,0,0,.8)",8);katana(128,128,-30*D,.9);katana(128,128,30*D,.9);katana(128,128,90*D,.9)}
+   else{g.save();g.globalCompositeOperation="lighter";glowOn(g,C.glow,20);crescent(g,128,150,96,Math.PI*.7,Math.PI*1.45,24,0,C.mid,C.core);g.restore();
+     glowOn(g,"rgba(0,0,0,.8)",8);katana(124,122,-62*D,1)}
+   g.restore();vignette(g,.55);gloss(g,.18);rimSilver(g);return c}},
+ P4:{name:"P4 墨絵",desc:"和紙の地に筆の斬撃。弱=黒い墨の3本の斬撃が交わる、強=赤い朱の一筆が下から上へ。リザルトのアイコン・死亡演出の筆とそろう。",
+  make:k=>{const [c,g]=canvas(),W=k==="W";const bg=g.createRadialGradient(118,100,10,128,128,128);bg.addColorStop(0,"#f1ead9");bg.addColorStop(1,"#c9bd9f");g.fillStyle=bg;g.beginPath();g.arc(128,128,126,0,TAU);g.fill();
+   g.save();clipDisc(g);const r=rng(9);g.globalAlpha=.08;for(let i=0;i<400;i++){g.fillStyle=r()<.5?"#000":"#fff";g.fillRect(r()*256,r()*256,1+r()*2,1)}g.globalAlpha=1;
+   if(W){brush(g,curve(40,186,120,120,214,62),26,"#120d0c",1);brush(g,curve(46,72,130,118,212,190),22,"#120d0c",2);brush(g,curve(128,30,118,128,138,226),18,"#120d0c",3);
+     g.fillStyle="#b0142a";g.beginPath();g.arc(128,128,7,0,TAU);g.fill()}
+   else{brush(g,curve(70,222,90,90,208,40),36,"#b0142a",4);brush(g,curve(86,226,104,110,196,58),12,"#e03040",5,.6);
+     g.fillStyle="#120d0c";const r2=rng(6);for(let i=0;i<14;i++){g.globalAlpha=.7;g.beginPath();g.arc(150+r2()*70,40+r2()*90,1+r2()*3,0,TAU);g.fill()}}
+   g.restore();g.globalAlpha=1;rimLacquer(g,W?"#7d8592":"#b0142a");return c}},
+ P5:{name:"P5 家紋",desc:"金属の家紋。弱=6つの菱が輪に並ぶ(6方向の分身)、強=炎の三つ巴が上へ渦巻く。金の縁。",
+  make:k=>{const [c,g]=canvas(),W=k==="W";disc(g,"#2a2730","#141218","#070608");
+   const metal=W?["#f6f8fb","#9aa3ae","#4c535e"]:["#ffd9c9","#e04a38","#5a0a0e"];
+   const mg=g.createLinearGradient(60,40,200,220);mg.addColorStop(0,metal[0]);mg.addColorStop(.5,metal[1]);mg.addColorStop(1,metal[2]);g.fillStyle=mg;glowOn(g,"rgba(0,0,0,.8)",6);
+   g.save();g.translate(128,128);
+   if(W){for(let i=0;i<6;i++){g.save();g.rotate(i*60*D);g.translate(0,-52);g.beginPath();g.moveTo(0,-26);g.lineTo(15,0);g.lineTo(0,26);g.lineTo(-15,0);g.closePath();g.fill();g.restore()}
+     g.beginPath();g.moveTo(0,-14);g.lineTo(9,0);g.lineTo(0,14);g.lineTo(-9,0);g.fill()}
+   else{for(let i=0;i<3;i++){g.save();g.rotate(i*120*D);g.beginPath();g.arc(0,-34,26,0,TAU);g.fill();g.beginPath();g.moveTo(-26,-34);g.quadraticCurveTo(-30,20,40,30);g.quadraticCurveTo(-6,4,26,-34);g.fill();g.restore()}
+     g.fillStyle="#140f12";g.beginPath();g.arc(0,0,10,0,TAU);g.fill()}
+   g.restore();vignette(g,.5);gloss(g,.15);rimGold(g);return c}},
+ P6:{name:"P6 光る書(漢字)",desc:"技名の漢字を筆で書き、後ろから光らせる。弱=白く光る「閃」、強=赤く燃える「昇」。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#1e3a60","#0a1830","#03070e"):disc(g,"#5c1214","#2a0507","#0c0102");
+   g.save();clipDisc(g);g.globalCompositeOperation="lighter";const rg=g.createRadialGradient(128,128,10,128,128,100);rg.addColorStop(0,W?"rgba(143,208,255,.55)":"rgba(255,74,50,.6)");rg.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=rg;g.fillRect(0,0,256,256);
+   g.globalCompositeOperation="source-over";g.font=`bold 150px ${FONT}`;g.textAlign="center";g.textBaseline="middle";glowOn(g,C.glow,26);g.fillStyle=C.core;g.fillText(W?"閃":"昇",128,136);
+   glowOn(g,"transparent",0);g.fillStyle=W?"rgba(10,30,60,.25)":"rgba(80,0,0,.25)";g.fillText(W?"閃":"昇",131,139);
+   g.restore();vignette(g);rimSilver(g);return c}},
+ P7:{name:"P7 風の帯",desc:"ゲームの風の帯のような流れる線。弱=白青の風が交差して斬り抜ける、強=赤黒い風が竜巻のように上へ昇る。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#163050","#0a1628","#03060c"):disc(g,"#3a0a0c","#1a0406","#080101");
+   g.save();clipDisc(g);g.globalCompositeOperation="lighter";glowOn(g,C.glow,10);g.lineCap="round";const r=rng(W?11:12);
+   if(W){for(let i=0;i<14;i++){const a=(i%2?-30:30)*D+(r()-.5)*.3, off=(r()-.5)*70;g.save();g.translate(128,128);g.rotate(a);g.strokeStyle=i%3?C.mid:C.core;g.globalAlpha=.35+r()*.5;g.lineWidth=1+r()*4;
+     g.beginPath();g.moveTo(-130,off);g.bezierCurveTo(-40,off-30*(r()-.5),40,off+30*(r()-.5),130,off*.6);g.stroke();g.restore()}}
+   else{for(let i=0;i<16;i++){const rr=20+i*6, y0=200-i*9;g.strokeStyle=i%3?C.mid:(i%2?C.core:"#5a0a0e");g.globalAlpha=.3+r()*.6;g.lineWidth=2+r()*5;
+     g.beginPath();g.ellipse(128+(r()-.5)*10,y0,rr,rr*.28,-8*D,(r()*.6)*Math.PI,(1.3+r()*.6)*Math.PI);g.stroke()}}
+   g.restore();vignette(g);gloss(g,.15);rimSilver(g);return c}},
+ P8:{name:"P8 月と刃",desc:"月を背に斬る。弱=青白い三日月の前を6本の斬撃が走る、強=赤い満月を背に忍が跳び上がる影絵。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;const sky=g.createLinearGradient(0,0,0,256);sky.addColorStop(0,W?"#0d1d3a":"#2a0608");sky.addColorStop(1,W?"#02050c":"#080102");g.fillStyle=sky;g.beginPath();g.arc(128,128,126,0,TAU);g.fill();
+   g.save();clipDisc(g);
+   if(W){glowOn(g,C.glow,30);g.fillStyle="#e8f4ff";g.beginPath();g.arc(140,112,58,0,TAU);g.fill();glowOn(g,"transparent",0);g.fillStyle="#0a1830";g.beginPath();g.arc(118,98,54,0,TAU);g.fill();
+     g.globalCompositeOperation="lighter";glowOn(g,C.glow,14);for(let i=0;i<6;i++)slash(g,128+(i-2.5)*12,140,170,6,(-40+i*16)*D,C.mid,C.core,.8)}
+   else{glowOn(g,C.glow,40);const mg=g.createRadialGradient(128,108,10,128,108,70);mg.addColorStop(0,"#ffb090");mg.addColorStop(1,"#d02020");g.fillStyle=mg;g.beginPath();g.arc(128,108,66,0,TAU);g.fill();
+     glowOn(g,"transparent",0);ninja(g,126,118,1.25,-58*D,"#070203");g.fillStyle="#070203";g.fillRect(0,214,256,50)}
+   g.restore();vignette(g,.5);rimSilver(g);return c}},
+ P9:{name:"P9 ネオン",desc:"ステージ1の街に合わせた細いネオンの線。弱=水色のネオンでジグザグに斬り抜ける線、強=桃色のネオンで上向きの山形が3つ重なる。",
+  make:k=>{const [c,g]=canvas(),W=k==="W";disc(g,"#16161e","#0b0b10","#040406");const col=W?"#4ff0ff":"#ff3b8d";
+   g.save();clipDisc(g);g.globalAlpha=.12;g.strokeStyle=col;for(let x=0;x<256;x+=16){g.beginPath();g.moveTo(x,0);g.lineTo(x,256);g.stroke();g.beginPath();g.moveTo(0,x);g.lineTo(256,x);g.stroke()}g.globalAlpha=1;
+   g.lineCap="round";g.lineJoin="round";const neon=(f)=>{glowOn(g,col,20);g.strokeStyle=col;g.lineWidth=9;f();g.stroke();glowOn(g,col,6);g.strokeStyle="#ffffff";g.lineWidth=3;f();g.stroke()};
+   if(W)neon(()=>{g.beginPath();g.moveTo(54,176);g.lineTo(98,88);g.lineTo(132,168);g.lineTo(166,80);g.lineTo(204,150)});
+   else for(let i=0;i<3;i++)neon(()=>{g.beginPath();g.moveTo(70,190-i*42);g.lineTo(128,140-i*42);g.lineTo(186,190-i*42)});
+   g.restore();vignette(g,.5);rimLacquer(g,col);return c}},
+ P10:{name:"P10 ひび割れ",desc:"斬られた跡が光る。弱=ガラスのような地に6本のひびが中心から走る、強=赤い地が下から割れて破片が上へ飛ぶ。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#3a5a80","#16283e","#060b12"):disc(g,"#6a1414","#300608","#0e0203");
+   g.save();clipDisc(g);g.globalCompositeOperation="lighter";glowOn(g,C.glow,14);g.strokeStyle=C.core;g.lineJoin="round";const r=rng(W?21:22);
+   if(W){for(let i=0;i<6;i++){let x=128,y=128,a=i*60*D+r()*.3;g.lineWidth=3;g.beginPath();g.moveTo(x,y);for(let s=0;s<6;s++){a+=(r()-.5)*.7;x+=Math.cos(a)*20;y+=Math.sin(a)*20;g.lineTo(x,y)}g.stroke()}
+     g.fillStyle=C.core;g.beginPath();g.arc(128,128,8,0,TAU);g.fill()}
+   else{g.lineWidth=3.5;g.beginPath();let x=40,y=200;g.moveTo(x,y);for(let s=0;s<9;s++){x+=20;y-=12+r()*10;g.lineTo(x,y+(s%2?10:-6))}g.stroke();
+     g.fillStyle=C.mid;for(let i=0;i<10;i++){const px=60+r()*150,py=60+r()*110,s=4+r()*9;g.save();g.translate(px,py);g.rotate(r()*TAU);g.beginPath();g.moveTo(0,-s);g.lineTo(s*.7,s*.4);g.lineTo(-s*.5,s*.6);g.closePath();g.fill();g.restore()}}
+   g.restore();vignette(g);gloss(g,.25);rimSilver(g);return c}},
+ P11:{name:"P11 面(狐と鬼)",desc:"忍らしい面で技の性格を表す。弱=白い狐の面(速い・身軽)、強=赤い鬼の面(重い・力)。",
+  make:k=>{const [c,g]=canvas(),W=k==="W";W?disc(g,"#1c2a40","#0c1422","#04060a"):disc(g,"#2a0a0c","#140406","#060102");
+   g.save();g.translate(128,134);glowOn(g,"rgba(0,0,0,.8)",10);
+   if(W){const fg=g.createLinearGradient(0,-80,0,70);fg.addColorStop(0,"#ffffff");fg.addColorStop(1,"#c9d2de");g.fillStyle=fg;
+     g.beginPath();g.moveTo(-50,-40);g.lineTo(-58,-92);g.lineTo(-22,-56);g.quadraticCurveTo(0,-62,22,-56);g.lineTo(58,-92);g.lineTo(50,-40);g.quadraticCurveTo(54,10,0,70);g.quadraticCurveTo(-54,10,-50,-40);g.fill();
+     glowOn(g,"transparent",0);g.fillStyle="#c4202e";g.beginPath();g.moveTo(-40,-60);g.lineTo(-48,-82);g.lineTo(-30,-62);g.fill();g.beginPath();g.moveTo(40,-60);g.lineTo(48,-82);g.lineTo(30,-62);g.fill();
+     g.strokeStyle="#c4202e";g.lineWidth=4;g.lineCap="round";g.beginPath();g.moveTo(-38,-18);g.quadraticCurveTo(-24,-30,-10,-16);g.stroke();g.beginPath();g.moveTo(38,-18);g.quadraticCurveTo(24,-30,10,-16);g.stroke();
+     g.fillStyle="#111";g.beginPath();g.ellipse(-22,-14,10,4,-.3,0,TAU);g.fill();g.beginPath();g.ellipse(22,-14,10,4,.3,0,TAU);g.fill();g.beginPath();g.arc(0,56,5,0,TAU);g.fill();
+     g.strokeStyle="#c4202e";g.lineWidth=2;g.beginPath();g.moveTo(-6,62);g.quadraticCurveTo(0,68,6,62);g.stroke()}
+   else{const fg=g.createRadialGradient(0,-10,10,0,0,80);fg.addColorStop(0,"#ff6a50");fg.addColorStop(1,"#8a0e14");g.fillStyle=fg;
+     g.beginPath();g.ellipse(0,0,62,72,0,0,TAU);g.fill();
+     const hg=g.createLinearGradient(0,-110,0,-50);hg.addColorStop(0,"#fff1c4");hg.addColorStop(1,"#9a7a3a");g.fillStyle=hg;
+     g.beginPath();g.moveTo(-40,-50);g.quadraticCurveTo(-62,-80,-56,-110);g.quadraticCurveTo(-36,-80,-22,-60);g.fill();g.beginPath();g.moveTo(40,-50);g.quadraticCurveTo(62,-80,56,-110);g.quadraticCurveTo(36,-80,22,-60);g.fill();
+     glowOn(g,"#ffd060",14);g.fillStyle="#ffe080";g.beginPath();g.moveTo(-42,-16);g.lineTo(-10,-8);g.lineTo(-38,0);g.fill();g.beginPath();g.moveTo(42,-16);g.lineTo(10,-8);g.lineTo(38,0);g.fill();
+     glowOn(g,"transparent",0);g.fillStyle="#2a0204";g.beginPath();g.moveTo(-30,30);g.quadraticCurveTo(0,54,30,30);g.quadraticCurveTo(0,40,-30,30);g.fill();
+     g.fillStyle="#fff";g.beginPath();g.moveTo(-24,32);g.lineTo(-18,46);g.lineTo(-14,34);g.fill();g.beginPath();g.moveTo(24,32);g.lineTo(18,46);g.lineTo(14,34);g.fill();
+     g.strokeStyle="#3a0406";g.lineWidth=4;g.beginPath();g.moveTo(-44,-26);g.lineTo(-12,-18);g.stroke();g.beginPath();g.moveTo(44,-26);g.lineTo(12,-18);g.stroke()}
+   g.restore();vignette(g,.45);gloss(g,.12);W?rimSilver(g):rimGold(g);return c}},
+ P12:{name:"P12 光の紋章(FF16寄り)",desc:"細い光の線で描いた紋章。弱=6つの光の点を中心で交わる3本の斬撃でつないだ紋、強=上へ向かう三本の刃の紋。地は暗く、線だけが強く光る。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;disc(g,W?"#101c2c":"#220808","#08080c","#020203");
+   g.save();clipDisc(g);g.globalCompositeOperation="lighter";g.lineCap="round";g.lineJoin="round";
+   const line=(f,w)=>{glowOn(g,C.glow,18);g.strokeStyle=C.mid;g.lineWidth=w;f();g.stroke();glowOn(g,C.glow,4);g.strokeStyle=C.core;g.lineWidth=w*.4;f();g.stroke()};
+   line(()=>{g.beginPath();g.arc(128,128,86,0,TAU)},3);
+   if(W){const pts=[...Array(6)].map((_,i)=>[128+Math.cos(i*60*D-90*D)*70,128+Math.sin(i*60*D-90*D)*70]);
+     for(let j=0;j<3;j++)line(()=>{g.beginPath();g.moveTo(...pts[j]);g.lineTo(...pts[j+3])},5);
+     pts.forEach(p=>{glowOn(g,C.glow,16);g.fillStyle=C.core;g.beginPath();g.arc(p[0],p[1],5,0,TAU);g.fill()})}
+   else{for(const [x,s] of [[96,.75],[128,1],[160,.75]]){line(()=>{g.beginPath();g.moveTo(x,200);g.lineTo(x,200-120*s);g.lineTo(x+10*s,200-100*s)},6)}
+     line(()=>{g.beginPath();g.moveTo(70,208);g.quadraticCurveTo(128,170,186,208)},4)}
+   g.restore();rimLacquer(g,C.glow);return c}},
+};
+
+/* ---------- 画像にする ---------- */
+const IMG={};
+const ready=Promise.all(Object.keys(P).flatMap(p=>["W","H"].map(k=>new Promise(r=>P[p].make(k).toBlob(b=>{IMG[p+k]=URL.createObjectURL(b);r()})))));
+const S={P:"P1",lb:false,gauge:55};
+
+function skill(p,k,x,y,size){
+  const ok=S.gauge>=COST,rate=Math.min(S.gauge/COST,1),glow=k==="W"?"#8fd0ff":"#ff4a32",btn=k==="W"?"X":"Y";
+  const ring=`conic-gradient(${ok?(k==="W"?"#cfe8ff":"#ff6a50"):"#9aa0aa"} ${rate*360}deg, rgba(0,0,0,.55) 0)`;
+  return `<div class="sk" style="left:${x-size/2}px;top:${y-size/2}px;width:${size}px;height:${size}px;transform:scale(${S.lb?1.12:1});filter:${ok?`drop-shadow(0 0 ${S.lb?10:4}px ${glow})`:"grayscale(.85) brightness(.6)"}">
+   <div class="ring" style="background:${ring};-webkit-mask:radial-gradient(circle,transparent ${size/2+.5}px,#000 ${size/2+1}px);mask:radial-gradient(circle,transparent ${size/2+.5}px,#000 ${size/2+1}px)"></div>
+   <img src="${IMG[p+k]}"><div class="pb b${btn}" style="left:${size*.5}px;top:${size*.5}px;width:${size*.62}px;height:${size*.62}px"></div></div>`;
+}
+function cross(p){const lb=S.lb,op=lb?.28:1;
+  return `<div style="position:absolute;left:20px;top:460px;width:260px;height:260px">
+   <div class="pb bB" style="left:165px;top:103px;width:54px;height:54px;opacity:${op}"></div><div class="pb bA" style="left:103px;top:165px;width:54px;height:54px;opacity:${op}"></div>
+   <div class="pb bLB" style="left:112px;top:112px;width:36px;height:36px;opacity:${lb?1:.5};filter:${lb?'drop-shadow(0 0 6px #f33)':'none'}"></div>
+   ${skill(p,"W",62,130,64)}${skill(p,"H",130,62,64)}</div>`}
+function render(){
+  const p=P[S.P];
+  document.getElementById("big").innerHTML=`<figure><img src="${IMG[S.P+"W"]}">弱(LB＋X)</figure><figure><img src="${IMG[S.P+"H"]}">強(LB＋Y)</figure>`;
+  document.getElementById("desc").innerHTML=`<b>${p.name}</b> ${p.desc}`;
+  const f=document.getElementById("frame");document.getElementById("hud").style.transform=`scale(${f.clientWidth/1280})`;
+  document.getElementById("hud").innerHTML=cross(S.P);
+  document.querySelectorAll(".cell").forEach(c=>c.classList.toggle("on",c.dataset.k===S.P));
+  try{history.replaceState(null,"",`#${S.P}`)}catch(e){}
+}
+function grid(){
+  document.getElementById("grid").innerHTML=Object.entries(P).map(([k,p])=>`<div class="cell" data-k="${k}"><h4>${p.name}</h4><div class="pair"><img src="${IMG[k+"W"]}"><img src="${IMG[k+"H"]}">
+    <div class="mini" title="ゲームの大きさ">${`<div style="position:absolute;left:2px;top:4px;width:30px;height:30px;border-radius:50%;background:url(${IMG[k+"W"]}) center/cover;box-shadow:0 0 4px #8fd0ff"></div><div style="position:absolute;left:30px;top:-12px;width:30px;height:30px;border-radius:50%;background:url(${IMG[k+"H"]}) center/cover;box-shadow:0 0 4px #ff4a32"></div>`.replace("top:-12px","top:2px").replace("left:2px;top:4px","left:4px;top:34px")}</div></div><p>${p.desc}</p></div>`).join("");
+  document.querySelectorAll(".cell").forEach(c=>c.onclick=()=>{S.P=c.dataset.k;render();window.scrollTo({top:0,behavior:"smooth"})});
+}
+document.getElementById("lbBtn").onclick=()=>{S.lb=!S.lb;render()};
+document.getElementById("gauge").oninput=e=>{S.gauge=+e.target.value;render()};
+window.addEventListener("resize",render);
+const hs=location.hash.slice(1);if(P[hs])S.P=hs;
+ready.then(()=>{grid();render()});
+</script>
+</body>
+</html>

@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スキルのボタンUI アイコン</title>
+<style>
+:root{--bg:url(bg_game.jpg)}
+*{box-sizing:border-box}
+body{margin:0;background:#141217;color:#ddd;font-family:"游明朝","Yu Mincho",serif}
+header{padding:8px 16px;border-bottom:1px solid #333}
+header h1{font-size:16px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;margin:4px 0;font-size:13px}
+.row>b{width:84px;color:#aaa;font-weight:normal}
+button.tab{background:#222;color:#ccc;border:1px solid #444;padding:3px 8px;cursor:pointer;font-family:inherit;font-size:12.5px}
+button.tab.on{background:#8a1a24;color:#fff;border-color:#dc3a48}
+main{padding:12px 16px}
+.top{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+@media (max-width:900px){.top{grid-template-columns:1fr}}
+.panel h3{font-size:13px;margin:0 0 4px;color:#bbb;font-weight:normal}
+.frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:var(--bg) center/cover}
+.zoom{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:var(--bg) no-repeat}
+.hud{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0}
+.icons{display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;margin-top:10px;font-size:12px;color:#aaa}
+.icons img{width:160px;height:160px;display:block}
+.desc{font-size:12.5px;color:#aaa;line-height:1.7;margin-top:8px}
+
+/* HUD の部品(1280x720 の中の座標で置く) */
+.cross{position:absolute;left:20px;top:460px;width:260px;height:260px}
+.sk{position:absolute;transition:transform .14s ease-out,filter .14s,opacity .14s}
+.sk .ring{position:absolute;inset:-5px;border-radius:50%}
+.sk img.ic{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.sk .veil{position:absolute;inset:0;border-radius:50%}
+.sk .sheen{position:absolute;inset:0;border-radius:50%;pointer-events:none;mix-blend-mode:screen}
+.sk .flash{position:absolute;inset:-14px;border-radius:50%;pointer-events:none}
+.pb{position:absolute;background-size:contain;background-repeat:no-repeat}
+.bX{background-image:url(../../2026_winter/data/UI/button/X.png);background-size:180%;background-position:center}
+.bY{background-image:url(../../2026_winter/data/UI/button/Y.png);background-size:180%;background-position:center}
+.bA{background-image:url(../../2026_winter/data/UI/button/A.png);background-position:center}
+.bB{background-image:url(../../2026_winter/data/UI/button/B.png);background-position:center}
+.bLB{background-image:url(../../2026_winter/data/UI/button/LB.png);background-position:center}
+.nm{position:absolute;font-family:"KSO黒龍爽","游明朝",serif;font-weight:bold;white-space:nowrap;text-shadow:0 0 3px #000,0 0 6px #000;transition:opacity .14s}
+.cost{position:absolute;font-size:12px;color:#d8dde6;text-shadow:0 0 2px #000,0 0 2px #000}
+</style>
+</head>
+<body>
+<header>
+  <h1>スキルのボタンUI ─ リリンク・FF16 風(光る絵のアイコン＋まわりにたまる輪)</h1>
+  <div class="row"><b>並べ方</b><span id="rL"></span></div>
+  <div class="row"><b>操作</b>
+    <label><input type="checkbox" id="auto" checked> 自動で LB を押す・離す</label>
+    <button class="tab" id="lbBtn">LB を押す / 離す</button>
+    <label>ゲージ <input type="range" id="gauge" min="0" max="100" value="55"> <span id="gv"></span></label>
+    <button class="tab" id="fill">ゲージを0からためる</button>
+    <span style="color:#888">弱=白青(白い分身・白青の風) ／ 強=赤(赤黒の風)。名前「閃」「昇」は仮。アイコンはページの中で描いている(仮の絵)</span>
+  </div>
+</header>
+<main>
+  <div class="top">
+    <div class="panel"><h3>ゲームの大きさ(1280×720)</h3><div class="frame" id="full"><div class="hud" id="hudF"></div></div></div>
+    <div class="panel"><h3>拡大(左下)</h3><div class="zoom" id="zoom"><div class="hud" id="hudZ"></div></div></div>
+  </div>
+  <div class="desc" id="desc"></div>
+  <div class="icons" id="icons"></div>
+</main>
+
+<script>
+const COST=20;
+/* ---------- アイコンを描く(256px) ---------- */
+function makeIcon(kind){
+  const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");
+  const W=kind==="W";
+  const glow=W?"#8fd0ff":"#ff4a32", core=W?"#ffffff":"#ffe2d6", mid=W?"#bfe6ff":"#ff8a6a";
+  // 地
+  const bg=g.createRadialGradient(118,104,10,128,128,128);
+  if(W){bg.addColorStop(0,"#2c5a8f");bg.addColorStop(.55,"#0f2546");bg.addColorStop(1,"#050a16")}
+  else{bg.addColorStop(0,"#7a1a18");bg.addColorStop(.55,"#3a070b");bg.addColorStop(1,"#120203")}
+  g.fillStyle=bg;g.beginPath();g.arc(128,128,126,0,Math.PI*2);g.fill();
+  // 地の模様(細い同心円・放射の筋)
+  g.save();g.globalAlpha=.10;g.strokeStyle=W?"#cfe8ff":"#ffb0a0";g.lineWidth=1;
+  for(let r=30;r<126;r+=14){g.beginPath();g.arc(128,128,r,0,Math.PI*2);g.stroke()}
+  for(let i=0;i<24;i++){const a=i/24*Math.PI*2;g.beginPath();g.moveTo(128+Math.cos(a)*40,128+Math.sin(a)*40);g.lineTo(128+Math.cos(a)*126,128+Math.sin(a)*126);g.stroke()}
+  g.restore();
+  // 三日月の斬撃
+  const crescent=(cx,cy,R,a0,a1,th,rot)=>{g.save();g.translate(cx,cy);g.rotate(rot);g.beginPath();
+    g.arc(0,0,R,a0,a1);g.arc(th,-th*.3,R*.93,a1,a0,true);g.closePath();
+    const gr=g.createLinearGradient(Math.cos(a0)*R,Math.sin(a0)*R,Math.cos(a1)*R,Math.sin(a1)*R);
+    gr.addColorStop(0,"rgba(255,255,255,0)");gr.addColorStop(.45,mid);gr.addColorStop(.75,core);gr.addColorStop(1,"rgba(255,255,255,0)");
+    g.fillStyle=gr;g.fill();g.restore()};
+  g.save();g.globalCompositeOperation="lighter";g.shadowColor=glow;g.shadowBlur=22;
+  // 先が細く真ん中が太い斬撃の線
+  const slash=(cx,cy,len,w,rot,a=1)=>{g.save();g.translate(cx,cy);g.rotate(rot);g.globalAlpha=a;g.beginPath();
+    g.moveTo(-len/2,0);g.quadraticCurveTo(0,-w,len/2,0);g.quadraticCurveTo(0,w*.35,-len/2,0);g.closePath();
+    const gr=g.createLinearGradient(-len/2,0,len/2,0);gr.addColorStop(0,"rgba(255,255,255,0)");gr.addColorStop(.35,mid);gr.addColorStop(.6,core);gr.addColorStop(1,"rgba(255,255,255,0)");
+    g.fillStyle=gr;g.fill();g.restore()};
+  if(W){
+    // 敵(真ん中)を6方向から斬り抜ける斬撃が星形に交わる
+    const R=Math.PI/180;
+    slash(128,128,210,16,-28*R);slash(128,128,200,14,32*R);slash(128,128,190,13,92*R);
+    slash(122,134,150,8,4*R,.75);slash(134,122,150,8,62*R,.75);slash(130,130,140,7,122*R,.75);
+    const cg=g.createRadialGradient(128,128,0,128,128,34);cg.addColorStop(0,"rgba(255,255,255,.9)");cg.addColorStop(1,"rgba(143,208,255,0)");
+    g.fillStyle=cg;g.beginPath();g.arc(128,128,34,0,Math.PI*2);g.fill();
+  }else{
+    // 下から上へ大きく斬り上げる三日月＋上へ昇る火の筋
+    crescent(150,150,92,Math.PI*.55,Math.PI*1.38,22,.25);
+    crescent(150,150,70,Math.PI*.62,Math.PI*1.3,12,.25);
+    g.strokeStyle=mid;g.lineCap="round";
+    for(let i=0;i<6;i++){const x=88+i*17,y0=200-((i*29)%34),len=36+((i*41)%40),bend=(i%2?8:-8);g.globalAlpha=.45;g.lineWidth=2+(i%3);
+      g.beginPath();g.moveTo(x,y0);g.quadraticCurveTo(x+bend,y0-len*.5,x+bend*.3,y0-len);g.stroke()}
+    g.globalAlpha=1;
+  }
+  // 火の粉・光の粒
+  for(let i=0;i<(W?14:18);i++){const a=(i*137.5)*Math.PI/180,r=30+((i*61)%80),x=128+Math.cos(a)*r,y=128+Math.sin(a)*r-(W?0:20),s=1.5+((i*7)%3);
+    g.fillStyle=i%3?mid:core;g.beginPath();
+    if(W){g.moveTo(x,y-s*2.5);g.lineTo(x+s*.7,y);g.lineTo(x,y+s*2.5);g.lineTo(x-s*.7,y);g.closePath()} else g.arc(x,y,s,0,Math.PI*2);
+    g.fill()}
+  g.restore();
+  // 内側の影(ふち)と上のつや
+  const vg=g.createRadialGradient(128,128,90,128,128,128);vg.addColorStop(0,"rgba(0,0,0,0)");vg.addColorStop(1,"rgba(0,0,0,.65)");
+  g.fillStyle=vg;g.beginPath();g.arc(128,128,126,0,Math.PI*2);g.fill();
+  const gl=g.createLinearGradient(0,10,0,140);gl.addColorStop(0,"rgba(255,255,255,.22)");gl.addColorStop(1,"rgba(255,255,255,0)");
+  g.fillStyle=gl;g.beginPath();g.ellipse(128,70,92,58,0,Math.PI,0);g.fill();
+  // 金具の縁(銀)
+  const rim=g.createLinearGradient(0,0,256,256);rim.addColorStop(0,"#f4f6fa");rim.addColorStop(.45,"#8a909b");rim.addColorStop(.55,"#5a5f68");rim.addColorStop(1,"#d8dde6");
+  g.strokeStyle=rim;g.lineWidth=7;g.beginPath();g.arc(128,128,122,0,Math.PI*2);g.stroke();
+  g.strokeStyle="rgba(0,0,0,.7)";g.lineWidth=2;g.beginPath();g.arc(128,128,117,0,Math.PI*2);g.stroke();
+  return c;
+}
+// 真ん中の紋(FF16 の召喚獣の紋のかわり)
+function makeEmblem(){
+  const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");
+  const bg=g.createRadialGradient(128,110,10,128,128,128);bg.addColorStop(0,"#2a2a30");bg.addColorStop(1,"#08080a");
+  g.fillStyle=bg;g.beginPath();g.arc(128,128,126,0,Math.PI*2);g.fill();
+  g.save();g.translate(128,128);g.shadowColor="#ff3b4d";g.shadowBlur=16;
+  for(const [x,y] of [[0,-30],[30,0],[0,30],[-30,0]]){g.save();g.translate(x,y);g.rotate(Math.PI/4);
+    const gr=g.createLinearGradient(-20,-20,20,20);gr.addColorStop(0,"#f4f6fa");gr.addColorStop(1,"#6a707a");g.fillStyle=gr;g.fillRect(-19,-19,38,38);g.restore()}
+  g.restore();
+  const rim=g.createLinearGradient(0,0,256,256);rim.addColorStop(0,"#f4f6fa");rim.addColorStop(.5,"#6a707a");rim.addColorStop(1,"#d8dde6");
+  g.strokeStyle=rim;g.lineWidth=7;g.beginPath();g.arc(128,128,122,0,Math.PI*2);g.stroke();
+  g.strokeStyle="#8a1a24";g.lineWidth=3;g.beginPath();g.arc(128,128,112,0,Math.PI*2);g.stroke();
+  return c;
+}
+// 毎フレーム長い文字列を入れ直さないよう、画像は blob の URL にする
+const ICON={};
+const iconReady=Promise.all(Object.entries({W:makeIcon("W"),H:makeIcon("H"),E:makeEmblem()}).map(([k,c])=>new Promise(r=>c.toBlob(b=>{ICON[k]=URL.createObjectURL(b);r()}))));
+const COL={W:{glow:"#8fd0ff",ring:"#cfe8ff",name:"閃"},H:{glow:"#ff4a32",ring:"#ff6a50",name:"昇"}};
+
+/* ---------- 並べ方 ---------- */
+const LAYOUTS={
+ L1:{name:"L1 リリンク風(十字にいつも出す)",desc:"X・Y の場所にいつも技のアイコン(右下に小さくボタン)。A・B は普通のボタンのまま。LB を押すと技のアイコンが明るく大きくなり、A・B は暗くなる。たまり具合はアイコンのまわりの輪。",
+   pos:{X:[62,130],Y:[130,62]},size:64,others:true,center:"LB"},
+ L2:{name:"L2 FF16風(真ん中に紋、まわりに技)",desc:"真ん中に大きな紋、その左(X)と上(Y)に技のアイコンが寄り添う。A・B は出さない(技だけの表示)。LB を押すと紋のふちが光り、技のアイコンが明るくなる。",
+   pos:{X:[70,150],Y:[150,70]},size:66,emblem:[150,150,78]},
+ L3:{name:"L3 決めた十字の上に丸いアイコン",desc:"これまでに決めた菱形の板・家紋の十字の、X・Y の板の上に丸い技のアイコンを置く。LB の動き(A・B が暗くなる)は決めた通り。",
+   pos:{X:[68,130],Y:[130,68]},size:62,others:true,plates:true,center:"kamon"},
+ L4:{name:"L4 リリンク風・大きめ＋技名",desc:"L1 を大きくして、LB を押している間だけアイコンの外に技名を出す。慣れないうちも分かりやすい。",
+   pos:{X:[58,138],Y:[138,58]},size:78,others:true,center:"LB",names:true},
+};
+const S={L:"L1",auto:true,lb:false,gauge:55,flashAt:-999,filling:false};
+let T=0;
+
+function skillHtml(k,x,y,size,lay){
+  const ok=S.gauge>=COST, rate=Math.min(S.gauge/COST,1), lb=S.lb, c=COL[k], btn=k==="W"?"X":"Y";
+  const s=lb?1.12:1, f=T-S.flashAt, flash=f>=0&&f<36?1-f/36:0;
+  const ringBg=`conic-gradient(${ok?c.ring:"#9aa0aa"} ${rate*360}deg, rgba(0,0,0,.55) 0)`;
+  const glow=ok?(lb?`drop-shadow(0 0 10px ${c.glow}) drop-shadow(0 0 4px ${c.glow})`:`drop-shadow(0 0 5px ${c.glow})`):"grayscale(.85) brightness(.6)";
+  const dim=(lay.others&&!lb)?"":"";
+  const sheenPos=((T*3)%400)-100;
+  let h=`<div class="sk" style="left:${x-size/2}px;top:${y-size/2}px;width:${size}px;height:${size}px;transform:scale(${s});filter:${glow}">
+    <div class="ring" style="background:${ringBg};-webkit-mask:radial-gradient(circle,transparent ${size/2+0.5}px,#000 ${size/2+1}px);mask:radial-gradient(circle,transparent ${size/2+0.5}px,#000 ${size/2+1}px)"></div>
+    <img class="ic" src="${ICON[k]}">
+    ${!ok?`<div class="veil" style="background:conic-gradient(transparent ${rate*360}deg, rgba(0,0,0,.55) 0)"></div>`:''}
+    ${ok&&lb?`<div class="sheen" style="background:linear-gradient(115deg,transparent ${sheenPos}%,rgba(255,255,255,.35) ${sheenPos+12}%,transparent ${sheenPos+24}%)"></div>`:''}
+    ${flash>0?`<div class="flash" style="box-shadow:0 0 ${30*flash}px ${12*flash}px ${c.glow};border:2px solid rgba(255,255,255,${flash});transform:scale(${1+.4*(1-flash)})"></div>`:''}
+    <div class="pb b${btn}" style="left:${size*.62}px;top:${size*.62}px;width:${size*.62}px;height:${size*.62}px;margin:-${size*.12}px"></div>
+  </div>`;
+  if(lay.names) h+=`<div class="nm" style="font-size:20px;color:${c.ring};opacity:${lb?1:0};${k==="W"?`left:${x-size/2-30}px;top:${y-12}px`:`left:${x+size/2+8}px;top:${y-22}px`}">${c.name}</div>`;
+  h+=`<div class="cost" style="${k==="W"?`left:${x-size/2-4}px;top:${y+size/2-6}px`:`left:${x+size/2-2}px;top:${y-size/2-6}px`};color:${ok?'#d8dde6':'#e66'}">${COST}</div>`;
+  return h;
+}
+function crossHtml(){
+  const lay=LAYOUTS[S.L], lb=S.lb;
+  let h=`<div class="cross">`;
+  if(lay.plates){
+    const dia=(x,y,col,op)=>`<svg style="position:absolute;left:${x-46}px;top:${y-46}px" width="92" height="92"><path d="M46 2 L90 46 L46 90 L2 46Z" fill="rgba(58,7,13,.62)" stroke="rgba(12,2,4,.55)" stroke-width="1.3"/></svg>`;
+    h+=dia(130,68)+dia(68,130)+dia(192,130)+dia(130,192);
+    h+=`<svg style="position:absolute;left:0;top:0" width="260" height="260"><g transform="translate(130,130)">${[45,135,225,315].map(a=>`<line transform="rotate(${a})" x1="32" y1="0" x2="82" y2="0" stroke="rgba(12,2,4,.55)" stroke-width="1.2"/>`).join("")}</g></svg>`;
+  }
+  if(lay.emblem){const [ex,ey,es]=lay.emblem;
+    h+=`<img src="${ICON.E}" style="position:absolute;left:${ex-es/2}px;top:${ey-es/2}px;width:${es}px;height:${es}px;border-radius:50%;transition:filter .14s;filter:${lb?'drop-shadow(0 0 10px #ff3b4d)':'drop-shadow(0 0 3px #000)'}">`;
+    h+=`<div class="pb bLB" style="left:${ex-17}px;top:${ey+es/2-14}px;width:34px;height:34px;opacity:${lb?1:.55};filter:${lb?'drop-shadow(0 0 6px #f33)':'none'}"></div>`;
+  }
+  if(lay.others){
+    const op=lb?.28:1, gs=lb?1:0;
+    h+=`<div class="pb bB" style="left:${192-27}px;top:${130-27}px;width:54px;height:54px;opacity:${op};filter:grayscale(${gs});transition:opacity .14s"></div>`;
+    h+=`<div class="pb bA" style="left:${130-27}px;top:${192-27}px;width:54px;height:54px;opacity:${op};filter:grayscale(${gs});transition:opacity .14s"></div>`;
+    if(!lb) h+=`<div class="nm" style="left:${192+24}px;top:${130-11}px;font-size:18px;color:#ffd8dc">避</div><div class="nm" style="left:${130-9}px;top:${192+26}px;font-size:18px;color:#ffd8dc">跳</div>`;
+  }
+  if(lay.center==="LB") h+=`<div class="pb bLB" style="left:${130-18}px;top:${130-18}px;width:36px;height:36px;opacity:${lb?1:.5};filter:${lb?'drop-shadow(0 0 6px #f33)':'none'}"></div>`;
+  if(lay.center==="kamon"){
+    if(lb) h+=`<div class="pb bLB" style="left:${130-18}px;top:${130-18}px;width:36px;height:36px;filter:drop-shadow(0 0 6px #f33)"></div>`;
+    else h+=`<svg style="position:absolute;left:112px;top:112px" width="36" height="36"><g transform="translate(18,18)">${[[0,-6],[6,0],[0,6],[-6,0]].map(([a,b])=>`<path transform="translate(${a},${b})" d="M0 -5 L5 0 L0 5 L-5 0Z" fill="#c9ced8"/>`).join("")}</g></svg>`;
+  }
+  h+=skillHtml("W",lay.pos.X[0],lay.pos.X[1],lay.size,lay)+skillHtml("H",lay.pos.Y[0],lay.pos.Y[1],lay.size,lay);
+  return h+`</div>`;
+}
+const HUDTOP=`<div style="position:absolute;left:28px;top:28px;width:96px;height:96px;border-radius:50%;border:6px solid #2b3a66;background:#100d14"></div><div style="position:absolute;left:112px;top:62px;width:300px;height:14px;background:#2a0c10;border:2px solid #7d8592"><i style="display:block;height:100%;width:78%;background:linear-gradient(#ff9aa4,#dc3a48 40%,#8a1a24)"></i></div><div style="position:absolute;left:124px;top:82px;width:270px;height:8px;background:#1a1a20;border:1px solid #7d8592"><i id="hudSk" style="display:block;height:100%;background:#d8dde6"></i></div>`;
+
+function fit(){
+  const f=document.getElementById("full"), z=document.getElementById("zoom");
+  document.getElementById("hudF").style.transform=`scale(${f.clientWidth/1280})`;
+  const s=z.clientWidth/260;
+  document.getElementById("hudZ").style.transform=`scale(${s}) translate(-20px,-460px)`;
+  z.style.backgroundSize=`${1280*s}px ${720*s}px`;z.style.backgroundPosition=`${-20*s}px ${-460*s}px`;
+}
+function draw(){
+  document.getElementById("hudF").innerHTML=HUDTOP+crossHtml();
+  document.getElementById("hudZ").innerHTML=crossHtml();
+  document.getElementById("hudSk").style.width=S.gauge+"%";
+  document.getElementById("gv").textContent=Math.round(S.gauge);
+}
+function setup(){
+  fit();
+  document.getElementById("desc").innerHTML=`<b>${LAYOUTS[S.L].name}</b> ${LAYOUTS[S.L].desc}`;
+  document.querySelectorAll("#rL button").forEach(b=>b.classList.toggle("on",b.dataset.v===S.L));
+  try{history.replaceState(null,"",`#${S.L}`)}catch(e){}
+}
+let acc=0,autoT=0;
+function tick(){T++;
+  if(S.auto){autoT++;if(autoT>=(S.lb?100:70)){autoT=0;S.lb=!S.lb}}
+  if(S.filling){const o=S.gauge;S.gauge=Math.min(45,S.gauge+.35);if(o<COST&&S.gauge>=COST)S.flashAt=T;document.getElementById("gauge").value=S.gauge;if(S.gauge>=45)S.filling=false}
+  if(T%2===0)draw(); // 30回/秒で描き直す
+}
+iconReady.then(()=>{setInterval(tick,1000/60);draw();showIcons()});
+
+for(const [k,l] of Object.entries(LAYOUTS)){const b=document.createElement("button");b.className="tab";b.dataset.v=k;b.textContent=l.name;b.onclick=()=>{S.L=k;setup()};document.getElementById("rL").appendChild(b)}
+document.getElementById("auto").onchange=e=>{S.auto=e.target.checked};
+document.getElementById("lbBtn").onclick=()=>{S.auto=false;document.getElementById("auto").checked=false;S.lb=!S.lb};
+window.addEventListener("keydown",e=>{if(e.key==="Shift"||e.key==="l"||e.key==="L"){S.auto=false;document.getElementById("auto").checked=false;S.lb=true}});
+window.addEventListener("keyup",e=>{if(e.key==="Shift"||e.key==="l"||e.key==="L")S.lb=false});
+document.getElementById("gauge").oninput=e=>{const o=S.gauge;S.gauge=+e.target.value;if(o<COST&&S.gauge>=COST)S.flashAt=T};
+document.getElementById("fill").onclick=()=>{S.gauge=0;S.filling=true};
+window.addEventListener("resize",fit);
+function showIcons(){document.getElementById("icons").innerHTML=`<div><img src="${ICON.W}">弱(LB＋X)のアイコン</div><div><img src="${ICON.H}">強(LB＋Y)のアイコン</div><div><img src="${ICON.E}">L2 の真ん中の紋</div>`;}
+const hs=location.hash.slice(1);if(LAYOUTS[hs])S.L=hs;
+setup();
+</script>
+</body>
+</html>

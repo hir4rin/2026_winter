@@ -225,6 +225,9 @@
     <ClCompile Include="Character\Player\State\Locomotion\PlayerStateFall.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Character\Player\State\Locomotion\PlayerStateAirStay.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Character\Player\State\Locomotion\PlayerStateIdle.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -921,6 +924,9 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Character\Player\State\Locomotion\PlayerStateFall.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Character\Player\State\Locomotion\PlayerStateAirStay.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Character\Player\State\Locomotion\PlayerStateIdle.h">

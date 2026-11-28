@@ -3044,3 +3044,10 @@
 - 動かして見るツール `../tools/PlayerAnim/animplay.exe` を作った(刀つきで横・前・斜め上をループ再生)。確認の画像は `../tools/PlayerAnim/preview/`。
 - `ComboChain01.csv`: 切り上げ攻撃2(index 27)の animName を `Kick_Up` に。**切り上げ攻撃3(index 28)を足した**(切り上げ攻撃(7)のコピーで animName だけ `Spin_RiseSlash`。まだどこからもつながっていない)。どの入力からつなぐかはユーザーが決める。コードは変えていない(CSV は行を順に読むだけ)。
 - まだ: 27・28 の moveSpeed・判定のフレームなどはアニメに合わせて決め直す(28 は回転ごとに判定を2〜3つ)。28 の上昇はアニメ側で消してあるので RootMotionCancel は要らないはず。ゲームでの確認はまだ。
+
+### 2026-11-28 上昇攻撃のエフェクト(踏み切りを作った・足の軌跡はこれから)
+- 案のモック `../tools/RiseAttackMock/rise_attack_mock.html` から決めた: **切り上げ(7)・回転斬り上げ(28)=踏み切り、蹴り上げ(27)=足の軌跡**。
+- 踏み切りのエフェクト `data/Effect/Move/RiseTakeoff.efk` を作った(元は `../EffectTools/RiseTakeoff/RiseTakeoff_v1/`)。JumpKick と同じく 1/20 で作ってあるので scale 20、足元(`m_rb.m_pos`)に出す。約22Fで消える。**まだ読み込み(System の AsyncData)も再生のコードも無い。ゲームでの確認はまだ**。
+  - 出す所の目安: `PlayerStateAttackBase` の上下差ありの移動で、`moveStartFrame` に達して上昇が始まる最初のフレーム(`node.moveSpeedY > 0` で `m_isGround = false` にしている所)で1回だけ。27 には出さない(足の軌跡にする)。
+- 足の軌跡: ジャンプの `Player::m_footTrail[2]` がそのまま使える(`Player::Update` で毎フレーム false、出したいステートの Update で `SetFootTrailEmitting(true)`)。27 の間だけ、アニメの 4〜16F くらいで true にする。左右両足に出るので、右足だけにするなら `m_footTrail[1]` だけ `SetEmitting(true)`(1が右)。
+- (追記)**ゲームに入れた**: `AsyncData::RiseTakeoffEffect`(System で読み込み・削除)。`PlayerStateAttack::UpdateRiseEffect`(Update で毎フレーム): 7・28 は `GetNowFrame() >= moveStartFrame` になった最初のフレームに足元(`m_rb.m_pos`、向きは `m_targetVec`、scale 20)で1回だけ踏み切りを出す(Enter で地上にいたときだけ。上昇が始まると床から離れるので Enter で `m_isRiseTakeoffPlayed = !IsFloor()`)。27 はアニメの 4〜16F の間 `SetFootTrailEmitting(true)`(ジャンプと同じ足の軌跡・両足)。値は `PlayerStateAttack.cpp` 先頭の `kRiseTakeoff〜`・`kKickUp〜`。Debug(x64)のビルドは通った(出力は scratchpad)。**ゲームでの確認はまだ**(27・28 はまだどこからもつながっていない)。

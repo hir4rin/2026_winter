@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スキルのボタンUI 案</title>
+<style>
+:root{
+  --blood:#8a1a24; --red:#dc3a48; --redl:#ff9aa4; --silver:#d8dde6; --silverd:#7d8592;
+  --ink:#0b0a0d; --panel:rgba(10,8,12,.72);
+}
+*{box-sizing:border-box}
+body{margin:0;background:#141217;color:#ddd;font-family:"游明朝","Yu Mincho",serif}
+header{padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-bottom:1px solid #333}
+header h1{font-size:16px;margin:0 12px 0 0}
+button.tab{background:#222;color:#ccc;border:1px solid #444;padding:5px 10px;cursor:pointer;font-family:inherit}
+button.tab.on{background:var(--blood);color:#fff;border-color:var(--red)}
+.ctrl{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:8px 16px;font-size:13px;border-bottom:1px solid #2a2a2a}
+.ctrl label{display:flex;gap:6px;align-items:center}
+#lbBtn{background:#333;color:#fff;border:1px solid #666;padding:6px 14px;cursor:pointer;user-select:none;font-family:inherit}
+#lbBtn.on{background:var(--red)}
+main{padding:12px 16px}
+.views{display:grid;gap:12px}
+.views.all{grid-template-columns:repeat(auto-fill,minmax(560px,1fr))}
+.view h2{font-size:14px;margin:4px 0 6px;color:#eee}
+.view p{font-size:12px;margin:6px 0 0;color:#aaa;line-height:1.6}
+.frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;background:#000}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;
+  background:url(bg_game.jpg) center/cover no-repeat}
+.stage::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55))}
+.stage > *{z-index:1}
+
+/* --- 仮のHUD(左上) --- */
+.hud{position:absolute;left:28px;top:28px;width:420px;height:110px}
+.hud .ring{position:absolute;left:0;top:0;width:96px;height:96px;border-radius:50%;
+  border:6px solid #2b3a66;box-shadow:0 0 14px #3c5aa8 inset;background:#100d14}
+.hud .ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;color:var(--red)}
+.hud .hp{position:absolute;left:84px;top:34px;width:300px;height:14px;background:#2a0c10;border:2px solid var(--silverd)}
+.hud .hp i{display:block;height:100%;width:78%;background:linear-gradient(#ff9aa4,#dc3a48 40%,#8a1a24)}
+.hud .sk{position:absolute;left:96px;top:54px;width:270px;height:8px;background:#1a1a20;border:1px solid var(--silverd)}
+.hud .sk i{display:block;height:100%;background:linear-gradient(#fff,#c9d0da)}
+.hud .sk .tick{position:absolute;top:-3px;width:2px;height:12px;background:var(--red)}
+
+/* 共通のボタン */
+.btn{position:absolute;width:56px;height:56px;background-size:contain;background-repeat:no-repeat;background-position:center}
+.bX{background-image:url(../../2026_winter/data/UI/button/X.png)}
+.bY{background-image:url(../../2026_winter/data/UI/button/Y.png)}
+.bA{background-image:url(../../2026_winter/data/UI/button/A.png)}
+.bB{background-image:url(../../2026_winter/data/UI/button/B.png)}
+.bX,.bY{background-size:180%}/* X・Y の画像は余白が大きい */
+.bLB{background-image:url(../../2026_winter/data/UI/button/LB.png)}
+.lbl{position:absolute;font-size:18px;color:#eee;text-shadow:0 0 4px #000,0 0 2px #000;white-space:nowrap}
+.kanji{font-family:"KSO黒龍爽","游明朝",serif;font-weight:bold}
+.dim{opacity:.28;filter:grayscale(1)}
+.t{transition:all .14s cubic-bezier(.2,.9,.3,1.3)}
+
+/* スキルの札(円の中に漢字) */
+.sk-icon{position:absolute;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 40% 35%,#3a1015,#120507 70%);
+  border:2px solid var(--silver);box-shadow:0 0 0 2px #000,0 0 12px rgba(220,58,72,.6);
+  font-size:34px;color:#fff}
+.sk-icon.no{border-color:#555;box-shadow:0 0 0 2px #000;color:#777;background:#16141a}
+.cost{position:absolute;font-size:13px;color:var(--silver);text-shadow:0 0 3px #000}
+.cost.no{color:#c55}
+.pips{position:absolute;display:flex;gap:4px}
+.pips i{width:9px;height:9px;transform:rotate(45deg);border:1px solid var(--silver);background:#111}
+.pips i.on{background:var(--red);border-color:var(--redl);box-shadow:0 0 6px var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <h1>スキルのボタンUI 案</h1>
+  <span id="tabs"></span>
+</header>
+<div class="ctrl">
+  <span id="lbBtn">LB を押す(押している間)</span>
+  <label><input type="checkbox" id="lbLock"> LB を押したままにする</label>
+  <label>スキルゲージ <input type="range" id="gauge" min="0" max="100" value="55"> <span id="gv"></span></label>
+  <label>弱スキルの段 <input type="range" id="step" min="0" max="3" value="0"> <span id="sv"></span></label>
+  <span style="color:#888">キーボード: Shift / L を押している間 = LB</span>
+</div>
+<main><div id="views" class="views"></div></main>
+
+<script>
+// 仮の値(ゲームのコスト20・弱の消費は案の 30/20/15 もある)
+const COST_W=20, COST_H=20;
+const WN="閃", HN="昇"; // 仮の名前(弱=地上弱 LB+X / 強=打ち上げ LB+Y)
+
+const S={lb:false,lock:false,gauge:55,step:0};
+const cases={
+ A:{name:"A 十字が切り替わる(案の元)",desc:"右下に XYAB の十字と行動名。LB を押している間、X・Y がくるっと裏返ってスキルの札になり、A・B は暗くなる。ゲージが足りない技は灰色。弱スキルの段は X の札の下に菱形で出る。",draw:drawA},
+ B:{name:"B 十字＋X・Yの横に小札",desc:"十字はそのまま、X と Y の外側にいつも小さくスキルの札を付けておく(何が出るか普段から見える)。LB を押すと札が大きくなって前に出て、通常の行動名は消える。",draw:drawB},
+ C:{name:"C HUDのスキルゲージの下に2枠",desc:"右下には出さない。スキルゲージのすぐ下に「LB＋X 閃」「LB＋Y 昇」の2枠を並べ、ゲージと消費が一緒に見える。LB を押すと2枠が光る。目線を左上だけで済ませる案。",draw:drawC},
+ D:{name:"D 押している間だけ足元に扇",desc:"普段は何も出さない。LB を押している間、プレイヤーの下に半円の扇が開き、左=X、上=Y の向きに札を置く(ボタンの位置と同じ向き)。画面がすっきりする代わりに、覚えるまでは押さないと分からない。",draw:drawD},
+ E:{name:"E 下の真ん中に技名の帯",desc:"LB を押すと画面下の真ん中に、メニューの選択帯と同じ形の帯が出て「X 閃 ／ Y 昇」と消費を出す。NG4 のコマンドの出し方に近い。右下の十字とは組み合わせてもよい。",draw:drawE},
+ F:{name:"F 右下はLBだけ、押すと上に2つ開く",desc:"右下に LB と小さな2つの点だけ置き、LB を押すとその上に X・Y の札が扇状に開く。十字を常に出さない分、普段の画面がうるさくない。A と D の中間。",draw:drawF},
+};
+let cur="all";
+
+function canW(){return S.gauge>=COST_W} function canH(){return S.gauge>=COST_H}
+function lb(){return S.lb||S.lock}
+function pips(x,y,n){let h=`<div class="pips" style="left:${x}px;top:${y}px">`;for(let i=0;i<3;i++)h+=`<i class="${i<n?'on':''}"></i>`;return h+'</div>'}
+function hud(){
+  return `<div class="hud"><div class="ring"><b class="kanji">殺</b></div>
+  <div class="hp"><i></i></div>
+  <div class="sk"><i style="width:${S.gauge}%"></i>
+   <span class="tick" style="left:${COST_W/100*270}px"></span></div></div>`;
+}
+
+// ---- A ----
+function cross(cx,cy,o={}){
+  const L=lb(), on=o.flip!==false&&L;
+  const p={Y:[0,-58],X:[-58,0],B:[58,0],A:[0,58]};
+  const label={X:"弱",Y:"強",A:"跳",B:"避"};
+  let h="";
+  for(const k of ["Y","X","B","A"]){
+    const [dx,dy]=p[k]; const x=cx+dx-28, y=cy+dy-28;
+    const isSk=(k==="X"||k==="Y");
+    if(isSk&&on){
+      const ok=k==="X"?canW():canH();
+      h+=`<div class="sk-icon kanji t ${ok?'':'no'}" style="left:${x-4}px;top:${y-4}px;transform:rotateY(0deg) scale(1.08)">${k==="X"?WN:HN}</div>`;
+      h+=`<div class="btn b${k}" style="left:${x+30}px;top:${y+30}px;width:26px;height:26px"></div>`;
+    }else{
+      h+=`<div class="btn b${k} t ${L&&!isSk&&on?'dim':''}" style="left:${x}px;top:${y}px"></div>`;
+    }
+    if(o.labels!==false){
+      const lx = k==="X"?x-34: k==="B"?x+60: x+14; const ly = k==="Y"?y-24: k==="A"?y+58: y+16;
+      const txt=isSk&&on?"":label[k];
+      h+=`<div class="lbl kanji t ${L&&!isSk&&on?'dim':''}" style="left:${lx}px;top:${ly}px">${txt}</div>`;
+    }
+  }
+  if(on){
+    h+=pips(cx-58-16, cy+38, S.step);
+    h+=`<div class="cost ${canW()?'':'no'}" style="left:${cx-58-46}px;top:${cy-12}px">${COST_W}</div>`;
+    h+=`<div class="cost ${canH()?'':'no'}" style="left:${cx+40}px;top:${cy-70}px">${COST_H}</div>`;
+  }
+  return h;
+}
+function drawA(){
+  const cx=1130, cy=590, L=lb();
+  let h=`<div class="btn bLB t" style="left:${cx-150}px;top:${cy-120}px;width:46px;height:46px;${L?'filter:drop-shadow(0 0 8px #f33)':'opacity:.55'}"></div>`;
+  h+=`<div class="lbl" style="left:${cx-150}px;top:${cy-74}px;font-size:13px;${L?'color:#ff9aa4':'opacity:.6'}">スキル</div>`;
+  return h+cross(cx,cy);
+}
+// ---- B ----
+function drawB(){
+  const cx=1120, cy=590, L=lb();
+  let h=cross(cx,cy,{flip:false,labels:!L});
+  const sc=L?1:.55;
+  const xok=canW(), yok=canH();
+  // X の左、Y の上に札
+  h+=`<div class="sk-icon kanji t ${xok?'':'no'}" style="left:${cx-58-28-(L?92:58)}px;top:${cy-32}px;transform:scale(${sc});opacity:${L?1:.8}">${WN}</div>`;
+  h+=`<div class="sk-icon kanji t ${yok?'':'no'}" style="left:${cx-32}px;top:${cy-58-28-(L?92:60)}px;transform:scale(${sc});opacity:${L?1:.8}">${HN}</div>`;
+  if(L){
+    h+=pips(cx-58-28-92+12, cy+38, S.step);
+    h+=`<div class="lbl" style="left:${cx-58-28-92-6}px;top:${cy-58}px;font-size:13px;color:#ff9aa4">LB+X</div>`;
+    h+=`<div class="lbl" style="left:${cx+40}px;top:${cy-58-28-80}px;font-size:13px;color:#ff9aa4">LB+Y</div>`;
+  }
+  return h;
+}
+// ---- C ----
+function slot(x,y,btn,name,ok,L,extra=""){
+  return `<div class="t" style="position:absolute;left:${x}px;top:${y}px;width:150px;height:44px;
+   background:${L&&ok?'linear-gradient(90deg,rgba(138,26,36,.9),rgba(138,26,36,.15))':'rgba(10,8,12,.55)'};
+   border-left:3px solid ${ok?(L?'#ff9aa4':'#d8dde6'):'#555'};${L?'box-shadow:0 0 10px rgba(220,58,72,.5)':''}">
+   <div class="btn bLB" style="left:4px;top:8px;width:28px;height:28px"></div>
+   <div class="lbl" style="left:32px;top:10px;font-size:16px">+</div>
+   <div class="btn b${btn}" style="left:44px;top:6px;width:32px;height:32px"></div>
+   <div class="lbl kanji" style="left:84px;top:6px;font-size:26px;color:${ok?'#fff':'#777'}">${name}</div>
+   ${extra}</div>`;
+}
+function drawC(){
+  const L=lb();
+  let h=slot(124,100,"X",WN,canW(),L, pips(114,18,S.step).replace('position:absolute','position:absolute'));
+  h+=slot(284,100,"Y",HN,canH(),L);
+  return h;
+}
+// ---- D ----
+function drawD(){
+  const L=lb(); const px=640, py=520;
+  if(!L) return `<div class="lbl" style="left:1150px;top:660px;font-size:13px;opacity:.6">(LBで開く)</div>`;
+  let h=`<svg style="position:absolute;left:${px-170}px;top:${py-170}px" width="340" height="340" class="t">
+   <defs><radialGradient id="fan" cx="50%" cy="50%" r="50%"><stop offset="40%" stop-color="rgba(138,26,36,0)"/><stop offset="100%" stop-color="rgba(138,26,36,.55)"/></radialGradient></defs>
+   <path d="M20 170 A150 150 0 0 1 320 170 L250 170 A80 80 0 0 0 90 170Z" fill="url(#fan)" stroke="#d8dde6" stroke-opacity=".5"/>
+   <line x1="170" y1="20" x2="170" y2="90" stroke="#d8dde6" stroke-opacity=".3"/>
+  </svg>`;
+  // 左=X、上=Y
+  h+=`<div class="sk-icon kanji ${canW()?'':'no'}" style="left:${px-150}px;top:${py-70}px">${WN}</div>
+      <div class="btn bX" style="left:${px-110}px;top:${py-30}px;width:28px;height:28px"></div>`;
+  h+=`<div class="sk-icon kanji ${canH()?'':'no'}" style="left:${px-32}px;top:${py-160}px">${HN}</div>
+      <div class="btn bY" style="left:${px+8}px;top:${py-120}px;width:28px;height:28px"></div>`;
+  h+=pips(px-142,py+0,S.step);
+  return h;
+}
+// ---- E ----
+function drawE(){
+  const L=lb();
+  let h=cross(1130,590,{flip:false});
+  if(!L) return h;
+  h+=`<div class="t" style="position:absolute;left:340px;top:610px;width:600px;height:58px;
+    background:linear-gradient(90deg,rgba(138,26,36,0),rgba(138,26,36,.85) 20%,rgba(138,26,36,.85) 80%,rgba(138,26,36,0));
+    border-top:1px solid rgba(255,154,164,.6);border-bottom:1px solid rgba(255,154,164,.6)"></div>`;
+  const it=(x,b,n,ok,c)=>`<div class="btn b${b}" style="left:${x}px;top:614px;width:48px;height:48px"></div>
+    <div class="lbl kanji" style="left:${x+54}px;top:614px;font-size:34px;color:${ok?'#fff':'#888'}">${n}</div>
+    <div class="cost ${ok?'':'no'}" style="left:${x+100}px;top:634px">消費 ${c}</div>`;
+  h+=`<div class="btn bLB" style="left:400px;top:618px;width:40px;height:40px"></div>`;
+  h+=it(470,"X",WN,canW(),COST_W)+pips(620,632,S.step)+it(700,"Y",HN,canH(),COST_H);
+  return h;
+}
+// ---- F ----
+function drawF(){
+  const L=lb(); const cx=1160, cy=640;
+  let h=`<div class="btn bLB t" style="left:${cx-26}px;top:${cy-26}px;width:52px;height:52px;${L?'filter:drop-shadow(0 0 8px #f33)':''}"></div>`;
+  if(!L){
+    h+=`<i style="position:absolute;left:${cx-40}px;top:${cy-40}px;width:8px;height:8px;border-radius:50%;background:${canW()?'#d8dde6':'#555'}"></i>`;
+    h+=`<i style="position:absolute;left:${cx-4}px;top:${cy-50}px;width:8px;height:8px;border-radius:50%;background:${canH()?'#d8dde6':'#555'}"></i>`;
+    return h;
+  }
+  h+=`<div class="sk-icon kanji ${canW()?'':'no'}" style="left:${cx-130}px;top:${cy-110}px">${WN}</div>
+      <div class="btn bX" style="left:${cx-92}px;top:${cy-72}px;width:28px;height:28px"></div>`;
+  h+=`<div class="sk-icon kanji ${canH()?'':'no'}" style="left:${cx-32}px;top:${cy-150}px">${HN}</div>
+      <div class="btn bY" style="left:${cx+6}px;top:${cy-112}px;width:28px;height:28px"></div>`;
+  h+=pips(cx-122,cy-40,S.step);
+  return h;
+}
+
+function render(){
+  const v=document.getElementById("views");
+  const keys=cur==="all"?Object.keys(cases):[cur];
+  v.className="views"+(cur==="all"?" all":"");
+  v.innerHTML=keys.map(k=>`<div class="view"><h2>${cases[k].name}</h2>
+   <div class="frame"><div class="stage">${hud()}${cases[k].draw()}</div></div>
+   <p>${cases[k].desc}</p></div>`).join("");
+  fit();
+  document.getElementById("gv").textContent=S.gauge+" / 100";
+  document.getElementById("sv").textContent=S.step?S.step+"段目まで出した":"出していない";
+  document.getElementById("lbBtn").classList.toggle("on",lb());
+  document.querySelectorAll("button.tab").forEach(b=>b.classList.toggle("on",b.dataset.k===cur));
+}
+function fit(){document.querySelectorAll(".frame").forEach(f=>{f.firstElementChild.style.transform=`scale(${f.clientWidth/1280})`})}
+window.addEventListener("resize",fit);
+
+const tabs=document.getElementById("tabs");
+for(const k of ["all",...Object.keys(cases)]){
+  const b=document.createElement("button");b.className="tab";b.dataset.k=k;b.textContent=k==="all"?"全部並べる":cases[k].name.split(" ")[0]+" "+cases[k].name.split(" ")[1];
+  b.onclick=()=>{cur=k;render()};tabs.appendChild(b);
+}
+const lbBtn=document.getElementById("lbBtn");
+const set=v=>{S.lb=v;render()};
+lbBtn.addEventListener("pointerdown",()=>set(true));
+window.addEventListener("pointerup",()=>{if(S.lb)set(false)});
+window.addEventListener("keydown",e=>{if((e.key==="Shift"||e.key==="l"||e.key==="L")&&!S.lb)set(true)});
+window.addEventListener("keyup",e=>{if(e.key==="Shift"||e.key==="l"||e.key==="L")set(false)});
+document.getElementById("lbLock").onchange=e=>{S.lock=e.target.checked;render()};
+document.getElementById("gauge").oninput=e=>{S.gauge=+e.target.value;render()};
+document.getElementById("step").oninput=e=>{S.step=+e.target.value;render()};
+
+// #案,lb,ゲージ,段  例: #A,1,55,2  #all,1
+const hs=location.hash.slice(1).split(",");
+if(hs[0]&&(hs[0]==="all"||cases[hs[0]]))cur=hs[0];
+if(hs[1]==="1"){S.lock=true;document.getElementById("lbLock").checked=true}
+if(hs[2]){S.gauge=+hs[2];document.getElementById("gauge").value=S.gauge}
+if(hs[3]){S.step=+hs[3];document.getElementById("step").value=S.step}
+render();
+</script>
+</body>
+</html>

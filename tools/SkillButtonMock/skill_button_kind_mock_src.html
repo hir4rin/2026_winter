@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スキルのボタンUI 弱と強</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#141217;color:#ddd;font-family:"游明朝","Yu Mincho",serif}
+header{padding:8px 16px;border-bottom:1px solid #333}
+header h1{font-size:16px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;margin:4px 0;font-size:13px}
+.row>b{width:84px;color:#aaa;font-weight:normal}
+button.tab{background:#222;color:#ccc;border:1px solid #444;padding:3px 8px;cursor:pointer;font-family:inherit;font-size:12.5px}
+button.tab.on{background:#8a1a24;color:#fff;border-color:#dc3a48}
+main{padding:12px 16px}
+.top{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
+@media (max-width:1000px){.top{grid-template-columns:1fr 1fr}.top .full{grid-column:1/-1}}
+.panel h3{font-size:13px;margin:0 0 4px;color:#bbb;font-weight:normal}
+.full .frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:url(bg_game.jpg) center/cover}
+.stage svg{position:absolute}
+.crop{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:url(bg_game.jpg) no-repeat}
+.crop svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.desc{font-size:12.5px;color:#aaa;line-height:1.7;margin-top:8px}
+.sheet h2{font-size:14px;margin:16px 0 8px}
+.sgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
+.scell{background:#1b191f;padding:6px;border:1px solid #2a2830;cursor:pointer}
+.scell.on{border-color:#dc3a48}
+.scell .pair{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.scell h4{font-size:12.5px;margin:2px 0 4px;font-weight:normal}
+.scell p{font-size:11.5px;color:#999;margin:4px 0 0;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>スキルのボタンUI ─ 弱(LB＋X)と強(LB＋Y)を見分けやすくする</h1>
+  <div class="row"><b>案</b><span id="rV"></span></div>
+  <div class="row"><b>そのほか</b>
+    <label>ゲージ <input type="range" id="gauge" min="0" max="100" value="55"></label>
+    <label>弱スキルの段 <input type="range" id="step" min="0" max="3" value="1"></label>
+    <label><input type="checkbox" id="lbFull" checked> 左の画面を LB 中にする</label>
+    <span style="color:#888">弱=地上で斬り抜ける3段(白い分身・白青の風) ／ 強=打ち上げて空中へ(赤黒)。名前「閃」「昇」は仮</span>
+  </div>
+</header>
+<main>
+  <div class="top">
+    <div class="panel full"><h3>ゲームの大きさ(1280×720)</h3><div class="frame"><div class="stage" id="stage"></div></div></div>
+    <div class="panel"><h3>普段(拡大)</h3><div class="crop" id="cropN"></div></div>
+    <div class="panel"><h3>LB を押している間(拡大)</h3><div class="crop" id="cropL"></div></div>
+  </div>
+  <div class="desc" id="desc"></div>
+  <div class="sheet"><h2>案を並べる(クリックで選ぶ)</h2><div class="sgrid" id="sheet"></div></div>
+</main>
+
+<script>
+const COST=20;
+const IMG={X:"../../2026_winter/data/UI/button/X.png",Y:"../../2026_winter/data/UI/button/Y.png",A:"../../2026_winter/data/UI/button/A.png",B:"../../2026_winter/data/UI/button/B.png",LB:"../../2026_winter/data/UI/button/LB.png"};
+// K7 血の黒赤
+const P={plate:"#3a070d",plateA:.62,line:"#0c0204",metal:"#c9ced8",accent:"#ff3b4d",card:"#1c0306",glyph:"#ff4a5a",label:"#ffd8dc",glow:"#ff3b4d"};
+// 弱スキル用の白銀(弱スキルのエフェクトの白い分身・白青の風)
+const W={card:"#10141c",metal:"#eef3ff",accent:"#bcd6ff",glyph:"#f4f8ff",glow:"#cfe2ff",plate:"#1a2130"};
+const S={V:"V8",gauge:55,step:1,lbFull:true};
+
+const CX=130,CY=130,DD=62;
+const POS={Y:[CX,CY-DD],X:[CX-DD,CY],B:[CX+DD,CY],A:[CX,CY+DD]};
+const dia=(h)=>`M0 ${-h} L${h} 0 L0 ${h} L${-h} 0Z`;
+const rdia=(w,h)=>`M0 ${-h} L${w} 0 L0 ${h} L${-w} 0Z`;
+const hexA=(hex,a)=>{const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+const kanji=(k,c,size,y=0)=>`<text y="${y+size*.36}" text-anchor="middle" font-size="${size}" font-family="KSO黒龍爽,游明朝,serif" font-weight="bold" fill="${c}" stroke="rgba(0,0,0,.6)" stroke-width="1.2" style="paint-order:stroke">${k}</text>`;
+const tacks=(w,h,fill,st)=>[[0,-h],[w,0],[0,h],[-w,0]].map(([a,b])=>`<circle cx="${a}" cy="${b}" r="3.2" fill="${fill}" stroke="${st}" stroke-width="1"/>`).join("");
+// 技の絵
+const iconWeak=(c,s=1)=>`<g transform="scale(${s})" fill="none" stroke="${c}" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M-16 12 L-6 -10 L2 8 L14 -14" stroke-width="3.2"/><path d="M10 -14 L14 -14 L14 -10" stroke-width="2.4"/>
+  <path d="M-19 16 L-11 0" stroke-width="1.4" opacity=".6"/><path d="M-1 14 L5 2" stroke-width="1.4" opacity=".6"/></g>`;
+const iconHeavy=(c,s=1)=>`<g transform="scale(${s})"><path d="M-12 16 Q-10 -6 10 -16 Q-2 -2 0 14Z" fill="${c}"/>
+  <path d="M10 -16 L9 -7 M10 -16 L2 -13" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/><path d="M-16 18 L12 18" stroke="${c}" stroke-width="1.4" opacity=".6"/></g>`;
+
+// 忍の人影(線で描く)。dash=前へ斬り抜ける、jump=上へ跳ぶ
+function fig(pose,c,op=1,dx=0,dy=0,s=1,outline=false){
+  const sw=outline?1.4:4.2, st=`stroke="${c}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+  const P2=pose==="dash"
+   ?{head:[5,-13],body:"M3 -8 L-3 3 M-3 3 L-11 9 L-15 15 M-3 3 L5 8 L4 15 M2 -6 L11 -4",sword:"M11 -4 L22 -12"}
+   :{head:[0,-14],body:"M0 -9 L0 2 M0 2 L-6 7 L-2 12 M0 2 L6 6 L4 11 M0 -7 L6 -14",sword:"M6 -14 L10 -27"};
+  const head=outline?`<circle cx="${P2.head[0]}" cy="${P2.head[1]}" r="4.2" ${st}/>`:`<circle cx="${P2.head[0]}" cy="${P2.head[1]}" r="4.4" fill="${c}"/>`;
+  return `<g transform="translate(${dx},${dy}) scale(${s})" opacity="${op}">${head}<path d="${P2.body}" ${st}/><path d="${P2.sword}" stroke="${c}" stroke-width="1.6" stroke-linecap="round"/></g>`;
+}
+// V8 の枠(弱=白銀の細い刃の形、強=赤の重い形)に中身を入れる
+const frame8=(k,o,inner)=>k==="W"?base(k,o,W,28,38,"",0)+inner(o?W.glyph:"#666",o?W.accent:"#555"):base(k,o,P,40,32,"",0,true)+inner(o?P.glyph:"#666",o?"#ff9aa4":"#555");
+
+/* 案: card(kind,ok) は札の中身(原点中心)。kind="W"(弱・X) / "H"(強・Y)。plate(kind) は普段の板の色を変えるとき */
+const V={
+ V1:{name:"V1 今のまま",desc:"形・色が同じで、字(閃・昇)だけが違う。",card:(k,o)=>base(k,o,P,33,33,k==="W"?"閃":"昇")},
+ V2:{name:"V2 色で分ける",desc:"弱=白銀(弱スキルの白い分身と同じ色)、強=赤(赤黒の風)。色だけで遠くから分かる。",card:(k,o)=>base(k,o,k==="W"?W:P,33,33,k==="W"?"閃":"昇"),tintW:true},
+ V3:{name:"V3 大きさで分ける",desc:"強の札を大きく、弱を小さく。重さが大きさで伝わる。",card:(k,o)=>k==="W"?base(k,o,P,26,26,"閃",24):base(k,o,P,39,39,"昇",38)},
+ V4:{name:"V4 形で分ける",desc:"弱=縦に細い刃の形(速い)、強=横に広い重い形(重い)。",card:(k,o)=>k==="W"?base(k,o,P,22,38,"閃",26):base(k,o,P,40,30,"昇",32,true)},
+ V5:{name:"V5 技の絵",desc:"字の代わりに技の動きの絵。弱=ジグザグに斬り抜ける線、強=上へ跳ね上げる三日月。字は下に小さく。",
+   card:(k,o)=>{const c=o?(P.glyph):"#666";return base(k,o,P,33,33,"",0)+(k==="W"?iconWeak(c):iconHeavy(c))}},
+ V6:{name:"V6 段の数を形に",desc:"弱=小さな札が3枚重なった形(3段。出した段は赤く灯る)、強=大きな1枚(1回で打ち上げ)。",
+   card:(k,o)=>{if(k==="H")return base(k,o,P,37,37,"昇",34);
+     let s="";for(let i=2;i>=0;i--){const lit=i<S.step;s+=`<g transform="translate(${-9+i*9},${-9+i*9})"><path d="${dia(20)}" fill="${hexA(P.card,.95)}" stroke="${o?(lit?P.accent:P.metal):'#555'}" stroke-width="1.6"/></g>`}
+     return s+`<g transform="translate(9,9)">${kanji("閃",o?P.glyph:"#666",20)}</g>`}},
+ V7:{name:"V7「弱」「強」の字",desc:"札に大きく「弱」「強」。普段の字と同じなので覚えなくてよい。技名は下に小さく。",
+   card:(k,o)=>base(k,o,P,33,33,k==="W"?"弱":"強",30)+`<text y="48" text-anchor="middle" font-size="11" fill="${P.label}" stroke="#000" stroke-width="2.4" style="paint-order:stroke" font-family="游明朝">${k==="W"?"閃":"昇"}</text>`},
+ V8:{name:"V8 色＋形＋絵(おすすめ)",desc:"弱=白銀の細い刃の形にジグザグの絵、強=赤の重い形に打ち上げの絵。色・形・絵の3つで分ける。普段から X の板のふちを白銀にしておく。",tintW:true,
+   card:(k,o)=>k==="W"?base(k,o,W,24,38,"",0)+iconWeak(o?W.glyph:"#666",.8):base(k,o,P,40,31,"",0,true)+iconHeavy(o?P.glyph:"#666",.95)},
+ // ---- 分身のマーク(枠と色は V8) ----
+ V9:{name:"V9 分身:残像の人影",desc:"忍の人影が3つずれて重なる(後ろほど薄い)。弱=前へ斬り抜ける形で横にずれる、強=跳ぶ形で上へずれる。",tintW:true,
+   card:(k,o)=>frame8(k,o,(c,a)=>k==="W"?fig("dash",a,.3,-9,4,.85)+fig("dash",a,.55,-4,2,.85)+fig("dash",c,1,1,0,.85):fig("jump",a,.3,0,12,.85)+fig("jump",a,.55,0,6,.85)+fig("jump",c,1,0,0,.85))},
+ V10:{name:"V10 分身:囲んで斬る",desc:"弱=真ん中の敵(赤い点)へ6方向から斬り込む線(弱スキルの6方向の分身)。強=敵を斬り上げる線と、上で回る分身。",tintW:true,
+   card:(k,o)=>frame8(k,o,(c,a)=>k==="W"
+     ?[0,60,120,180,240,300].map((r,i)=>`<line transform="rotate(${r+15})" x1="8" y1="0" x2="${i%2?17:22}" y2="0" stroke="${i%2?a:c}" stroke-width="${i%2?2:3}" stroke-linecap="round"/>`).join("")+`<path d="${dia(3.6)}" fill="#ff3b4d"/>`
+     :`<path transform="translate(0,14)" d="${dia(3.6)}" fill="#ff3b4d"/><path d="M-4 12 Q-6 -4 6 -14" fill="none" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`+fig("jump",a,.5,-12,-6,.55)+fig("jump",c,1,8,-8,.6))},
+ V11:{name:"V11 分身:刀の残像",desc:"弱=3本の刀が交わる(まわりから同時に斬る)。強=上を向いた刀が下から3本重なる(斬り上げ)。",tintW:true,
+   card:(k,o)=>{const blade=(r,c,op,dx=0,dy=0)=>`<g transform="translate(${dx},${dy}) rotate(${r})" opacity="${op}"><path d="M0 -24 C3 -10 3 8 1.5 14 L-1.5 14 C-1 6 -1 -10 0 -24Z" fill="${c}"/><rect x="-5" y="14" width="10" height="2.4" fill="${c}"/><rect x="-1.6" y="16.4" width="3.2" height="8" fill="${c}"/></g>`;
+     return frame8(k,o,(c,a)=>k==="W"?blade(-35,a,.6)+blade(35,a,.6)+blade(0,c,1):blade(10,a,.3,-8,8)+blade(10,a,.55,-4,4)+blade(10,c,1))}},
+ V12:{name:"V12 分身:輪郭の影",desc:"本体の人影に、線だけの分身の影が付く。弱=左右に影(挟んで斬る)、強=下に影(跳ぶ前の自分)。",tintW:true,
+   card:(k,o)=>frame8(k,o,(c,a)=>k==="W"?fig("dash",a,.9,-10,0,.8,true)+fig("dash",a,.9,10,0,.8,true)+fig("dash",c,1,0,0,.8):fig("jump",a,.9,0,13,.8,true)+fig("jump",c,1,0,-2,.8))},
+ V13:{name:"V13 分身:人影＋技の線",desc:"V8 の技の線の先に人影。弱=ジグザグに斬り抜けた先に人影、強=三日月で跳ね上がった先に人影。",tintW:true,
+   card:(k,o)=>frame8(k,o,(c,a)=>k==="W"?`<path d="M-14 16 L-8 2 L-2 12 L4 -2" fill="none" stroke="${a}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`+fig("dash",c,1,6,-8,.6)
+     :`<path d="M-14 16 Q-12 0 2 -6" fill="none" stroke="${a}" stroke-width="3" stroke-linecap="round"/>`+fig("jump",c,1,8,-4,.7))},
+};
+function base(k,o,C,w,h,txt,size=32,heavy=false){
+  const st=o?C.metal:"#555";
+  let s=`<path d="${rdia(w,h)}" fill="${hexA(C.card,.93)}" stroke="${st}" stroke-width="${heavy?3:2}"/>`;
+  if(heavy) s+=`<path d="${rdia(w-6,h-5)}" fill="none" stroke="${hexA(C.metal,.35)}" stroke-width="1"/>`;
+  s+=tacks(w,h,o?C.accent:"#444",st);
+  if(!o){const r=Math.min(S.gauge/COST,1);s+=`<clipPath id="cv${k}${w}${h}"><path d="${rdia(w-1,h-1)}"/></clipPath><rect x="${-w}" y="${h-2*h*(1-r)}" width="${2*w}" height="${2*h*(1-r)}" fill="rgba(0,0,0,.6)" clip-path="url(#cv${k}${w}${h})"/>`;}
+  if(txt) s+=kanji(txt,o?C.glyph:"#666",size||32);
+  return s;
+}
+
+function crossSvg(lb,vk,uid){
+  const v=V[vk], ok=S.gauge>=COST, rate=Math.min(S.gauge/COST,1);
+  let h=`<defs><filter id="gl${uid}"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+   <filter id="lbg${uid}"><feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="${P.glow}"/></filter></defs>`;
+  h+=`<path transform="translate(38,38)" d="${dia(22)}" fill="${hexA(P.plate,.72)}" stroke="${lb?P.glow:hexA(P.line,.55)}" stroke-width="${lb?2:1.2}"/><image href="${IMG.LB}" x="24" y="24" width="28" height="28" opacity="${lb?1:.45}" ${lb?`filter="url(#lbg${uid})"`:''}/>`;
+  for(const k of ["Y","X","B","A"]){
+    const [x,y]=POS[k], w=v.tintW&&k==="X";
+    h+=`<path transform="translate(${x},${y})" d="${dia(44)}" fill="${hexA(w?W.plate:P.plate,P.plateA)}" stroke="${w?hexA(W.metal,.6):hexA(P.line,.55)}" stroke-width="1.3"/>`;
+    if((k==="X"||k==="Y")&&!lb){
+      const C=w?W:P, len=4*Math.SQRT2*44;
+      h+=`<path transform="translate(${x},${y})" d="${dia(44)}" fill="none" stroke="${C.glow}" stroke-width="${ok?2.6:2}" stroke-dasharray="${len*rate} ${len}" ${ok?`filter="url(#gl${uid})"`:''} opacity=".9"/>`;
+      const [ox,oy]=k==="X"?[x-44,y]:[x,y-44];
+      h+=`<path transform="translate(${ox},${oy})" d="${dia(5.5)}" fill="${ok?C.accent:'#333'}" stroke="${C.metal}" stroke-width="1" ${ok?`filter="url(#gl${uid})"`:''}/>`;
+    }
+  }
+  h+=`<g transform="translate(${CX},${CY})">${[45,135,225,315].map(a=>`<line transform="rotate(${a})" x1="32" y1="0" x2="82" y2="0" stroke="${hexA(P.line,.55)}" stroke-width="1.2"/>`).join("")}</g>`;
+  if(!lb) h+=`<g transform="translate(${CX},${CY})">${[[0,-6],[6,0],[0,6],[-6,0]].map(([a,b])=>`<path transform="translate(${a},${b})" d="${dia(5)}" fill="${P.metal}"/>`).join("")}</g>`;
+  const label={X:"弱",Y:"強",A:"跳",B:"避"};
+  for(const k of ["Y","X","B","A"]){
+    const [x,y]=POS[k], sk=k==="X"||k==="Y";
+    if(lb&&sk){
+      const kind=k==="X"?"W":"H";
+      h+=`<g transform="translate(${x},${y})">${v.card(kind,ok)}</g>`;
+      h+=`<image href="${IMG[k]}" x="${x-4}" y="${y-4}" width="56" height="56"/>`;
+      if(k==="X"&&vk!=="V6"){h+=[0,1,2].map(i=>`<path transform="translate(${x-9+i*9},${y+46})" d="${dia(3.6)}" fill="${i<S.step?P.accent:'#111'}" stroke="${P.metal}" stroke-width="1"/>`).join("");}
+      if(k==="X")h+=`<text x="${x-42}" y="${y+4}" text-anchor="end" font-size="12" fill="${ok?P.metal:'#e66'}" stroke="#000" stroke-width="2" style="paint-order:stroke">${COST}</text>`;
+      else h+=`<text x="${x+44}" y="${y-14}" font-size="12" fill="${ok?P.metal:'#e66'}" stroke="#000" stroke-width="2" style="paint-order:stroke">${COST}</text>`;
+    }else{
+      const dim=lb&&!sk, size=sk?96:54;
+      h+=`<image href="${IMG[k]}" x="${x-size/2}" y="${y-size/2}" width="${size}" height="${size}" opacity="${dim?.25:1}" style="${dim?'filter:grayscale(1)':''}"/>`;
+      if(!lb){const lx=k==="X"?x-36:k==="B"?x+36:x, ly=k==="Y"?y-34:k==="A"?y+44:y+7;
+        const col=(v.tintW&&k==="X")?W.glyph:P.label;
+        h+=`<text x="${lx}" y="${ly}" text-anchor="middle" font-size="18" fill="${col}" font-family="KSO黒龍爽,游明朝,serif" font-weight="bold" stroke="#000" stroke-width="3" style="paint-order:stroke">${label[k]}</text>`;}
+    }
+  }
+  if(lb) h+=`<image href="${IMG.LB}" x="${CX-18}" y="${CY-18}" width="36" height="36" filter="url(#lbg${uid})"/>`;
+  return h;
+}
+
+const HUD=`<div style="position:absolute;left:28px;top:28px;width:96px;height:96px;border-radius:50%;border:6px solid #2b3a66;background:#100d14"></div><div style="position:absolute;left:112px;top:62px;width:300px;height:14px;background:#2a0c10;border:2px solid #7d8592"><i style="display:block;height:100%;width:78%;background:linear-gradient(#ff9aa4,#dc3a48 40%,#8a1a24)"></i></div><div style="position:absolute;left:124px;top:82px;width:270px;height:8px;background:#1a1a20;border:1px solid #7d8592"><i id="hudSk" style="display:block;height:100%;background:#d8dde6"></i></div>`;
+function cropBg(el){const s=el.clientWidth/260;el.style.backgroundSize=`${1280*s}px ${720*s}px`;el.style.backgroundPosition=`${-20*s}px ${-460*s}px`}
+function render(){
+  document.getElementById("stage").innerHTML=HUD+`<svg style="left:20px;top:460px" width="260" height="260" viewBox="0 0 260 260">${crossSvg(S.lbFull,S.V,"f")}</svg>`;
+  document.getElementById("hudSk").style.width=S.gauge+"%";
+  const f=document.querySelector(".full .frame");document.getElementById("stage").style.transform=`scale(${f.clientWidth/1280})`;
+  for(const [id,lb] of [["cropN",false],["cropL",true]]){const el=document.getElementById(id);el.innerHTML=`<svg viewBox="0 0 260 260">${crossSvg(lb,S.V,id)}</svg>`;cropBg(el)}
+  document.getElementById("desc").innerHTML=`<b>${V[S.V].name}</b> ${V[S.V].desc}`;
+  document.querySelectorAll("#rV button").forEach(b=>b.classList.toggle("on",b.dataset.v===S.V));
+  const sh=document.getElementById("sheet");
+  sh.innerHTML=Object.entries(V).map(([k,v])=>`<div class="scell ${k===S.V?'on':''}" data-k="${k}"><h4>${v.name}</h4><div class="pair">
+    <div class="crop sc"><svg viewBox="0 0 260 260">${crossSvg(false,k,"n"+k)}</svg></div><div class="crop sc"><svg viewBox="0 0 260 260">${crossSvg(true,k,"l"+k)}</svg></div></div><p>${v.desc}</p></div>`).join("");
+  sh.querySelectorAll(".sc").forEach(cropBg);
+  sh.querySelectorAll(".scell").forEach(c=>c.onclick=()=>{S.V=c.dataset.k;render()});
+  try{history.replaceState(null,"",`#${S.V}`)}catch(e){}
+}
+for(const [k,v] of Object.entries(V)){const b=document.createElement("button");b.className="tab";b.dataset.v=k;b.textContent=v.name;b.onclick=()=>{S.V=k;render()};document.getElementById("rV").appendChild(b)}
+document.getElementById("gauge").oninput=e=>{S.gauge=+e.target.value;render()};
+document.getElementById("step").oninput=e=>{S.step=+e.target.value;render()};
+document.getElementById("lbFull").onchange=e=>{S.lbFull=e.target.checked;render()};
+window.addEventListener("resize",render);
+const hs=location.hash.slice(1);if(V[hs])S.V=hs;
+render();
+</script>
+</body>
+</html>

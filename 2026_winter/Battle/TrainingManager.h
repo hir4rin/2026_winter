@@ -18,9 +18,8 @@ public:
 	struct Settings
 	{
 		int enemyType = 0;//刀 / 銃 / バズーカ / 混ぜる / ボス(Kingmech)
-		int enemyCount = 1;//1 / 3 / 5
+		int enemyCount = 0;//1 / 3 / 5
 		int enemyAi = 0;//立っているだけ / ガードし続ける / 攻撃してくる / ふつう
-		int respawn = 0;//すぐ出し直す / 出し直さない
 		int enemyHp = 0;//ふつう / 無限
 		int partBreak = 0;//ふつう(確率) / 必ず / しない
 		int playerHp = 0;//無限 / ふつう

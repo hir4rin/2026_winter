@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スキルのボタンUI デザイン</title>
+<style>
+:root{--blood:#8a1a24;--red:#dc3a48;--redl:#ff9aa4;--silver:#d8dde6;--silverd:#7d8592}
+*{box-sizing:border-box}
+body{margin:0;background:#141217;color:#ddd;font-family:"游明朝","Yu Mincho",serif}
+header{padding:8px 16px;border-bottom:1px solid #333}
+header h1{font-size:16px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0;font-size:13px}
+.row b{width:92px;color:#aaa;font-weight:normal}
+button.tab{background:#222;color:#ccc;border:1px solid #444;padding:4px 9px;cursor:pointer;font-family:inherit;font-size:13px}
+button.tab.on{background:var(--blood);color:#fff;border-color:var(--red)}
+#lbBtn{background:#333;color:#fff;border:1px solid #666;padding:5px 12px;cursor:pointer;user-select:none}
+#lbBtn.on{background:var(--red)}
+main{padding:12px 16px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(380px,1fr))}
+.cell h2{font-size:14px;margin:2px 0 4px}
+.cell p{font-size:12px;color:#aaa;margin:4px 0 0;line-height:1.6}
+.frame{position:relative;width:100%;overflow:hidden;background:#000}
+.frame.full{aspect-ratio:16/9}
+.frame.zoom{aspect-ratio:4/3}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:url(bg_game.jpg) center/cover}
+.stage::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.5));pointer-events:none}
+.stage>*{z-index:1}
+.single{display:grid;grid-template-columns:1.6fr 1fr;gap:12px}
+@media (max-width:900px){.single{grid-template-columns:1fr}}
+
+.btn{position:absolute;background-size:contain;background-repeat:no-repeat;background-position:center}
+.bX{background-image:url(../../2026_winter/data/UI/button/X.png)}
+.bY{background-image:url(../../2026_winter/data/UI/button/Y.png)}
+.bA{background-image:url(../../2026_winter/data/UI/button/A.png)}
+.bB{background-image:url(../../2026_winter/data/UI/button/B.png)}
+.bLB{background-image:url(../../2026_winter/data/UI/button/LB.png)}
+.bX,.bY{background-size:180%}
+.lbl{position:absolute;font-family:"KSO黒龍爽","游明朝",serif;font-weight:bold;font-size:20px;color:#eee;text-shadow:0 0 4px #000,0 0 2px #000;white-space:nowrap;transition:opacity .12s}
+.slot{position:absolute;transition:opacity .12s,transform .12s,filter .12s}
+.card{position:absolute;left:0;top:0}
+
+/* 切り替わりの動き */
+@keyframes flipIn{0%{transform:perspective(300px) rotateY(90deg) scale(.9)}70%{transform:perspective(300px) rotateY(-12deg) scale(1.08)}100%{transform:none}}
+@keyframes flipOut{0%{transform:perspective(300px) rotateY(-90deg)}100%{transform:none}}
+@keyframes slashIn{0%{clip-path:polygon(0 100%,0 100%,0 100%);filter:brightness(3)}60%{clip-path:polygon(0 100%,0 -40%,140% 100%);filter:brightness(2)}100%{clip-path:polygon(0 100%,0 -300%,400% 100%);filter:none}}
+@keyframes slashLine{0%{transform:translate(-40px,40px) rotate(-45deg) scaleX(0);opacity:1}50%{transform:translate(0,0) rotate(-45deg) scaleX(1.2);opacity:1}100%{transform:translate(20px,-20px) rotate(-45deg) scaleX(.2);opacity:0}}
+@keyframes inkIn{0%{transform:scale(.3);filter:blur(6px) brightness(.2);opacity:0}50%{filter:blur(2px);opacity:1}80%{transform:scale(1.1)}100%{transform:none;filter:none}}
+@keyframes popIn{0%{transform:scale(1.6);opacity:0;filter:brightness(3)}60%{transform:scale(.94);opacity:1}100%{transform:none;filter:none}}
+@keyframes ringOut{0%{transform:scale(.7);opacity:.9}100%{transform:scale(1.7);opacity:0}}
+.anim-flip .card{animation:flipIn .22s ease-out}
+.anim-flipback .card{animation:flipOut .16s ease-out}
+.anim-slash .card{animation:slashIn .2s ease-out}
+.anim-ink .card{animation:inkIn .26s ease-out}
+.anim-pop .card{animation:popIn .2s ease-out}
+.fx-slash{position:absolute;left:-10px;top:30px;width:90px;height:4px;background:linear-gradient(90deg,transparent,#fff,transparent);box-shadow:0 0 10px #ff9aa4;animation:slashLine .2s ease-out forwards;pointer-events:none}
+.fx-ring{position:absolute;inset:0;border:2px solid #ff9aa4;border-radius:50%;animation:ringOut .3s ease-out forwards;pointer-events:none}
+.pips{position:absolute;display:flex;gap:4px}
+.pips i{width:8px;height:8px;transform:rotate(45deg);border:1px solid var(--silver);background:#111}
+.pips i.on{background:var(--red);border-color:var(--redl);box-shadow:0 0 6px var(--red)}
+.cost{position:absolute;font-size:13px;color:var(--silver);text-shadow:0 0 3px #000,0 0 2px #000}
+.cost.no{color:#e66}
+</style>
+</head>
+<body>
+<header>
+  <h1>スキルのボタンUI(A 十字が切り替わる)のデザイン</h1>
+  <div class="row"><b>札の形</b><span id="tStyle"></span></div>
+  <div class="row"><b>切り替わる動き</b><span id="tAnim"></span></div>
+  <div class="row"><b>十字の台座</b><span id="tBase"></span></div>
+  <div class="row"><b>A・Bの扱い</b><span id="tOther"></span></div>
+  <div class="row"><b>操作</b>
+    <span id="lbBtn">LB を押す</span>
+    <label><input type="checkbox" id="auto" checked> 自動で押す・離す(1.4秒ごと)</label>
+    <label>ゲージ <input type="range" id="gauge" min="0" max="100" value="55"><span id="gv"></span></label>
+    <label>弱スキルの段 <input type="range" id="step" min="0" max="3" value="1"></label>
+    <span style="color:#888">Shift / L = LB</span>
+  </div>
+</header>
+<main id="main"></main>
+
+<script>
+const COST=20, WN="閃", HN="昇";
+const S={lb:false,auto:true,gauge:55,step:1,style:"S2",anim:"flip",base:"none",other:"dim",view:"one"};
+
+/* ---------- 札の形 ---------- */
+// どれも 72x72 の箱に描く。ok=ゲージが足りる
+const STYLES={
+ S1:{name:"S1 丸札(仮のまま)",desc:"今のモックの形。暗い赤の円に銀の縁、白い字。",svg:(k,ok)=>`
+  <circle cx="36" cy="36" r="31" fill="${ok?'url(#gDisc)':'#16141a'}" stroke="${ok?'#d8dde6':'#555'}" stroke-width="2.5"/>
+  ${txt(k,ok?'#fff':'#777',34)}`},
+ S2:{name:"S2 筆の円相",desc:"リザルトのアイコンと同じ、赤い筆の円相(少し開く)に字。墨の地。ゲームの「和」の部分とそろう。",svg:(k,ok)=>`
+  <circle cx="36" cy="36" r="27" fill="rgba(8,6,9,.82)"/>
+  <g filter="url(#rough)"><path d="M58 22 A27 27 0 1 1 30 9" fill="none" stroke="${ok?'#d0283a':'#555'}" stroke-width="7" stroke-linecap="round"/>
+  <path d="M31 9 Q44 7 54 15" fill="none" stroke="${ok?'#d0283a':'#555'}" stroke-width="3" stroke-linecap="round"/></g>
+  ${txt(k,ok?'#fff':'#777',32)}`},
+ S3:{name:"S3 菱形・銀の象嵌",desc:"HPのゲージの象嵌の菱形と同じ形。銀の二重の縁、赤の地。HUDと一番そろう。",svg:(k,ok)=>`
+  <path d="M36 2 L70 36 L36 70 L2 36Z" fill="${ok?'url(#gDia)':'#17151b'}" stroke="${ok?'#d8dde6':'#555'}" stroke-width="2.5"/>
+  <path d="M36 9 L63 36 L36 63 L9 36Z" fill="none" stroke="${ok?'rgba(216,221,230,.55)':'#444'}" stroke-width="1"/>
+  ${txt(k,ok?'#fff':'#777',28)}`},
+ S4:{name:"S4 刀の鍔",desc:"銀の鍔(木瓜形)の真ん中に字。切羽の穴の代わりに赤い点。刀のゲームらしさ。",svg:(k,ok)=>`
+  <path d="M36 3 C52 3 58 14 60 20 C66 22 69 30 69 36 C69 42 66 50 60 52 C58 58 52 69 36 69 C20 69 14 58 12 52 C6 50 3 42 3 36 C3 30 6 22 12 20 C14 14 20 3 36 3Z"
+   fill="${ok?'url(#gTsuba)':'#1a181d'}" stroke="${ok?'#e8ecf2':'#555'}" stroke-width="2"/>
+  <ellipse cx="36" cy="36" rx="19" ry="21" fill="#120a0c" stroke="${ok?'#7d8592':'#333'}"/>
+  <circle cx="11" cy="36" r="2.5" fill="${ok?'#dc3a48':'#444'}"/><circle cx="61" cy="36" r="2.5" fill="${ok?'#dc3a48':'#444'}"/>
+  ${txt(k,ok?'#fff':'#666',26)}`},
+ S5:{name:"S5 呪符",desc:"縦長の札。生成りの紙に墨の字、下に朱の印。暗い画面で一番目立つ。",w:52,h:80,svg:(k,ok)=>`
+  <rect x="3" y="2" width="46" height="76" fill="${ok?'#e9e1cf':'#3a3834'}" stroke="${ok?'#8a1a24':'#555'}" stroke-width="2"/>
+  <rect x="7" y="6" width="38" height="68" fill="none" stroke="${ok?'#8a1a24':'#555'}" stroke-width=".8"/>
+  <text x="26" y="40" text-anchor="middle" font-size="30" font-family="KSO黒龍爽,游明朝,serif" font-weight="bold" fill="${ok?'#111':'#777'}">${k}</text>
+  <rect x="17" y="52" width="18" height="18" fill="${ok?'#c4202e':'#555'}"/><text x="26" y="66" text-anchor="middle" font-size="12" fill="${ok?'#f8e8e8':'#999'}" font-family="游明朝">技</text>`},
+ S6:{name:"S6 墨の飛沫",desc:"墨のはねの上に赤い字。死亡演出・血殺の墨とそろう。形が毎回少し違って見える。",svg:(k,ok)=>`
+  <g filter="url(#rough2)" stroke="${ok?'rgba(220,58,72,.45)':'#444'}" stroke-width="1.5"><circle cx="36" cy="36" r="25" fill="${ok?'#060406':'#222'}"/>
+  <circle cx="60" cy="18" r="5" fill="${ok?'#060406':'#222'}"/><circle cx="12" cy="56" r="4" fill="${ok?'#060406':'#222'}"/><circle cx="64" cy="50" r="3" fill="${ok?'#060406':'#222'}"/></g>
+  ${txt(k,ok?'#e02a3c':'#666',36)}`},
+ S7:{name:"S7 字なし・技の絵",desc:"円の中に技の形の絵(閃=ジグザグに斬り抜ける線、昇=上へ跳ねる三日月)。字が読めなくても形で覚えられる。",svg:(k,ok)=>{
+  const c=ok?'#fff':'#777';
+  const icon=k===WN?`<path d="M18 50 L30 24 L40 46 L54 18" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M50 16 L56 16 L56 22" fill="none" stroke="${c}" stroke-width="3"/>`
+   :`<path d="M22 54 Q24 26 48 16 Q34 30 36 52" fill="${c}"/><path d="M48 16 l-1 9 M48 16 l-8 3" stroke="${c}" stroke-width="3"/>`;
+  return `<circle cx="36" cy="36" r="31" fill="${ok?'url(#gDisc)':'#16141a'}" stroke="${ok?'#d8dde6':'#555'}" stroke-width="2.5"/>${icon}`}},
+ S8:{name:"S8 菱形の台＋筆の字",desc:"S3 の菱形を黒い台にして、字だけ赤い筆(S2 の色)。銀の縁で HUD とそろえつつ、字で和の感じ。",svg:(k,ok)=>`
+  <path d="M36 3 L69 36 L36 69 L3 36Z" fill="rgba(8,6,9,.88)" stroke="${ok?'#d8dde6':'#555'}" stroke-width="2"/>
+  <path d="M36 0 L40 4 L36 8 L32 4Z M36 64 L40 68 L36 72 L32 68Z" fill="${ok?'#dc3a48':'#444'}"/>
+  ${txt(k,ok?'#e8303f':'#666',34)}`},
+};
+function txt(k,c,size){return `<text x="36" y="${36+size*.36}" text-anchor="middle" font-size="${size}" font-family="KSO黒龍爽,游明朝,serif" font-weight="bold" fill="${c}" style="paint-order:stroke" stroke="rgba(0,0,0,.6)" stroke-width="1.5">${k}</text>`}
+const DEFS=`<svg width="0" height="0" style="position:absolute"><defs>
+ <radialGradient id="gDisc" cx="40%" cy="35%"><stop offset="0" stop-color="#4a1219"/><stop offset="1" stop-color="#120507"/></radialGradient>
+ <linearGradient id="gDia" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b0283a"/><stop offset=".55" stop-color="#6e1520"/><stop offset="1" stop-color="#2a070b"/></linearGradient>
+ <linearGradient id="gTsuba" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2f4f8"/><stop offset=".5" stop-color="#8a909b"/><stop offset="1" stop-color="#3a3e46"/></linearGradient>
+ <filter id="rough"><feTurbulence baseFrequency=".9" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="3.5"/></filter>
+ <filter id="rough2"><feTurbulence baseFrequency=".12" numOctaves="3" seed="7"/><feDisplacementMap in="SourceGraphic" scale="9"/></filter>
+</defs></svg>`;
+
+const ANIMS={flip:"裏返る",slash:"斬って替わる",ink:"墨がにじむ",pop:"光って出る(＋輪)",none:"すぐ替わる"};
+const BASES={none:"無し(ボタンだけ)",diamond:"菱形の銀の線",ring:"暗い円の台",brush:"筆の十字"};
+const OTHERS={dim:"暗くする",hide:"消す",shrink:"小さく暗く"};
+
+/* ---------- 描く ---------- */
+function lb(){return S.lb}
+function ok(){return S.gauge>=COST}
+let lastLb=false, toggled=false;
+function cross(cx,cy){
+  const L=lb(), st=STYLES[S.style], D=60;
+  const p={Y:[0,-D],X:[-D,0],B:[D,0],A:[0,D]};
+  const label={X:"弱",Y:"強",A:"跳",B:"避"};
+  let h="";
+  // 台座
+  if(S.base==="diamond") h+=`<svg style="position:absolute;left:${cx-100}px;top:${cy-100}px" width="200" height="200"><path d="M100 18 L182 100 L100 182 L18 100Z" fill="rgba(8,6,9,.35)" stroke="rgba(216,221,230,.55)" stroke-width="1.5"/><path d="M100 30 L170 100 L100 170 L30 100Z" fill="none" stroke="rgba(216,221,230,.2)"/></svg>`;
+  if(S.base==="ring") h+=`<div style="position:absolute;left:${cx-96}px;top:${cy-96}px;width:192px;height:192px;border-radius:50%;background:radial-gradient(rgba(8,6,9,.6) 55%,rgba(8,6,9,0) 72%)"></div>`;
+  if(S.base==="brush") h+=`<svg style="position:absolute;left:${cx-90}px;top:${cy-90}px" width="180" height="180"><g filter="url(#rough)" stroke="rgba(10,6,8,.75)" stroke-width="26" stroke-linecap="round"><path d="M90 26 L90 154"/><path d="M26 90 L154 90"/></g></svg>`;
+  if(L){ // LB の印(真ん中)
+    h+=`<div class="btn bLB" style="left:${cx-17}px;top:${cy-17}px;width:34px;height:34px;filter:drop-shadow(0 0 6px #f33)"></div>`;
+  }
+  const anim = toggled ? (L ? S.anim : (S.anim==="flip"?"flipback":"")) : "";
+  for(const k of ["Y","X","B","A"]){
+    const [dx,dy]=p[k], x=cx+dx, y=cy+dy, sk=(k==="X"||k==="Y");
+    if(sk&&L){
+      const w=st.w||72, hh=st.h||72, name=k==="X"?WN:HN;
+      h+=`<div class="slot anim-${anim}" style="left:${x-w/2}px;top:${y-hh/2}px;width:${w}px;height:${hh}px">
+        <svg class="card" width="${w}" height="${hh}" viewBox="0 0 ${w} ${hh}">${st.svg(name,ok())}</svg>
+        ${anim==="slash"?'<div class="fx-slash"></div>':''}${anim==="pop"?'<div class="fx-ring"></div>':''}
+        <div class="btn b${k}" style="left:${w-24}px;top:${hh-24}px;width:28px;height:28px"></div></div>`;
+      if(k==="X"){ h+=`<div class="pips" style="left:${x-18}px;top:${y+hh/2+6}px">${[0,1,2].map(i=>`<i class="${i<S.step?'on':''}"></i>`).join("")}</div>`;
+        h+=`<div class="cost ${ok()?'':'no'}" style="left:${x-w/2-24}px;top:${y-9}px">${COST}</div>`; }
+      else h+=`<div class="cost ${ok()?'':'no'}" style="left:${x+w/2+4}px;top:${y-24}px">${COST}</div>`;
+    }else{
+      let st2="";
+      if(L&&!sk){ st2 = S.other==="dim"?"opacity:.25;filter:grayscale(1)": S.other==="hide"?"opacity:0":"opacity:.35;filter:grayscale(1);transform:scale(.7)"; }
+      const anim2 = (sk&&!L&&toggled)? `anim-${S.anim==="flip"?"flipback":S.anim==="none"?"":"pop"}`:"";
+      h+=`<div class="slot ${anim2}" style="left:${x-28}px;top:${y-28}px;width:56px;height:56px;${st2}"><div class="card btn b${k}" style="width:56px;height:56px"></div></div>`;
+      const lx= k==="X"?x-58: k==="B"?x+32: x-10, ly= k==="Y"?y-56: k==="A"?y+30: y-13;
+      h+=`<div class="lbl" style="left:${lx}px;top:${ly}px;${L?'opacity:0':''}">${label[k]}</div>`;
+    }
+  }
+  return h;
+}
+function hud(){return `<div style="position:absolute;left:28px;top:28px;width:96px;height:96px;border-radius:50%;border:6px solid #2b3a66;background:#100d14"></div>
+ <div style="position:absolute;left:112px;top:62px;width:300px;height:14px;background:#2a0c10;border:2px solid #7d8592"><i style="display:block;height:100%;width:78%;background:linear-gradient(#ff9aa4,#dc3a48 40%,#8a1a24)"></i></div>
+ <div style="position:absolute;left:124px;top:82px;width:270px;height:8px;background:#1a1a20;border:1px solid #7d8592"><i style="display:block;height:100%;width:${S.gauge}%;background:#d8dde6"></i></div>`}
+function stageHtml(){return `<div class="stage">${hud()}${cross(1130,590)}</div>`}
+
+function frame(kind){ // full=全画面, zoom=右下を拡大
+  return `<div class="frame ${kind}"><div class="stageWrap" data-kind="${kind}">${stageHtml()}</div></div>`;
+}
+function fit(){
+  document.querySelectorAll(".stageWrap").forEach(w=>{
+    const f=w.parentElement, st=w.firstElementChild;
+    if(w.dataset.kind==="full"){st.style.transform=`scale(${f.clientWidth/1280})`}
+    else{ // 右下 360x270 を拡大
+      const s=f.clientWidth/360; st.style.transform=`scale(${s}) translate(${-920}px,${-(590-150)}px)`; }
+  });
+}
+function render(){
+  const m=document.getElementById("main");
+  if(S.view==="one"){
+    const st=STYLES[S.style];
+    m.innerHTML=DEFS+`<div class="single"><div>${frame("full")}</div><div>${frame("zoom")}<h2 style="font-size:15px;margin:8px 0 4px">${st.name}</h2><p style="font-size:13px;color:#aaa;line-height:1.7">${st.desc}</p></div></div>`;
+  }else{
+    const keep=S.style;
+    m.innerHTML=DEFS+`<div class="grid">`+Object.keys(STYLES).map(k=>{S.style=k;return `<div class="cell"><h2>${STYLES[k].name}</h2>${frame("zoom")}<p>${STYLES[k].desc}</p></div>`}).join("")+`</div>`;
+    S.style=keep;
+  }
+  fit();
+  document.getElementById("gv").textContent=" "+S.gauge;
+  document.getElementById("lbBtn").classList.toggle("on",S.lb);
+  for(const [id,key] of [["tStyle","style"],["tAnim","anim"],["tBase","base"],["tOther","other"]])
+    document.querySelectorAll(`#${id} button`).forEach(b=>b.classList.toggle("on",b.dataset.v===(key==="style"&&S.view==="all"?"all":S[key])));
+  toggled=false;
+}
+window.addEventListener("resize",fit);
+function setLb(v){ if(S.lb===v)return; S.lb=v; toggled=true; render(); }
+
+function tabs(id,obj,key,extra){
+  const el=document.getElementById(id);
+  const entries=Object.entries(obj).map(([k,v])=>[k,typeof v==="string"?v:v.name]);
+  if(extra)entries.unshift(extra);
+  for(const [k,name] of entries){const b=document.createElement("button");b.className="tab";b.dataset.v=k;b.textContent=name;
+    b.onclick=()=>{ if(key==="style"){ if(k==="all")S.view="all"; else {S.view="one";S.style=k;} } else S[key]=k; toggled=true; render(); };
+    el.appendChild(b);}
+}
+tabs("tStyle",STYLES,"style",["all","全部並べる"]);
+tabs("tAnim",ANIMS,"anim");
+tabs("tBase",BASES,"base");
+tabs("tOther",OTHERS,"other");
+const lbBtn=document.getElementById("lbBtn");
+lbBtn.onpointerdown=()=>{S.auto=false;document.getElementById("auto").checked=false;setLb(true)};
+window.addEventListener("pointerup",()=>{if(!S.auto)setLb(false)});
+window.addEventListener("keydown",e=>{if(e.key==="Shift"||e.key==="l"||e.key==="L"){S.auto=false;document.getElementById("auto").checked=false;setLb(true)}});
+window.addEventListener("keyup",e=>{if(e.key==="Shift"||e.key==="l"||e.key==="L")setLb(false)});
+document.getElementById("auto").onchange=e=>{S.auto=e.target.checked};
+document.getElementById("gauge").oninput=e=>{S.gauge=+e.target.value;render()};
+document.getElementById("step").oninput=e=>{S.step=+e.target.value;render()};
+setInterval(()=>{if(S.auto)setLb(!S.lb)},1400);
+
+// #形,動き,台座,AB,LB  例: #S2,flip,diamond,dim,1   #all,flip,none,dim,1
+const hs=location.hash.slice(1).split(",");
+if(hs[0]){ if(hs[0]==="all")S.view="all"; else if(STYLES[hs[0]])S.style=hs[0]; }
+if(hs[1]&&ANIMS[hs[1]])S.anim=hs[1];
+if(hs[2]&&BASES[hs[2]])S.base=hs[2];
+if(hs[3]&&OTHERS[hs[3]])S.other=hs[3];
+if(hs[4]==="1"){S.lb=true;S.auto=false;document.getElementById("auto").checked=false}
+render();
+</script>
+</body>
+</html>

@@ -32,7 +32,6 @@ private:
 		EnemyType,//敵の種類
 		EnemyCount,//敵の数
 		EnemyAi,//敵の動き
-		Respawn,//倒したら
 		EnemyHp,//敵のHP
 		PartBreak,//部位破壊
 		PlayerHp,//自分のHP

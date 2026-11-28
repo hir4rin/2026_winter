@@ -63,6 +63,16 @@ namespace
 	constexpr float kSnapLogDist = 5.0f;//当たり判定でこれ以上一瞬で寄ったら記録する
 	constexpr float kJumpMoveChange = 20.0f;//カメラの1フレームの移動が前のフレームからこれ以上変わったら記録する
 	constexpr float kJumpTurnChange = 2.0f;//カメラの向きの1フレームの回転(度)が前のフレームからこれ以上変わったら記録する
+
+	constexpr float kAirCamAngleV = 10.0f * DX_PI_F / 180.0f;//注視点からカメラを下げる角度(見上げる)
+	constexpr float kAirCamTargetHeight = 120.0f;//注視点の高さ(足元から)//地上150
+	constexpr float kAirCamInFrame = 10.0f;//見上げに変わるフレーム数
+	constexpr float kAirCamOutFrame = 15.0f;//着地して戻るフレーム数
+	constexpr float kAirCamRiseRate = 0.25f;//上がるときに高さへ付いていく速さ
+	constexpr float kAirCamFallRate = 0.1f;//下がるときに高さへ付いていく速さ
+	constexpr float kAirCamMinHeight = 50.0f;//カメラを飛んだ床からこれより下げない
+	constexpr float kDropCamAngleV = 30.0f * DX_PI_F / 180.0f;//下りる攻撃で注視点からカメラを上げる角度(見下ろす)
+	constexpr float kDropCamTurnFrame = 15.0f;//見上げから見下ろしへ切り替えるフレーム数
 }
 
 CameraManager::CameraManager()
@@ -114,16 +124,22 @@ void CameraManager::Update()
 	SyncLookingNextState();
 
 	m_currentState->Update();
+
+	//空中攻撃中は描画用の位置・注視点だけ書き換える
+	Vector3 statePos = m_currentState->GetPos();
+	Vector3 stateTarget = m_currentState->GetTarget();
+	ApplyAirAttackCamera(statePos, stateTarget);
+	m_renderTarget = stateTarget;
 	//カメラに反映//stageとの当たり判定もする
-	Vector3 renderPos = FixStageCollision(m_currentState->GetPos(), m_currentState->GetTarget());
+	Vector3 renderPos = FixStageCollision(statePos,stateTarget);
 	renderPos += CameraShakeUpdate();
 	m_renderPos = renderPos;
 
 	m_renderFov = m_currentState->GetFov() + FovOffsetUpdate() + FovPunchUpdate();
 	m_renderFov = std::clamp(m_renderFov, kFovMin, kFovMax);
-	CheckCameraJump(m_currentState->GetTarget());
+	CheckCameraJump(m_renderTarget);
 
-	SetCameraPositionAndTarget_UpVecY(m_renderPos.ToDxLibVector(), m_currentState->GetTarget().ToDxLibVector());
+	SetCameraPositionAndTarget_UpVecY(m_renderPos.ToDxLibVector(), m_renderTarget.ToDxLibVector());
 	SetupCamera_Perspective(m_renderFov);
 	return;
 
@@ -736,6 +752,99 @@ void CameraManager::ChangeStateFromScene(CameraStateName stateName)
 	}
 
 	ChangeState(newState);
+}
+
+void CameraManager::ApplyAirAttackCamera(Vector3& pos, Vector3& target)
+{
+	//空中攻撃時のカメラ変更
+
+	auto player = m_context->m_player.lock();
+	auto type = m_currentState->GetCameraType();
+	bool isTargetCamera = (type == CameraStateBase::Type::PlayerCamera ||
+		type == CameraStateBase::Type::LockOnCamera ||
+		type == CameraStateBase::Type::BattleSmoothCamera);
+	if (!player || !isTargetCamera)
+	{
+		m_isAirAttackCam = false;
+		m_airCamWeight = 0.0f;
+		return;
+	}
+
+	const float playerY = player->GetCameraFocusPos().y;
+
+	//地上についた時
+	if (player->IsFloor())
+	{
+		//着地したら終わり
+		m_isAirAttackCam = false;
+		m_isDropCam = false;
+		m_airCamGroundY = player->GetRigidBody().GetPos().y;
+	}
+	//空中の攻撃をしたとき
+	else if(!m_isAirAttackCam&& player->IsAttackState())
+	{
+		m_isAirAttackCam = true;
+		if(m_airCamWeight <= 0.0f)
+		{
+			m_airCamFocusY = playerY;
+			m_airCamAngle = kAirCamAngleV;
+		}
+	}
+	//下りる攻撃に入ったら着地まで見下ろす
+	if (m_isAirAttackCam && player->IsDropAttackState()) m_isDropCam = true;
+
+	//効き具合を変更
+	if (m_isAirAttackCam)
+	{
+		m_airCamWeight = (std::min)(m_airCamWeight + 1.0f / kAirCamInFrame, 1.0f);
+	}
+	else
+	{
+		m_airCamWeight = (std::max)(m_airCamWeight - 1.0f / kAirCamOutFrame, 0.0f);
+	}
+
+	//一応
+	if (m_airCamWeight <= 0.0f)
+	{
+		m_airCamFocusY = playerY;
+		return;
+	}
+
+	//補完の速さを決める//playerYが注視点より上なら上昇、下なら下降
+	float rate = (playerY > m_airCamFocusY) ? kAirCamRiseRate : kAirCamFallRate;
+	//毎フレーム割合を足す
+	m_airCamFocusY += (playerY - m_airCamFocusY) * rate;
+
+	//見上げ↔見下ろしを決めたフレーム数で回す
+	float goalAngle = m_isDropCam ? -kDropCamAngleV : kAirCamAngleV;
+	float turnSpeed = (kAirCamAngleV + kDropCamAngleV) / kDropCamTurnFrame;
+	if (m_airCamAngle < goalAngle) m_airCamAngle = (std::min)(m_airCamAngle + turnSpeed, goalAngle);
+	else m_airCamAngle = (std::max)(m_airCamAngle - turnSpeed, goalAngle);
+
+
+	//注視点の高さだけ変える(水平はそのカメラのまま)
+	Vector3 airTarget = target;
+	airTarget.y = m_airCamFocusY + kAirCamTargetHeight;
+
+	//カメラは注視点から下へ角度をつける
+	Vector3 toCam = pos - target;//保存
+	float dist = toCam.Magnitude();
+
+	Vector3 flat = Vector3(toCam.x, 0.0f, toCam.z).Normalize();
+	if(flat.Magnitude() >  0.001f)
+	{
+		flat = flat.Normalize();
+	}
+	//三角関数で座標を算出
+	Vector3 airPos = airTarget + flat * (cosf(m_airCamAngle) * dist) - Vector3(0.0f,sinf(m_airCamAngle) * dist,0.0f);
+	airPos.y = (std::max)(airPos.y, m_airCamGroundY + kAirCamMinHeight);
+
+
+	//なめらかに出し入れする//スムーズアップ(t * t * (3 - 2t)
+	float w = m_airCamWeight * m_airCamWeight * (3.0f - 2.0f * m_airCamWeight);
+	pos = Vector3::Lerp(pos, airPos, w);
+	target = Vector3::Lerp(target, airTarget, w);
+
 }
 
 void CameraManager::OnPlayerAttackHit()

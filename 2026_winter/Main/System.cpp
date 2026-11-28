@@ -77,6 +77,8 @@ namespace
 	const std::string kSkillHitEffectPath = "data/Effect/Hit/SkillHit.efk";
 	//地上からのジャンプ
 	const std::string kJumpKickEffectPath = "data/Effect/Move/JumpKick.efk";
+	//上昇攻撃の踏み切り
+	const std::string kRiseTakeoffEffectPath = "data/Effect/Move/RiseTakeoff.efk";
 	//ダッシュ
 	const std::string kDashStartEffectPath = "data/Effect/Move/DashStart.efk";
 	const std::string kDashSparkleEffectPath = "data/Effect/Move/DashSparkle.efk";
@@ -171,6 +173,7 @@ void System::LoadCommon()
 	m_asyncHandles[AsyncData::HitWindEffect] = LoadEffekseerEffect(kHitWindEffectPath.c_str());
 	m_asyncHandles[AsyncData::SkillHitEffect] = LoadEffekseerEffect(kSkillHitEffectPath.c_str());
 	m_asyncHandles[AsyncData::JumpKickEffect] = LoadEffekseerEffect(kJumpKickEffectPath.c_str());
+	m_asyncHandles[AsyncData::RiseTakeoffEffect] = LoadEffekseerEffect(kRiseTakeoffEffectPath.c_str());
 	m_asyncHandles[AsyncData::DashStartEffect] = LoadEffekseerEffect(kDashStartEffectPath.c_str());
 	m_asyncHandles[AsyncData::DashSparkleEffect] = LoadEffekseerEffect(kDashSparkleEffectPath.c_str());
 	m_asyncHandles[AsyncData::CheckpointIdleEffect] = LoadEffekseerEffect(kCheckpointIdleEffectPath.c_str());
@@ -417,6 +420,7 @@ void System::Terminate()
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::HitWindEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::SkillHitEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::JumpKickEffect]);
+	DeleteEffekseerEffect(m_asyncHandles[AsyncData::RiseTakeoffEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::DashStartEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::DashSparkleEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::CheckpointIdleEffect]);

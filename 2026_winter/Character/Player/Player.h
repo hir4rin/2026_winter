@@ -6,6 +6,7 @@
 #include "Character/Player/State/Locomotion/PlayerStateFastRun.h"//以下同文
 #include "Character/Player/State/Locomotion/PlayerStateJump.h"//以下同文
 #include "Character/Player/State/Locomotion/PlayerStateFall.h"//以下同文
+#include "Character/Player/State/Locomotion/PlayerStateAirStay.h"
 #include "Character/Player/State/Defence/PlayerStateHit.h"//以下同文
 #include "Character/Player/State/Attack/PlayerStateAttack.h"//以下同文
 #include "Character/Player/State/Attack/PlayerStateSkillAttack.h"//以下同文
@@ -362,6 +363,10 @@ public:
 	void SetResultUp();
 	void ChangeResultMove();
 
+	//攻撃中かどうか
+	bool IsAttackState()const;
+	//下へ動く攻撃(moveSpeedYがマイナス)のときtrue
+	bool IsDropAttackState()const;
 	
 
 private:
@@ -514,6 +519,7 @@ private:
 	friend class PlayerStateFastRun;
 	friend class PlayerStateJump;
 	friend class PlayerStateFall;
+	friend class PlayerStateAirStay;
 	friend class PlayerStateHit;
 	friend class PlayerStateAttack;
 	friend class PlayerStateAttackBase;

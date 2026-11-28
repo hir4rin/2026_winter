@@ -728,6 +728,19 @@ void Player::ChangeResultMove()
 
 }
 
+bool Player::IsAttackState() const
+{
+	return std::dynamic_pointer_cast<PlayerStateAttack>(m_currentState) != nullptr;
+}
+
+bool Player::IsDropAttackState() const
+{
+	if (!IsAttackState())return false;
+	int index = m_comboInfo.currentComboIndex;
+	if (index < 0)return false;
+	return GetComboNode(index).moveSpeedY < 0.0f;
+}
+
 void Player::ChangeState(std::shared_ptr<PlayerState> newState)
 {
 	//現在の状態から抜ける

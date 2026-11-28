@@ -114,7 +114,6 @@ void TrainingManager::Update()
 			if (!enemy->GetIsExecuted()) enemy->UpdateTraining();
 			continue;
 		}
-		if (m_settings.respawn != 0)continue;
 		if (slot.respawnTimer < 0) slot.respawnTimer = 0;
 		if (++slot.respawnTimer >= kRespawnFrame) SpawnSlot(slot);
 	}

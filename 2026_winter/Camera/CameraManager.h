@@ -128,6 +128,8 @@ public:
 	//外部からステートを変えるとき
 	void ChangeStateFromScene(CameraStateName stateName);
 
+	//空中攻撃中は下から見上げる。pos/targetを書き換える
+	void ApplyAirAttackCamera(Vector3& pos, Vector3& target);
 
 private:
 	//ロックオン状態とカメラのステートがずれていたら遷移する
@@ -169,6 +171,15 @@ private:
 	float m_shakeTimerMax = 0.0f;//減衰用のコピー
 	bool m_isShaking = false;//今カメラが揺れているかどうか
 	Vector3 m_renderPos = Vector3();//カメラ描画用の座標
+
+	Vector3 m_renderTarget = Vector3();//カメラ描画用の注視点
+
+	bool m_isAirAttackCam = false;//空中攻撃で入ってから着地するまで
+	float m_airCamWeight = 0.0f;//効き具合0~1
+	float m_airCamFocusY = 0.0f;//なめらかにした高さ
+	float m_airCamGroundY = 0.0f;//飛んだときの床の高さ
+	bool m_isDropCam = false;//下りる攻撃に入ってから着地するまで
+	float m_airCamAngle = 0.0f;//今の角度(プラスでカメラが注視点より下)
 
 
 	//Fov用

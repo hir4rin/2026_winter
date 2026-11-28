@@ -20,7 +20,7 @@ namespace
 
 	//落下攻撃
 	constexpr float kHitStopTime = 0.1f;//攻撃ヒット時のヒットストップ時間
-	constexpr float kHitStopFrame = 12.0f;
+	constexpr float kHitStopFrame = 8.0f;
 
 	constexpr float kAttackColOffset = 30.0f;//攻撃の当たり判定を前に出す距離
 	constexpr float kAttackColRadius = 150.0f;//攻撃の当たり判定の半径
@@ -307,12 +307,20 @@ void PlayerStateAttackBase::AttackMoveMent()
 				//player->m_rb.m_vel = player->m_targetVec * node.moveSpeedX + Vector3(0, 0, 0);
 				player->m_rb.m_vel = Vector3(0, 0, 0);//終わったら、速度を0にする
 				m_attackCol->SetIsActive(false);//攻撃の当たり判定を無効にする
+				if (m_dropAttackCol)m_dropAttackCol->SetIsActive(false);//追加ヒットも上昇終了で終わり
 			}
 			//まだ上昇中
 			else
 			{
-				//判定を有効
+				//判定を有効//こっちは上昇中ずっとON//1ヒット目で敵をEnemyHitAirに入れる役
 				m_attackCol->SetIsActive(true);//攻撃の当たり判定
+
+				//追加のヒットはm_dropAttackColでCSVの区間ごとに出す//ノックバック0なのでダメージだけ
+				if (m_dropAttackCol)
+				{
+					bool isInWindow = UpdateDropAttackWindow(*m_dropAttackCol, node);
+					m_dropAttackCol->SetIsActive(isInWindow);
+				}
 			}
 		}
 		else//下向き//常に下方向の速度を与える
@@ -382,7 +390,7 @@ bool PlayerStateAttackBase::UpdateDropAttackWindow(AttackCol& col, const ComboNo
 
 	//今どの区間にいるか探す//ここはUpdateAttackWindowと一緒
 	int activeWindow = -1;
-	for (int i = 0; i < static_cast<int>(node.attackColStartFrames.size()); ++i)
+	for (int i = 1; i < static_cast<int>(node.attackColStartFrames.size()); ++i)
 	{
 		if (IsFrameBetween(node.attackColStartFrames[i], node.attackColEndFrames[i]))
 		{
@@ -418,6 +426,13 @@ void PlayerStateAttackBase::InitVerticalMove(const ComboNode& node)
 		m_gravity = 0.0f;
 		player->m_rb.m_vel = Vector3(0, 0, 0);
 	}
+}
+
+bool PlayerStateAttackBase::IsRiseEnd() const
+{
+	//初速+重力の合計が0以下になったら上昇終了
+	bool ans = (m_InitVel.y + m_gravity) <= 0.0f;
+	return ans;
 }
 
 void PlayerStateAttackBase::InpuctAttackSetUp()
@@ -498,20 +513,24 @@ void PlayerStateAttackBase::CreateAttackCol(const ComboNode& node)
 	m_attackCol->SetIsActive(false);//最初は当たり判定を無効にしておく
 	m_lastAttackWindow = -1;//前の段の区間番号が残ってると1ヒット目のクリアが飛ばされるのでリセット
 
-	//下降攻撃のときだけ、追加ヒット用の判定も作る//それ以外はnullptrのまま
-	if (node.moveSpeedY < 0)
+	//上昇・下降攻撃のときだけ、追加ヒット用の判定も作る//それ以外はnullptrのまま
+	if (node.moveSpeedY != 0)
 	{
-		m_dropAttackCol = std::make_shared<AttackCol>(m_owner, player->m_attackData);
-		m_dropAttackCol->ColInit({
-			.pos = player->m_rb.m_pos,
-			.offset = offset,
-			.shape = std::make_unique<SphereShape>(kAttackColRadius),
-			.tag = {Collider::Faction::Player, Collider::ColRole::Attack},
-			.isActive = false,
-			.isTrigger = true
-			});//m_attackColと同じ位置・大きさ//最初は無効
-		//追加のヒットはダメージだけ//敵をEnemyHitDropに入れるのはm_attackColの仕事
-		m_dropAttackCol->SetKnockBack(Vector3(0, 0, 0), false);
+		//判定が二つ以上ある場合のみ
+		if (node.attackColStartFrames.size() >= 2)
+		{
+			m_dropAttackCol = std::make_shared<AttackCol>(m_owner, player->m_attackData);
+			m_dropAttackCol->ColInit({
+				.pos = player->m_rb.m_pos,
+				.offset = offset,
+				.shape = std::make_unique<SphereShape>(kAttackColRadius),
+				.tag = {Collider::Faction::Player, Collider::ColRole::Attack},
+				.isActive = false,
+				.isTrigger = true
+				});//m_attackColと同じ位置・大きさ//最初は無効
+			//追加のヒットはダメージだけ//敵をEnemyHitDropに入れるのはm_attackColの仕事
+			m_dropAttackCol->SetKnockBack(Vector3(0, 0, 0), false);
+		}
 	}
 }
 

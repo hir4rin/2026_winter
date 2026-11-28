@@ -100,6 +100,7 @@ enum class AsyncData : int
 	HitWindEffect,//斬ったときの風(敵を巻く白い弧)
 	SkillHitEffect,//スキル攻撃が当たったときの風(赤黒)
 	JumpKickEffect,//地上からジャンプしたときの風の三日月と踏み跡の光
+	RiseTakeoffEffect,//上昇攻撃の踏み切り(昇る風の三日月)
 	DashStartEffect,//ダッシュの入りの風
 	DashSparkleEffect,//ダッシュ中に肩の帯からこぼれる光の粒(ループ)
 	CheckpointIdleEffect,//チェックポイントの待機(光の柱・鬼火・紋)

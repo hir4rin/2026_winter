@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>スキルのボタンUI 動き</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#141217;color:#ddd;font-family:"游明朝","Yu Mincho",serif}
+header{padding:8px 16px;border-bottom:1px solid #333}
+header h1{font-size:16px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;margin:4px 0;font-size:13px}
+.row>b{width:96px;color:#aaa;font-weight:normal}
+button.tab{background:#222;color:#ccc;border:1px solid #444;padding:3px 8px;cursor:pointer;font-family:inherit;font-size:12.5px}
+button.tab.on{background:#8a1a24;color:#fff;border-color:#dc3a48}
+#lbBtn{background:#333;color:#fff;border:1px solid #666;padding:4px 12px;cursor:pointer;user-select:none}
+#lbBtn.on{background:#dc3a48}
+main{padding:12px 16px}
+.top{display:grid;grid-template-columns:1.4fr 1fr;gap:12px}
+@media (max-width:900px){.top{grid-template-columns:1fr}}
+.panel h3{font-size:13px;margin:0 0 4px;color:#bbb;font-weight:normal}
+.full .frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden}
+.stage{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:url(bg_game.jpg) center/cover}
+.stage svg{position:absolute}
+.crop{position:relative;width:100%;aspect-ratio:1/1;overflow:hidden;background:url(bg_game.jpg) no-repeat}
+.crop svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.desc{font-size:12.5px;color:#aaa;line-height:1.7;margin-top:8px}
+.sheet h2{font-size:14px;margin:16px 0 8px}
+.sgrid{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.scell{background:#1b191f;padding:6px;border:1px solid #2a2830;cursor:pointer}
+.scell.on{border-color:#dc3a48}
+.scell h4{font-size:12.5px;margin:2px 0 4px;font-weight:normal}
+.scell p{font-size:11.5px;color:#999;margin:4px 0 0;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>スキルのボタンUI ─ 切り替わる動き(形 C2・B6・D1・O4、色 K7、左下)</h1>
+  <div class="row"><b>切り替わる動き</b><span id="rM"></span></div>
+  <div class="row"><b>LB 中の A・B</b><span id="rAB"></span></div>
+  <div class="row"><b>そのほか</b>
+    <label><input type="checkbox" id="stagger"> Y を少し遅らせる(3F)</label>
+    <label>速さ <select id="speed"><option value="1">ふつう</option><option value="0.5">1/2</option><option value="0.25">1/4(スロー)</option></select></label>
+    <label><input type="checkbox" id="auto" checked> 自動で押す・離す</label>
+    <span id="lbBtn">LB を押す</span><span style="color:#888">(Shift / L でも)</span>
+    <label>ゲージ <input type="range" id="gauge" min="0" max="100" value="55"></label>
+  </div>
+</header>
+<main>
+  <div class="top">
+    <div class="panel full"><h3>ゲームの大きさ(1280×720)</h3><div class="frame"><div class="stage" id="stage"></div></div></div>
+    <div class="panel"><h3>拡大</h3><div class="crop" id="crop"></div></div>
+  </div>
+  <div class="desc" id="desc"></div>
+  <div class="sheet"><h2>動きを並べる(同時に押す・離す。クリックで選ぶ)</h2><div class="sgrid" id="sheet"></div></div>
+</main>
+
+<script>
+const COST=20, WN="閃", HN="昇";
+const IMG={X:"../../2026_winter/data/UI/button/X.png",Y:"../../2026_winter/data/UI/button/Y.png",A:"../../2026_winter/data/UI/button/A.png",B:"../../2026_winter/data/UI/button/B.png",LB:"../../2026_winter/data/UI/button/LB.png"};
+// K7 血の黒赤
+const P={plate:"#3a070d",plateA:.62,line:"#0c0204",metal:"#c9ced8",accent:"#ff3b4d",card:"#1c0306",glyph:"#ff4a5a",label:"#ffd8dc",glow:"#ff3b4d"};
+
+const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
+const eo=t=>1-Math.pow(1-t,3);              // ease out
+const back=t=>{const c=1.9;t=t-1;return 1+(c+1)*t*t*t+c*t*t}; // 少し行き過ぎて戻る
+
+/* 動き: dur=押したときの長さ(F), rel=離したときの長さ, f(t)=t(0=ボタン → 1=札)の見た目
+   返す: btn{sx,rot,op,dy}, card{sx,s,rot,op,dy,white,blur,clip}, fx(拡大前の座標の文字列を返す関数) */
+const MOTIONS={
+ M1:{name:"M1 裏返る",desc:"板の上でボタンが横に細くなって消え、裏から札が出る(少し行き過ぎて戻る)。",dur:12,rel:8,f:t=>t<.5?{btn:{sx:1-eo(t*2)},card:{op:0}}:{btn:{op:0},card:{sx:back((t-.5)*2)}}},
+ M2:{name:"M2 斬って替わる",desc:"白い一閃が左下から右上へ走り、斬られた所から札が現れる。札は一瞬白く光る。",dur:10,rel:7,
+   f:t=>({btn:{op:clamp(1-t*1.6)},card:{clip:eo(t),white:clamp(1-t)*.9},fx:(x,y)=>{const a=Math.sin(Math.PI*clamp(t*1.3));const d=-40+90*eo(t);
+     return `<line x1="${x+d-24}" y1="${y-d+24}" x2="${x+d+24}" y2="${y-d-24}" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity="${a}" filter="url(#gl)"/>`}})},
+ M3:{name:"M3 墨がにじむ",desc:"ボタンが墨に沈み、にじんだ所から札がぼやけて広がり、くっきりする。",dur:16,rel:10,
+   f:t=>({btn:{op:clamp(1-t*2.2),s:1-.3*t},card:{op:clamp(t*1.8),s:t<.7?.35+.75*eo(t/.7):1.1-.1*((t-.7)/.3),blur:6*(1-eo(t))}})},
+ M4:{name:"M4 光って出る",desc:"大きく明るい札が飛び込んできて縮み、板の上で止まる。赤い輪が広がる。",dur:12,rel:7,
+   f:t=>({btn:{op:clamp(1-t*3)},card:{op:clamp(t*3),s:t<.6?1.6-.66*(t/.6):.94+.06*((t-.6)/.4),white:clamp(1-t*1.4)*.8},
+     fx:(x,y)=>`<path transform="translate(${x},${y}) scale(${.8+.9*t})" d="M0 -33 L33 0 L0 33 L-33 0Z" fill="none" stroke="${P.glow}" stroke-width="2.4" opacity="${clamp(1-t)}"/>`})},
+ M5:{name:"M5 板ごと回る",desc:"菱形の板が90度回る間にボタンから札に入れ替わる(菱形は回しても同じ形)。",dur:12,rel:8,plateRot:true,
+   f:t=>{const r=90*eo(t);return t<.5?{btn:{rot:r},card:{op:0},plate:r}:{btn:{op:0},card:{rot:r-90},plate:r}}},
+ M6:{name:"M6 下から差し込む",desc:"ボタンが下へ抜けて、札が下から板の中へ差し込まれる(板の外には出ない)。",dur:10,rel:7,
+   f:t=>({btn:{dy:40*eo(t),op:clamp(1-t*1.4)},card:{dy:44*(1-eo(t)),op:clamp(t*2),clipPlate:true}})},
+ M7:{name:"M7 すぐ替わる",desc:"動きなし。押した瞬間に替わる。",dur:1,rel:1,f:t=>t<.5?{btn:{},card:{op:0}}:{btn:{op:0},card:{}}},
+};
+const ABS={dim:"暗くする",hide:"消す",shrink:"小さく暗く"};
+const S={M:"M3",AB:"dim",stagger:false,speed:1,auto:true,gauge:55,lb:false,lbAt:-999,flashAt:-999};
+let T=0;
+
+const CX=130,CY=130,DD=62;
+const POS={Y:[CX,CY-DD],X:[CX-DD,CY],B:[CX+DD,CY],A:[CX,CY+DD]};
+const dia=h=>`M0 ${-h} L${h} 0 L0 ${h} L${-h} 0Z`;
+const hexA=(hex,a)=>{const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+const kanji=(k,c,size)=>`<text y="${size*.36}" text-anchor="middle" font-size="${size}" font-family="KSO黒龍爽,游明朝,serif" font-weight="bold" fill="${c}" stroke="rgba(0,0,0,.55)" stroke-width="1.2" style="paint-order:stroke">${k}</text>`;
+
+// 押した/離した瞬間からの進み(0=ボタン 1=札)
+function progress(M,delay){
+  const m=MOTIONS[M], e=T-S.lbAt-delay;
+  if(S.lb) return clamp(e/m.dur);
+  return 1-clamp(e/m.rel);
+}
+function crossSvg(M,uid){
+  const m=MOTIONS[M], ok=S.gauge>=COST, rate=Math.min(S.gauge/COST,1);
+  const pAB=progress(M,0);
+  let h=`<defs><filter id="gl${uid}"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+   <filter id="lbg${uid}"><feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="${P.glow}"/></filter></defs>`;
+  h=h.replace(/\$\{uid\}/g,uid);
+  const fl=(s)=>s.replace(/url\(#gl\)/g,`url(#gl${uid})`);
+  // LB の板
+  h+=`<path transform="translate(38,38)" d="${dia(22)}" fill="${hexA(P.plate,P.plateA+.1)}" stroke="${pAB>.5?P.glow:hexA(P.line,.55)}" stroke-width="${pAB>.5?2:1.2}"/>
+     <image href="${IMG.LB}" x="24" y="24" width="28" height="28" opacity="${.45+.55*pAB}" ${pAB>.5?`filter="url(#lbg${uid})"`:''}/>`;
+  // 板と区切り
+  const tk={X:progress(M,0),Y:progress(M,S.stagger?3:0)};
+  for(const k of ["Y","X","B","A"]){
+    const [x,y]=POS[k], sk=k==="X"||k==="Y";
+    const r=sk?(m.f(tk[k]).plate||0):0;
+    h+=`<path transform="translate(${x},${y}) rotate(${r})" d="${dia(44)}" fill="${hexA(P.plate,P.plateA)}" stroke="${hexA(P.line,.55)}" stroke-width="1.3"/>`;
+    // たまった瞬間の光(普段)
+    const fa=T-S.flashAt;
+    if(sk&&tk[k]<.5&&fa>=0&&fa<30){const f=1-fa/30;h+=`<path transform="translate(${x},${y})" d="${dia(44)}" fill="${hexA(P.glow,.5*f)}"/><path transform="translate(${x},${y}) scale(${1+.6*(1-f)})" d="${dia(44)}" fill="none" stroke="${P.glow}" stroke-opacity="${f}" stroke-width="2"/>`;}
+    if(sk&&tk[k]<.5){ // 縁のゲージ・使えるときの印
+      const len=4*Math.SQRT2*44;
+      h+=fl(`<path transform="translate(${x},${y})" d="${dia(44)}" fill="none" stroke="${P.glow}" stroke-width="${ok?2.6:2}" stroke-dasharray="${len*rate} ${len}" ${ok?'filter="url(#gl)"':''} opacity="${(ok?.9:.85)*(1-tk[k]*2)}"/>`);
+      const pulse=ok?.65+.35*Math.sin(T/18):.7,[ox,oy]=k==="X"?[x-44,y]:[x,y-44];
+      h+=fl(`<path transform="translate(${ox},${oy})" d="${dia(5.5)}" fill="${ok?P.accent:'#333'}" stroke="${P.metal}" stroke-width="1" opacity="${pulse*(1-tk[k]*2)}" ${ok?'filter="url(#gl)"':''}/>`);
+    }
+  }
+  h+=`<g transform="translate(${CX},${CY})">${[45,135,225,315].map(a=>`<line transform="rotate(${a})" x1="32" y1="0" x2="82" y2="0" stroke="${hexA(P.line,.55)}" stroke-width="1.2"/>`).join("")}</g>`;
+  // 真ん中: 家紋 ↔ LB
+  h+=`<g transform="translate(${CX},${CY})" opacity="${1-pAB}">${[[0,-6],[6,0],[0,6],[-6,0]].map(([a,b])=>`<path transform="translate(${a},${b})" d="${dia(5)}" fill="${P.metal}"/>`).join("")}</g>`;
+  h+=`<image href="${IMG.LB}" x="${CX-18}" y="${CY-18}" width="36" height="36" opacity="${pAB}" filter="url(#lbg${uid})" transform="translate(${CX},${CY}) scale(${.6+.4*pAB}) translate(${-CX},${-CY})"/>`;
+  // A・B
+  for(const k of ["B","A"]){
+    const [x,y]=POS[k];
+    let op=1,s=1,gray=0;
+    if(S.AB==="dim"){op=1-.75*pAB;gray=pAB}
+    if(S.AB==="hide"){op=1-pAB}
+    if(S.AB==="shrink"){op=1-.65*pAB;s=1-.3*pAB;gray=pAB}
+    h+=`<image href="${IMG[k]}" x="${x-27}" y="${y-27}" width="54" height="54" opacity="${op}" style="filter:grayscale(${gray})" transform="translate(${x},${y}) scale(${s}) translate(${-x},${-y})"/>`;
+  }
+  // 普段の字(弱強跳避)
+  const label={X:"弱",Y:"強",A:"跳",B:"避"};
+  for(const k of ["Y","X","B","A"]){const [x,y]=POS[k], lx=k==="X"?x-36:k==="B"?x+36:x, ly=k==="Y"?y-34:k==="A"?y+44:y+7;
+    h+=`<text x="${lx}" y="${ly}" text-anchor="middle" font-size="18" fill="${P.label}" font-family="KSO黒龍爽,游明朝,serif" font-weight="bold" stroke="#000" stroke-width="3" style="paint-order:stroke" opacity="${clamp(1-pAB*2)}">${label[k]}</text>`;}
+  // X・Y
+  for(const k of ["Y","X"]){
+    const [x,y]=POS[k], t=tk[k], v=m.f(t), b=v.btn||{}, c=v.card||{};
+    // ボタン
+    if((b.op??1)>0.01){const sx=b.sx??1,s=b.s??1;
+      h+=`<g transform="translate(${x},${y+(b.dy||0)}) rotate(${b.rot||0}) scale(${sx*s},${s})" opacity="${b.op??1}"><image href="${IMG[k]}" x="-48" y="-48" width="96" height="96"/></g>`;}
+    // 札
+    if((c.op??1)>0.01){
+      const sx=c.sx??1,s=c.s??1,name=k==="X"?WN:HN,glyph=ok?P.glyph:"#666";
+      let clip="";
+      if(c.clip!==undefined){const p=c.clip*2.2-1.1; // 左下から右上へ
+        clip=`<clipPath id="cl${k}${uid}"><path d="M-60 60 L${-60+120*clamp(p+1,0,2)} 60 L-60 ${60-120*clamp(p+1,0,2)}Z"/></clipPath>`;}
+      if(c.clipPlate) clip=`<clipPath id="cl${k}${uid}"><path d="${dia(44)}"/></clipPath>`;
+      const blurF=c.blur>0.2?`<filter id="bl${k}${uid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${c.blur.toFixed(1)}"/></filter>`:"";
+      const inner=`<g transform="translate(0,${c.dy||0}) rotate(${c.rot||0}) scale(${sx*s},${s})" ${blurF?`filter="url(#bl${k}${uid})"`:''}>
+        <path d="${dia(33)}" fill="${hexA(P.card,.92)}" stroke="${ok?P.metal:'#555'}" stroke-width="2"/>
+        ${[[0,-33],[33,0],[0,33],[-33,0]].map(([a,bb])=>`<circle cx="${a}" cy="${bb}" r="3.2" fill="${ok?P.accent:'#444'}" stroke="${ok?P.metal:'#555'}" stroke-width="1"/>`).join("")}
+        ${!ok?`<clipPath id="cv${k}${uid}"><path d="${dia(32)}"/></clipPath><rect x="-33" y="${33-66*(1-rate)}" width="66" height="${66*(1-rate)}" fill="rgba(0,0,0,.6)" clip-path="url(#cv${k}${uid})"/>`:''}
+        ${kanji(name,glyph,32)}
+        ${c.white?`<path d="${dia(34)}" fill="#fff" opacity="${c.white}"/>`:''}</g>`;
+      h+=`<g transform="translate(${x},${y})" opacity="${c.op??1}">${clip}${blurF}<g ${clip?`clip-path="url(#cl${k}${uid})"`:''}>${inner}</g></g>`;
+      // 札の縁のゲージ・ボタンの印・段・コスト(出きってから)
+      const tail=clamp((t-.7)/.3);
+      if(tail>0){
+        const len=4*Math.SQRT2*33;
+        h+=fl(`<path transform="translate(${x},${y})" d="${dia(33)}" fill="none" stroke="${P.glow}" stroke-width="${ok?2.6:2}" stroke-dasharray="${len*rate} ${len}" ${ok?'filter="url(#gl)"':''} opacity="${.9*tail}"/>`);
+        h+=`<image href="${IMG[k]}" x="${x-4}" y="${y-4}" width="56" height="56" opacity="${tail}"/>`;
+        if(k==="X"){h+=[0,1,2].map(i=>`<path transform="translate(${x-9+i*9},${y+44})" d="${dia(3.6)}" fill="${i<1?P.accent:'#111'}" stroke="${P.metal}" stroke-width="1" opacity="${tail}"/>`).join("");
+          h+=`<text x="${x-40}" y="${y+4}" text-anchor="end" font-size="12" fill="${ok?P.metal:'#e66'}" stroke="#000" stroke-width="2" style="paint-order:stroke" opacity="${tail}">${COST}</text>`;}
+        else h+=`<text x="${x+40}" y="${y-14}" font-size="12" fill="${ok?P.metal:'#e66'}" stroke="#000" stroke-width="2" style="paint-order:stroke" opacity="${tail}">${COST}</text>`;
+      }
+    }
+    if(v.fx) h+=fl(v.fx(x,y));
+  }
+  return h;
+}
+
+/* ---------- 画面 ---------- */
+const HUD=`<div style="position:absolute;left:28px;top:28px;width:96px;height:96px;border-radius:50%;border:6px solid #2b3a66;background:#100d14"></div><div style="position:absolute;left:112px;top:62px;width:300px;height:14px;background:#2a0c10;border:2px solid #7d8592"><i style="display:block;height:100%;width:78%;background:linear-gradient(#ff9aa4,#dc3a48 40%,#8a1a24)"></i></div><div style="position:absolute;left:124px;top:82px;width:270px;height:8px;background:#1a1a20;border:1px solid #7d8592"><i id="hudSk" style="display:block;height:100%;background:#d8dde6"></i></div>`;
+function cropBg(el){const s=el.clientWidth/260;el.style.backgroundSize=`${1280*s}px ${720*s}px`;el.style.backgroundPosition=`${-20*s}px ${-460*s}px`}
+function setup(){
+  document.getElementById("stage").innerHTML=HUD+`<svg id="sv" style="left:20px;top:460px" width="260" height="260" viewBox="0 0 260 260"></svg>`;
+  document.getElementById("crop").innerHTML=`<svg id="cv" viewBox="0 0 260 260"></svg>`;
+  cropBg(document.getElementById("crop"));
+  const f=document.querySelector(".full .frame");document.getElementById("stage").style.transform=`scale(${f.clientWidth/1280})`;
+  const sh=document.getElementById("sheet");
+  sh.innerHTML=Object.entries(MOTIONS).map(([k,m])=>`<div class="scell ${k===S.M?'on':''}" data-k="${k}"><h4>${m.name}(${m.dur}F / 戻り ${m.rel}F)</h4><div class="crop sc"><svg id="s_${k}" viewBox="0 0 260 260"></svg></div><p>${m.desc}</p></div>`).join("");
+  sh.querySelectorAll(".sc").forEach(cropBg);
+  sh.querySelectorAll(".scell").forEach(c=>c.onclick=()=>{S.M=c.dataset.k;setup()});
+  document.querySelectorAll("#rM button").forEach(b=>b.classList.toggle("on",b.dataset.v===S.M));
+  document.querySelectorAll("#rAB button").forEach(b=>b.classList.toggle("on",b.dataset.v===S.AB));
+  const m=MOTIONS[S.M];document.getElementById("desc").innerHTML=`<b>${m.name}</b>(押したとき ${m.dur}F・離したとき ${m.rel}F) ${m.desc}　／　<b>A・B</b> ${ABS[S.AB]}`;
+  document.getElementById("hudSk").style.width=S.gauge+"%";
+  try{history.replaceState(null,"",`#${S.M},${S.AB},${S.stagger?1:0}`)}catch(e){}
+}
+function frame(){
+  document.getElementById("sv").innerHTML=crossSvg(S.M,"a");
+  document.getElementById("cv").innerHTML=crossSvg(S.M,"b");
+  for(const k of Object.keys(MOTIONS)){const e=document.getElementById("s_"+k);if(e)e.innerHTML=crossSvg(k,"s"+k);}
+  document.getElementById("lbBtn").classList.toggle("on",S.lb);
+}
+function setLb(v){if(S.lb===v)return;S.lb=v;S.lbAt=T}
+let autoT=0;
+function loop(){T+=S.speed;
+  if(S.auto){autoT+=S.speed;if(autoT>=(S.lb?70:60)){autoT=0;setLb(!S.lb)}}
+  frame();requestAnimationFrame(loop)}
+
+for(const [k,m] of Object.entries(MOTIONS)){const b=document.createElement("button");b.className="tab";b.dataset.v=k;b.textContent=m.name;b.onclick=()=>{S.M=k;setup()};document.getElementById("rM").appendChild(b)}
+for(const [k,n] of Object.entries(ABS)){const b=document.createElement("button");b.className="tab";b.dataset.v=k;b.textContent=n;b.onclick=()=>{S.AB=k;setup()};document.getElementById("rAB").appendChild(b)}
+document.getElementById("stagger").onchange=e=>{S.stagger=e.target.checked;setup()};
+document.getElementById("speed").onchange=e=>{S.speed=+e.target.value};
+document.getElementById("auto").onchange=e=>{S.auto=e.target.checked};
+document.getElementById("gauge").oninput=e=>{const o=S.gauge;S.gauge=+e.target.value;if(o<COST&&S.gauge>=COST)S.flashAt=T;setup()};
+const stopAuto=()=>{S.auto=false;document.getElementById("auto").checked=false};
+document.getElementById("lbBtn").onpointerdown=()=>{stopAuto();setLb(true)};
+window.addEventListener("pointerup",()=>{if(!S.auto)setLb(false)});
+window.addEventListener("keydown",e=>{if(e.key==="Shift"||e.key==="l"||e.key==="L"){stopAuto();setLb(true)}});
+window.addEventListener("keyup",e=>{if(e.key==="Shift"||e.key==="l"||e.key==="L")setLb(false)});
+window.addEventListener("resize",setup);
+
+// #動き,A・B,Yを遅らせるか  例: #M2,dim,1
+const hs=location.hash.slice(1).split(",");
+if(MOTIONS[hs[0]])S.M=hs[0]; if(ABS[hs[1]])S.AB=hs[1]; if(hs[2]==="0"){S.stagger=false;document.getElementById("stagger").checked=false}
+setup();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

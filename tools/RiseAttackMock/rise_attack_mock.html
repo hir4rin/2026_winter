@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上昇攻撃のエフェクト 比較</title>
+<style>
+  :root{--bg:#0b0607;--panel:#160c0e;--line:#3a1c22;--text:#e8e2de;--sub:#9c8a88;--red:#d8283c}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+  header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  h1{font-size:16px;margin:0 12px 0 0;font-weight:600}
+  button,select{background:var(--panel);color:var(--text);border:1px solid var(--line);padding:6px 10px;border-radius:4px;font:inherit;cursor:pointer}
+  button.on{border-color:var(--red);background:#3a0d16}
+  label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+  .wrap{padding:12px 16px}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+  input[type=range]{width:320px;max-width:100%}
+  #grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px}
+  .cell{background:var(--panel);border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .cell canvas{width:100%;display:block;background:#000}
+  .cap{padding:6px 10px;line-height:1.6}
+  .cap b{color:#ff8a95}
+  .sub{color:var(--sub)}
+  h2{font-size:14px;margin:14px 0 6px;color:#ff8a95;font-weight:600;grid-column:1/-1}
+</style>
+</head>
+<body>
+<header>
+  <h1>上昇攻撃のエフェクト 比較</h1>
+  <span id="tabBtns"></span>
+  <button id="playBtn">停止</button>
+  <button id="prevBtn">◀ 1F</button>
+  <button id="nextBtn">1F ▶</button>
+  <select id="speed"><option value="1">×1</option><option value="0.5">×0.5</option><option value="0.25" selected>×0.25</option></select>
+  <label><input type="checkbox" id="addTakeoff">全部に踏み切りを足す</label>
+  <label><input type="checkbox" id="showEnemy" checked>敵を出す</label>
+</header>
+<div class="wrap">
+  <div class="row"><input type="range" id="seek" min="0" max="71" value="0"><span id="frameText" class="sub"></span>
+    <span class="sub">真横から見た図(少し上から)。フレームは60fps。赤い人=敵。白い小さな火花=今の当たりのエフェクトの代わり。<code>#7,16</code>・<code>#all,16</code> でそのフレームに止まる。</span></div>
+  <div id="grid"></div>
+</div>
+<script>
+const LOOP = 72;
+const W = 480, H = 420, GROUND = 380, X0 = 200;
+
+const clamp01 = t => Math.max(0, Math.min(1, t));
+const seg = (f, a, b) => clamp01((f - a) / (b - a));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => { t = clamp01(t); return t * t * (3 - 2 * t); };
+const easeOut = t => { t = clamp01(t); return 1 - (1 - t) * (1 - t); };
+
+// 決まった乱数(シークしても同じ)
+function rng(seed){ let s = seed; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; }
+
+// 上昇(初速＋重力)。top で止まる(AirStay)
+function riseY(f, start, top, h){
+  const t = f - start, T = top - start;
+  if (t <= 0) return 0;
+  if (t >= T) return h;
+  const v = 2 * h / T;
+  return v * t - v / (2 * T) * t * t;
+}
+
+// ===== 体 =====
+// 角度は「真下=0、前(+x)へ回すと+」
+const Ld = (o, a, len) => [o[0] + Math.sin(a) * len, o[1] - Math.cos(a) * len];
+const Uu = (o, a, len) => [o[0] + Math.sin(a) * len, o[1] + Math.cos(a) * len];
+
+function buildPose(p, root){
+  const h = p.hipH ?? (44 - 14 * (p.c || 0));
+  const hip = [0, h];
+  let legR = p.legR, legL = p.legL;
+  if (!legR){
+    const a = Math.acos(Math.min(1, h / 44));
+    legR = { t: a + 0.12, k: 2 * a + 0.05 };
+    legL = { t: a - 0.28, k: 2 * a };
+  }
+  const kneeR = Ld(hip, legR.t, 22), footR = Ld(kneeR, legR.t - legR.k, 22);
+  const kneeL = Ld(hip, legL.t, 22), footL = Ld(kneeL, legL.t - legL.k, 22);
+  const lean = p.lean || 0;
+  const neck = Uu(hip, lean, 30), head = Uu(neck, lean, 9), sh = Uu(hip, lean, 26);
+  let hand, tip, elbow, swordBack = false;
+  if (p.spin){
+    const { phi, tilt } = p.spin;
+    const c = Math.cos(phi), s = Math.sin(phi);
+    const h3 = [sh[0] + c * 20, sh[1] - 4, s * 20];
+    const t3 = [h3[0] + c * Math.cos(tilt) * 46, h3[1] + Math.sin(tilt) * 46, h3[2] + s * Math.cos(tilt) * 46];
+    hand = [h3[0], h3[1] - h3[2] * 0.3];
+    tip = [t3[0], t3[1] - t3[2] * 0.3];
+    elbow = [(sh[0] + hand[0]) / 2, (sh[1] + hand[1]) / 2 - 2];
+    swordBack = s < 0;
+  } else {
+    elbow = Ld(sh, p.arm - 0.35, 15);
+    hand = Ld(elbow, p.arm + 0.25, 15);
+    tip = Ld(hand, p.sword, 46);
+  }
+  const pts = { hip, kneeR, footR, kneeL, footL, neck, head, sh, elbow, hand, tip };
+  const r = p.rot || 0, cr = Math.cos(r), sr = Math.sin(r);
+  for (const k in pts){
+    const q = pts[k], dx = q[0] - hip[0], dy = q[1] - hip[1];
+    pts[k] = [hip[0] + dx * cr - dy * sr + root.x, hip[1] + dx * sr + dy * cr + root.y];
+  }
+  pts.swordBack = swordBack;
+  pts.hasSword = !p.noSword;
+  return pts;
+}
+
+// ===== 3つの攻撃 =====
+const ATTACKS = {
+  '7': {
+    name: '切り上げ攻撃(7)', anim: 'Combo_Attack(切り上げ)',
+    riseStart: 6, riseTop: 28, h: 170, dx: 12, slash: [7, 17], hits: [10], enemyH: 190,
+    pose(f){
+      const c = f < 6 ? ease(f / 6) : 1 - ease(seg(f, 6, 9));
+      const sw = easeOut(seg(f, 7, 16));
+      const arm = f < 7 ? lerp(0.5, -0.2, ease(f / 6)) : lerp(-0.2, Math.PI + 0.3, sw);
+      const sword = f < 7 ? lerp(1.2, 0.9, ease(f / 6)) : arm + lerp(0.9, 0.1, sw);
+      const p = { c, arm, sword, lean: f < 7 ? 0.35 * c : lerp(0.1, -0.15, sw) };
+      if (f >= 7){
+        const t = ease(seg(f, 7, 14));
+        p.hipH = 44 - 14 * c;
+        p.legR = { t: lerp(0.15, 0.8, t), k: lerp(0.1, 1.4, t) };
+        p.legL = { t: lerp(-0.2, 0.0, t), k: lerp(0.05, 0.7, t) };
+      }
+      return p;
+    },
+  },
+  '27': {
+    name: '蹴り上げ(27)', anim: 'Kick_Up',
+    riseStart: 6, riseTop: 26, h: 120, dx: -70, slash: null, hits: [9], enemyH: 200,
+    pose(f){
+      const p = { arm: -0.6, sword: -0.9, hipH: 44 };
+      if (f < 5){ p.c = 0.8 * ease(f / 5); p.hipH = undefined; p.lean = 0.25 * p.c; return p; }
+      const k = easeOut(seg(f, 5, 9));
+      p.lean = lerp(0.2, -0.5, k);
+      p.legR = { t: lerp(0.3, 2.55, k), k: lerp(0.8, 0, k) };
+      p.legL = { t: -0.15, k: 0.05 };
+      p.hipH = lerp(44 - 11, 44, k);
+      if (f >= 9){
+        const fl = seg(f, 9, 28);
+        p.rot = 2 * Math.PI * ease(fl);
+        const tk = ease(seg(f, 9, 14));
+        p.legR = { t: lerp(2.55, 1.9, tk), k: lerp(0, 2.0, tk) };
+        p.legL = { t: lerp(-0.15, 1.6, tk), k: lerp(0.05, 2.0, tk) };
+        p.lean = lerp(-0.5, 0.15, tk);
+        p.arm = lerp(-0.6, 0.6, tk); p.sword = lerp(-0.9, 0.2, tk);
+        if (f >= 26){
+          const e = ease(seg(f, 26, 34));
+          p.legR = { t: lerp(1.9, 0.6, e), k: lerp(2.0, 1.1, e) };
+          p.legL = { t: lerp(1.6, 0.1, e), k: lerp(2.0, 0.6, e) };
+          p.arm = lerp(0.6, 0.9, e); p.sword = lerp(0.2, 1.3, e);
+        }
+      }
+      return p;
+    },
+  },
+  '28': {
+    name: '回転斬り上げ(28)', anim: 'Spin_RiseSlash',
+    riseStart: 7, riseTop: 26, h: 160, dx: 6, slash: [7, 19], hits: [10, 15], enemyH: 185,
+    pose(f){
+      const p = {};
+      p.c = f < 4 ? 0.9 * ease(f / 4) : f < 7 ? 0.9 : 0.9 * (1 - ease(seg(f, 7, 10)));
+      if (f < 7){
+        p.arm = lerp(0.5, 0.15, ease(seg(f, 3, 7)));
+        p.sword = lerp(1.2, 0.25, ease(seg(f, 3, 7)));
+        p.lean = 0.2 * p.c;
+        return p;
+      }
+      p.hipH = 44 - 14 * p.c;
+      const t = ease(seg(f, 7, 13));
+      p.legR = { t: lerp(0.15, 0.5, t), k: lerp(0.1, 1.0, t) };
+      p.legL = { t: lerp(-0.2, 0.0, t), k: lerp(0.05, 0.5, t) };
+      if (f < 18){
+        const s = seg(f, 7, 18);
+        p.spin = { phi: 4 * Math.PI * Math.pow(s, 0.85), tilt: lerp(-0.5, 0.9, s) };
+      } else {
+        const e = ease(seg(f, 18, 24));
+        p.arm = lerp(2.2, 2.8, e); p.sword = lerp(Math.PI / 2 + 0.9, 3.0, e);
+      }
+      return p;
+    },
+  },
+};
+
+function rootOf(atk, f){
+  return { x: X0 + atk.dx * ease(seg(f, atk.riseStart, atk.riseTop + 4)), y: riseY(f, atk.riseStart, atk.riseTop, atk.h) };
+}
+function poseAt(atk, f){ return buildPose(atk.pose(f), rootOf(atk, f)); }
+
+// ===== 描く =====
+const S = p => [p[0], GROUND - p[1]];
+
+function drawBg(g){
+  const gr = g.createLinearGradient(0, 0, 0, H);
+  gr.addColorStop(0, '#120a0c'); gr.addColorStop(1, '#1d1013');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.strokeStyle = 'rgba(255,255,255,0.04)'; g.lineWidth = 1;
+  for (let y = GROUND; y > 0; y -= 40){ g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  g.fillStyle = '#0a0506'; g.fillRect(0, GROUND, W, H - GROUND);
+  g.strokeStyle = '#4a2a30'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, GROUND); g.lineTo(W, GROUND); g.stroke();
+}
+
+function line(g, a, b, w, col){ const A = S(a), B = S(b); g.strokeStyle = col; g.lineWidth = w; g.beginPath(); g.moveTo(A[0], A[1]); g.lineTo(B[0], B[1]); g.stroke(); }
+
+function drawSword(g, P){
+  if (!P.hasSword) return;
+  const dx = P.tip[0] - P.hand[0], dy = P.tip[1] - P.hand[1], l = Math.hypot(dx, dy) || 1;
+  const guard = [P.hand[0] + dx / l * 7, P.hand[1] + dy / l * 7];
+  line(g, P.hand, guard, 4, '#3a2a2a');
+  line(g, guard, P.tip, 2.2, '#e8eef5');
+}
+
+function drawFigure(g, P){
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const body = '#aab0bc', dark = '#6f7684';
+  if (P.swordBack) drawSword(g, P);
+  line(g, P.hip, P.kneeL, 6, dark); line(g, P.kneeL, P.footL, 5, dark);
+  line(g, P.hip, P.neck, 9, body);
+  line(g, P.hip, P.kneeR, 6, body); line(g, P.kneeR, P.footR, 5, body);
+  line(g, P.sh, P.elbow, 4.5, body); line(g, P.elbow, P.hand, 4, body);
+  const hd = S(P.head); g.fillStyle = body; g.beginPath(); g.arc(hd[0], hd[1], 7, 0, Math.PI * 2); g.fill();
+  // マフラー
+  line(g, P.neck, [P.neck[0] - 12, P.neck[1] - 6], 3, '#a01a2a');
+  if (!P.swordBack) drawSword(g, P);
+}
+
+function drawEnemy(g, atk, f){
+  const hit = atk.hits[0];
+  const x = X0 + (atk.key === '27' ? 32 : 52);
+  const y = riseY(f, hit, hit + 22, atk.enemyH);
+  const lean = f >= hit ? -0.5 * (1 - seg(f, hit, hit + 30)) - 0.15 : 0;
+  const P = buildPose({ c: 0, lean, arm: 0.3, sword: 0.3, noSword: true,
+    legR: f >= hit ? { t: 0.3, k: 0.6 } : null, legL: f >= hit ? { t: -0.2, k: 0.3 } : null, hipH: 44 },
+    { x, y });
+  // 敵は左向き
+  for (const k of ['hip','kneeR','footR','kneeL','footL','neck','head','sh','elbow','hand','tip']) P[k][0] = 2 * x - P[k][0];
+  g.lineCap = 'round';
+  const col = '#7a1c26';
+  line(g, P.hip, P.kneeL, 6, '#4f1219'); line(g, P.kneeL, P.footL, 5, '#4f1219');
+  line(g, P.hip, P.neck, 9, col); line(g, P.hip, P.kneeR, 6, col); line(g, P.kneeR, P.footR, 5, col);
+  line(g, P.sh, P.elbow, 4.5, col); line(g, P.elbow, P.hand, 4, col);
+  const hd = S(P.head); g.fillStyle = col; g.beginPath(); g.arc(hd[0], hd[1], 7, 0, Math.PI * 2); g.fill();
+  return { x, y };
+}
+
+// 今の当たりの代わり(全部の案に共通)
+function drawHitSpark(g, atk, f, en){
+  for (const h of atk.hits){
+    const a = f - h; if (a < 0 || a > 5) continue;
+    const c = S([en.x, en.y + 50]);
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = `rgba(255,240,230,${1 - a / 6})`; g.lineWidth = 2;
+    for (let i = 0; i < 6; i++){
+      const an = i * 1.05 + h, r0 = 4 + a * 3, r1 = 12 + a * 6;
+      g.beginPath(); g.moveTo(c[0] + Math.cos(an) * r0, c[1] + Math.sin(an) * r0); g.lineTo(c[0] + Math.cos(an) * r1, c[1] + Math.sin(an) * r1); g.stroke();
+    }
+    g.globalCompositeOperation = 'source-over';
+  }
+}
+
+// 軌跡(ゲームの刀の軌跡のように時間で消える帯)
+function drawRibbon(g, f, from, to, life, getAB, opt){
+  const step = 0.25, start = Math.max(from, f - life);
+  const end = Math.min(f, to);
+  if (end <= start) return;
+  const samples = [];
+  for (let t = start; t <= end + 1e-6; t += step) samples.push([t, getAB(t)]);
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 1; i < samples.length; i++){
+    const [t0, ab0] = samples[i - 1], [t1, ab1] = samples[i];
+    const age = f - t1, a = Math.pow(1 - age / life, opt.fade ?? 0.8);
+    if (a <= 0) continue;
+    for (const layer of opt.layers){
+      const m0a = mix(ab0[0], ab0[1], layer.from), m0b = mix(ab0[0], ab0[1], layer.to);
+      const m1a = mix(ab1[0], ab1[1], layer.from), m1b = mix(ab1[0], ab1[1], layer.to);
+      g.fillStyle = `rgba(${layer.rgb},${a * layer.alpha})`;
+      g.beginPath();
+      [m0a, m0b, m1b, m1a].forEach((p, j) => { const q = S(p); j ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); });
+      g.closePath(); g.fill();
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+}
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+const SWORD_LAYERS = [
+  { from: 0.15, to: 1.0, rgb: '150,180,215', alpha: 0.14 },
+  { from: 0.7, to: 1.0, rgb: '240,248,255', alpha: 0.5 },
+];
+
+// ===== エフェクト =====
+const FX = {};
+
+// 共通: 踏み切りの風圧(ダッシュの出だしのエフェクトを縦向きにした形)
+FX.takeoff = (g, atk, f) => {
+  const T0 = atk.riseStart, age = f - T0;
+  if (age < -1 || age > 30) return;
+  const gx = rootOf(atk, T0).x;
+  const R = rng(31 + T0);
+  g.globalCompositeOperation = 'lighter';
+  // 足元の閃光
+  if (age >= 0 && age < 4){
+    const c = S([gx, 4]);
+    const gr = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], 40);
+    gr.addColorStop(0, `rgba(230,240,255,${0.8 * (1 - age / 4)})`); gr.addColorStop(1, 'rgba(230,240,255,0)');
+    g.fillStyle = gr; g.fillRect(c[0] - 40, c[1] - 40, 80, 80);
+  }
+  // 地面の輪(2枚)
+  for (let i = 0; i < 2; i++){
+    const a = age - i * 3; if (a < 0 || a > 18) continue;
+    const t = easeOut(a / 18), rx = 10 + 75 * t;
+    g.strokeStyle = `rgba(200,220,255,${0.7 * (1 - a / 18)})`; g.lineWidth = 3 - 2 * t;
+    g.beginPath(); g.ellipse(gx, GROUND - 1, rx, rx * 0.2, 0, 0, Math.PI * 2); g.stroke();
+  }
+  // 上へ抜ける風の筋
+  for (let i = 0; i < 14; i++){
+    const x = gx + (R() - 0.5) * 50, y0 = R() * 20, sp = 7 + R() * 7, len = 25 + R() * 40, life = 10 + R() * 8, b = R() * 2;
+    const a = age - b; if (a < 0 || a > life) continue;
+    const y = y0 + sp * a * (1 - a / (life * 2.2));
+    g.strokeStyle = `rgba(215,230,255,${0.6 * (1 - a / life)})`; g.lineWidth = 1.5;
+    const p0 = S([x, y]), p1 = S([x, y - len * (1 - a / life * 0.5)]);
+    g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over';
+  // 砂ぼこり
+  for (let i = 0; i < 12; i++){
+    const dir = i % 2 ? 1 : -1, sp = 1.5 + R() * 2.5, r0 = 4 + R() * 5;
+    if (age < 0) continue;
+    const a = Math.min(age, 26), x = gx + dir * (6 + sp * a * (1 - a / 60) * 2), y = 3 + R() * 6 + a * 0.25;
+    const c = S([x, y]);
+    g.fillStyle = `rgba(120,100,100,${0.28 * (1 - age / 30)})`;
+    g.beginPath(); g.arc(c[0], c[1], r0 + a * 0.6, 0, Math.PI * 2); g.fill();
+  }
+};
+
+// 刀の軌跡(今のゲーム)
+const swordTrail = life => (g, atk, f) => {
+  if (!atk.slash) return;
+  drawRibbon(g, f, atk.slash[0], atk.slash[1], life, t => { const P = poseAt(atk, t); return [P.hand, P.tip]; }, { layers: SWORD_LAYERS });
+};
+FX.trail = swordTrail(8);
+FX.trailLong = swordTrail(22);
+
+// 7-B: 縦の三日月
+FX.crescent = (g, atk, f) => {
+  const a0 = 15, a1 = 36;
+  if (f < a0 || f > a1) return;
+  const path = [];
+  for (let t = 8; t <= 16; t += 0.25) path.push(poseAt(atk, t).tip);
+  const C = poseAt(atk, 12).hand;
+  const age = seg(f, a0, a1), alpha = Math.pow(1 - age, 1.4) * Math.min(1, (f - a0 + 1) / 2);
+  const drift = 25 * easeOut(age), grow = 0.12 * easeOut(age);
+  const build = (out, inn) => {
+    const o = [], n = [];
+    path.forEach((p, i) => {
+      const u = i / (path.length - 1), w = Math.sin(Math.PI * u);
+      const so = out + grow, si = out + grow - inn * w;
+      o.push([C[0] + (p[0] - C[0]) * so, C[1] + (p[1] - C[1]) * so + drift]);
+      n.push([C[0] + (p[0] - C[0]) * si, C[1] + (p[1] - C[1]) * si + drift]);
+    });
+    return o.concat(n.reverse());
+  };
+  const fill = (poly, col) => { g.fillStyle = col; g.beginPath(); poly.forEach((p, i) => { const q = S(p); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.fill(); };
+  g.globalCompositeOperation = 'lighter';
+  fill(build(1.22, 0.45), `rgba(216,40,60,${0.55 * alpha})`);
+  fill(build(1.15, 0.28), `rgba(255,245,240,${0.85 * alpha})`);
+  g.globalCompositeOperation = 'source-over';
+};
+
+// 7-C: 刃先が地面を擦る
+FX.scrape = (g, atk, f) => {
+  const R = rng(77);
+  const cx = X0 + 30;
+  g.globalCompositeOperation = 'lighter';
+  // 地面の擦り跡
+  if (f >= 5 && f < 34){
+    const len = 36 * easeOut(seg(f, 5, 8)), a = 1 - seg(f, 8, 34);
+    const p0 = S([cx - 26, 0]), p1 = S([cx - 26 + len, 0]);
+    g.strokeStyle = `rgba(255,140,80,${0.9 * a})`; g.lineWidth = 3;
+    g.beginPath(); g.moveTo(p0[0], p0[1] - 1); g.lineTo(p1[0], p1[1] - 1); g.stroke();
+  }
+  // 火花
+  for (let i = 0; i < 34; i++){
+    const b = 5 + R() * 5, vx = 1 + R() * 7, vy = 3 + R() * 9, life = 12 + R() * 12, x0 = cx - 20 + R() * 30;
+    const a = f - b; if (a < 0 || a > life) continue;
+    const x = x0 + vx * a, y = vy * a - 0.35 * a * a; if (y < 0) continue;
+    const p0 = S([x, y]), p1 = S([x - vx * 1.6, y - (vy - 0.7 * a) * 1.6]);
+    g.strokeStyle = `rgba(255,${190 + R() * 50 | 0},140,${1 - a / life})`; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over';
+  // 砂
+  for (let i = 0; i < 8; i++){
+    const b = 5 + R() * 3, vx = 1 + R() * 3, vy = 1 + R() * 2;
+    const a = f - b; if (a < 0 || a > 28) continue;
+    const c = S([cx - 10 + vx * a, vy * a * 0.6 + 3]);
+    g.fillStyle = `rgba(120,100,95,${0.3 * (1 - a / 28)})`;
+    g.beginPath(); g.arc(c[0], c[1], 4 + a * 0.5, 0, Math.PI * 2); g.fill();
+  }
+};
+
+// 27-A: 足の軌跡
+FX.foot = (g, atk, f) => {
+  drawRibbon(g, f, 4, 16, 10, t => {
+    const P = poseAt(atk, t);
+    const dx = P.kneeR[0] - P.footR[0], dy = P.kneeR[1] - P.footR[1], l = Math.hypot(dx, dy) || 1;
+    return [[P.footR[0] + dx / l * 16, P.footR[1] + dy / l * 16], [P.footR[0] - dx / l * 4, P.footR[1] - dy / l * 4]];
+  }, { layers: [
+    { from: 0.0, to: 1.0, rgb: '150,180,215', alpha: 0.3 },
+    { from: 0.45, to: 1.0, rgb: '240,248,255', alpha: 0.8 },
+  ] });
+};
+
+// 27-B: 当たった瞬間の上向きの衝撃波
+FX.impact = (g, atk, f) => {
+  const hp = poseAt(atk, 9).footR;
+  const age = f - 9; if (age < 0 || age > 20) return;
+  g.globalCompositeOperation = 'lighter';
+  if (age < 5){
+    const c = S(hp), r = 20 + age * 8;
+    const gr = g.createRadialGradient(c[0], c[1], 0, c[0], c[1], r);
+    gr.addColorStop(0, `rgba(255,255,255,${0.9 * (1 - age / 5)})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(c[0] - r, c[1] - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 3; i++){
+    const a = age - i * 2, life = 14; if (a < 0 || a > life) continue;
+    const t = easeOut(a / life), rx = 12 + 42 * t;
+    const c = S([hp[0], hp[1] + 55 * t]);
+    g.strokeStyle = `rgba(230,240,255,${0.8 * (1 - a / life)})`; g.lineWidth = 3 * (1 - t) + 0.8;
+    g.beginPath(); g.ellipse(c[0], c[1], rx, rx * 0.28, 0, 0, Math.PI * 2); g.stroke();
+  }
+  for (let i = 0; i < 9; i++){
+    const an = (i / 8 - 0.5) * 1.4, a = age; if (a > 10) continue;
+    const r0 = 8 + a * 5, r1 = r0 + 18 * (1 - a / 10);
+    const p0 = S([hp[0] + Math.sin(an) * r0, hp[1] + Math.cos(an) * r0]), p1 = S([hp[0] + Math.sin(an) * r1, hp[1] + Math.cos(an) * r1]);
+    g.strokeStyle = `rgba(255,250,240,${1 - a / 10})`; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.stroke();
+  }
+  g.globalCompositeOperation = 'source-over';
+};
+
+// 27-C: 宙返り中の風(肩の軌跡を強めた形)
+FX.flipwind = (g, atk, f) => {
+  drawRibbon(g, f, 8, 30, 14, t => { const P = poseAt(atk, t); return [P.hip, P.head]; }, { fade: 1.2, layers: [
+    { from: 0.3, to: 1.15, rgb: '120,170,220', alpha: 0.18 },
+    { from: 0.85, to: 1.2, rgb: '200,230,255', alpha: 0.45 },
+  ] });
+};
+
+// 28-C: 足元のつむじ風
+FX.whirl = (g, atk, f) => {
+  if (f > 30) return;
+  const env = ease(seg(f, 0, 4)) * (1 - ease(seg(f, 18, 30)));
+  const r = rootOf(atk, f), top = r.y + 70;
+  const K = 7;
+  g.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < K; i++){
+    const fr = (i / K + f * 0.035) % 1, y = top * fr, rad = 24 + 18 * fr;
+    const ph = f * 0.55 + i * 1.7;
+    const c = S([r.x, y]);
+    for (const side of [0, 1]){
+      const a0 = ph + side * Math.PI, front = Math.sin(a0 + 1.1) > 0;
+      g.strokeStyle = `rgba(190,215,250,${env * (front ? 0.65 : 0.22) * Math.sin(Math.PI * fr)})`;
+      g.lineWidth = front ? 2 : 1.2;
+      g.beginPath(); g.ellipse(c[0], c[1], rad, rad * 0.28, 0, a0, a0 + 2.2); g.stroke();
+    }
+  }
+  g.globalCompositeOperation = 'source-over';
+  // 地面の砂
+  const R = rng(5);
+  for (let i = 0; i < 10; i++){
+    const an = R() * 6.28 + f * 0.15, rr = 18 + R() * 20 + f * 0.6;
+    const c = [r.x + Math.cos(an) * rr, GROUND - 3 + Math.sin(an) * rr * 0.2];
+    g.fillStyle = `rgba(120,100,95,${0.25 * env})`;
+    g.beginPath(); g.arc(c[0], c[1], 5 + R() * 4, 0, Math.PI * 2); g.fill();
+  }
+};
+
+// ===== 案 =====
+const PLANS = {
+  '7': [
+    { key: 'now', name: '今(刀の軌跡だけ)', fx: ['trail'] },
+    { key: 'A', name: 'A 踏み切り＋刀の軌跡', fx: ['takeoff', 'trail'], note: '上がり始めに足元から上へ抜ける風圧。3つの技で共通にする土台。' },
+    { key: 'B', name: 'B 縦の三日月', fx: ['trail', 'crescent'], note: '振り抜いたあと、振り上げた線に沿って縦長の斬撃の残光(白＋赤のふち)が少し残る。' },
+    { key: 'C', name: 'C 刃先が地面を擦る', fx: ['trail', 'scrape'], note: '振り始めに刃先が地面をかすめて火花・砂を上へ散らす。' },
+    { key: 'rec', name: '★ A＋B(おすすめ)', fx: ['takeoff', 'trail', 'crescent'], note: '踏み切り＋縦の三日月。' },
+  ],
+  '27': [
+    { key: 'now', name: '今(何もなし)', fx: [] },
+    { key: 'A', name: 'A 足の軌跡', fx: ['foot'], note: '刀の軌跡と同じ仕組みを右足の先に。4〜16F。サマーソルトの弧が見える。' },
+    { key: 'B', name: 'B 上向きの衝撃波', fx: ['impact'], note: '蹴った点(9F)で閃光＋上へ広がる輪。' },
+    { key: 'C', name: 'C 宙返り中の風', fx: ['flipwind'], note: '宙返りの間だけ体のまわりに風の残像(肩の軌跡を強めた形)。' },
+    { key: 'rec', name: '★ 踏み切り＋A(おすすめ)', fx: ['takeoff', 'foot'], note: '踏み切り＋足の軌跡。' },
+  ],
+  '28': [
+    { key: 'now', name: 'A 今(刀の軌跡だけ)', fx: ['trail'], note: '2回転しながら上がるので、軌跡はらせんになる。' },
+    { key: 'B', name: 'B 軌跡を長めに残す', fx: ['trailLong'], note: 'この技だけ軌跡の寿命を 8F→22F。らせん全体が一瞬残る。' },
+    { key: 'C', name: 'C 足元のつむじ風', fx: ['trail', 'whirl'], note: '沈む〜回る間、足元から風の渦が立ちのぼる。' },
+    { key: 'recA', name: '★ 踏み切り＋A', fx: ['takeoff', 'trail'], note: '踏み切り＋今の軌跡。' },
+    { key: 'recB', name: '★ 踏み切り＋B(おすすめ)', fx: ['takeoff', 'trailLong'], note: '踏み切り＋長めの軌跡。' },
+  ],
+};
+for (const k in ATTACKS) ATTACKS[k].key = k;
+
+// ===== 画面 =====
+const TABS = [['7', '切り上げ'], ['27', '蹴り上げ'], ['28', '回転斬り上げ'], ['all', '全部']];
+let tab = 'all', frame = 0, playing = true, acc = 0;
+const cells = [];
+
+function buildGrid(){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = ''; cells.length = 0;
+  const keys = tab === 'all' ? ['7', '27', '28'] : [tab];
+  for (const ak of keys){
+    const atk = ATTACKS[ak];
+    const h2 = document.createElement('h2'); h2.textContent = `${atk.name}  アニメ ${atk.anim}`; grid.appendChild(h2);
+    for (const plan of PLANS[ak]){
+      const div = document.createElement('div'); div.className = 'cell';
+      const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      const cap = document.createElement('div'); cap.className = 'cap';
+      cap.innerHTML = `<b>${plan.name}</b>${plan.note ? `<br><span class="sub">${plan.note}</span>` : ''}`;
+      div.append(cv, cap); grid.appendChild(div);
+      cells.push({ atk, plan, g: cv.getContext('2d') });
+    }
+  }
+  document.querySelectorAll('#tabBtns button').forEach(b => b.classList.toggle('on', b.dataset.k === tab));
+}
+
+function render(){
+  const addT = document.getElementById('addTakeoff').checked, showE = document.getElementById('showEnemy').checked;
+  for (const c of cells){
+    const { atk, plan, g } = c;
+    drawBg(g);
+    let fx = plan.fx.slice();
+    if (addT && !fx.includes('takeoff') && plan.key !== 'now') fx.unshift('takeoff');
+    const P = poseAt(atk, frame);
+    let en = null;
+    if (fx.includes('takeoff')) FX.takeoff(g, atk, frame);
+    if (fx.includes('whirl')) FX.whirl(g, atk, frame);
+    if (showE) en = drawEnemy(g, atk, frame);
+    if (fx.includes('flipwind')) FX.flipwind(g, atk, frame);
+    drawFigure(g, P);
+    for (const k of fx) if (!['takeoff', 'whirl', 'flipwind'].includes(k)) FX[k](g, atk, frame);
+    if (en) drawHitSpark(g, atk, frame, en);
+    g.fillStyle = 'rgba(232,226,222,0.6)'; g.font = '13px "Yu Gothic UI",sans-serif';
+    g.fillText(`${frame}F`, 10, 20);
+    if (atk.hits.includes(frame)) { g.fillStyle = '#ff8a95'; g.fillText('当たる', 46, 20); }
+  }
+  document.getElementById('seek').value = frame;
+  document.getElementById('frameText').textContent = `${frame} / ${LOOP - 1} F`;
+}
+
+let last = performance.now();
+function tick(now){
+  const dt = (now - last) / (1000 / 60); last = now;
+  if (playing){
+    acc += dt * parseFloat(document.getElementById('speed').value);
+    while (acc >= 1){ acc -= 1; frame = (frame + 1) % LOOP; }
+  }
+  render();
+  requestAnimationFrame(tick);
+}
+
+function setPlaying(p){ playing = p; document.getElementById('playBtn').textContent = p ? '停止' : '再生'; }
+
+const tb = document.getElementById('tabBtns');
+for (const [k, n] of TABS){ const b = document.createElement('button'); b.textContent = n; b.dataset.k = k; b.onclick = () => { tab = k; buildGrid(); }; tb.appendChild(b); }
+document.getElementById('playBtn').onclick = () => setPlaying(!playing);
+document.getElementById('prevBtn').onclick = () => { setPlaying(false); frame = (frame + LOOP - 1) % LOOP; };
+document.getElementById('nextBtn').onclick = () => { setPlaying(false); frame = (frame + 1) % LOOP; };
+document.getElementById('seek').oninput = e => { setPlaying(false); frame = +e.target.value; };
+
+// #7,16 / #all,16
+const hs = location.hash.slice(1).split(',');
+if (hs[0] && (ATTACKS[hs[0]] || hs[0] === 'all')) tab = hs[0];
+if (hs[1] !== undefined && hs[1] !== ''){ frame = Math.max(0, Math.min(LOOP - 1, parseInt(hs[1]) || 0)); setPlaying(false); }
+buildGrid();
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

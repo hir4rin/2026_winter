@@ -220,6 +220,7 @@
     <ClCompile Include="Character\Player\State\Defence\PlayerHitAirState.cpp" />
     <ClCompile Include="Character\Player\State\Defence\PlayerAttackParried.cpp" />
     <ClCompile Include="Character\Player\State\Locomotion\PlayerStateFall.cpp" />
+    <ClCompile Include="Character\Player\State\Locomotion\PlayerStateAirStay.cpp" />
     <ClCompile Include="Character\Player\State\Locomotion\PlayerStateIdle.cpp" />
     <ClCompile Include="Character\Player\State\Locomotion\PlayerStateJump.cpp" />
     <ClCompile Include="Character\Player\State\Locomotion\PlayerStateMove.cpp" />
@@ -448,6 +449,7 @@
     <ClInclude Include="Character\Player\State\Defence\PlayerHitAirState.h" />
     <ClInclude Include="Character\Player\State\Defence\PlayerAttackParried.h" />
     <ClInclude Include="Character\Player\State\Locomotion\PlayerStateFall.h" />
+    <ClInclude Include="Character\Player\State\Locomotion\PlayerStateAirStay.h" />
     <ClInclude Include="Character\Player\State\Locomotion\PlayerStateIdle.h" />
     <ClInclude Include="Character\Player\State\Locomotion\PlayerStateJump.h" />
     <ClInclude Include="Character\Player\State\Locomotion\PlayerStateMove.h" />
