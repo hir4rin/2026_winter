@@ -1,0 +1,7 @@
+== C:\Users\tsyts\GitHub\2026_winter\2026_winter\data\Enemy\Part\Swordman\Head.mv1 h=939786240 mats=1 texs=2
+  M0 Paladin_MAT.003 dif=1 spc=0 nrm=-1 col=0.10,0.10,0.10
+  T0 SpcTex col=sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png 1024x1024
+  T1 DifTex col=sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png 1024x1024
+== C:\Users\tsyts\GitHub\2026_winter\2026_winter\data\Enemy\Part\Gunner\LeftArm.mv1 h=940048385 mats=1 texs=1
+  M0 Mat0 dif=0 spc=-1 nrm=-1 col=0.10,0.10,0.10
+  T0 Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png col=Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png 1024x1024

@@ -282,6 +282,7 @@ public:
 	void EndGuardRim()const;
 	//ガードブレイク(EnemyGuardBreak の Enter で呼ぶ)//紫の閃光とガラス片を出し、ガードの光を止める
 	void StartGuardBreakEffect();
+	bool m_gbStealWeaponHidden = false;//[GBSteal] 武器を奪われて手に無い(試作)
 	bool GetIsExecuted()const { return m_isExecuted; }//確殺・暗殺が始まったかどうか//trueなら確殺・暗殺の対象にしない
 	bool GetIsPlayerFound()const { return m_isPlayerFound; }//プレイヤーを発見したかどうか//trueなら暗殺の対象にしない
 	void SetIsPlayerFound(bool isPlayerFound) { m_isPlayerFound = isPlayerFound; }
@@ -474,6 +475,7 @@ private:
 	void UpdateDebugLoopAttack();//Idleに戻ったら選んだ攻撃をもう一度出す
 
 protected:
+	friend class GuardBreakSteal;//[GBSteal]
 	std::shared_ptr<EnemyStateBase> m_currentState;
 	std::shared_ptr<EnemyStateBase> m_prevState;
 

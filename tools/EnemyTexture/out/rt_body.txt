@@ -1,0 +1,6 @@
+load=939786240 mats=2 texs=2 anims=58
+  T0 sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png -> new
+  T1 sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png -> new
+save=0 reload=940048384 mats=2 texs=2 anims=58
+  T0 EnemyGun\Gunner_Body.png 1024x1024
+  T1 EnemyGun\Gunner_Body.png 1024x1024

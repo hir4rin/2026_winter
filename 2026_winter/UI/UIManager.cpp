@@ -2,6 +2,7 @@
 #include "DxLib.h"
 #include "UI/Effect/KessatsuUI.h"
 #include "UI/HUD/PlayerHUD.h"
+#include "UI/HUD/SkillButtonUI.h"
 #include "UI/Effect/FinisherUI.h"
 #include "UI/Effect/EndingUI.h"
 #include "UI/Target/AssasinTargetUI.h"
@@ -41,6 +42,8 @@ void UIManager::InGameInit(std::weak_ptr<CameraManager> cameraManager, std::weak
 	Add(std::make_shared<ScreenBloodUI>());
 	//HP・スキル・必殺技ゲージ
 	Add(std::make_shared<PlayerHUD>(player));
+	//左下のスキルのボタン(LB＋X / LB＋Y)
+	Add(std::make_shared<SkillButtonUI>(player));
 	//ロックオンのレティクル
 	Add(std::make_shared<LockOnReticleUI>(player));
 	//RTで次の目的地を見ている間の注視点の紋

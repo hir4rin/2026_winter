@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>必殺技発動中のゲージ</title>
+<style>
+:root{--bg:#101116;--panel:#1a1c23;--text:#e6e6ea;--sub:#9a9caa;--line:#2c2f39}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif}
+header{position:sticky;top:0;z-index:10;background:#0c0d11ee;border-bottom:1px solid var(--line);padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+header h1{font-size:16px;font-weight:600;margin:0 8px 0 0}
+header label{font-size:13px;color:var(--sub);display:flex;align-items:center;gap:6px}
+header button,header select{background:#23262f;color:var(--text);border:1px solid #3a3e4a;border-radius:6px;padding:5px 10px;font-size:13px;cursor:pointer}
+header button:hover{background:#2e323d}
+#info{font-size:13px;color:#e8c46a;min-width:220px}
+main{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px;padding:14px 16px 40px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.cap{padding:8px 12px;border-bottom:1px solid var(--line)}
+.cap b{font-size:14px}.cap .no{color:#e8c46a;font-weight:700;margin-right:6px}
+.cap div{font-size:12px;color:var(--sub);margin-top:3px}
+canvas{display:block;margin:0 auto;max-width:100%}
+</style>
+</head>
+<body>
+<header>
+  <h1>必殺技 発動中のゲージの演出</h1>
+  <button id="act">発動(満タンから)</button>
+  <label>速さ <select id="spd"><option value="1">×1(20秒)</option><option value="4" selected>×4</option><option value="10">×10</option></select></label>
+  <button id="pause">一時停止</button>
+  <label>大きさ <select id="zoom"><option value="2" selected>2倍</option><option value="1">ゲームと同じ</option></select></label>
+  <label>背景 <select id="bg"><option value="0">暗いコンクリート</option><option value="1">夜の街</option><option value="2">明るい壁</option><option value="3">血殺の赤</option></select></label>
+  <label><input type="checkbox" id="tb">紋章も赤くする</label>
+  <label><input type="checkbox" id="warn" checked>残り25%で急かす</label>
+  <span id="info"></span>
+</header>
+<main id="grid"></main>
+<script>
+const IMG = {base:"@@UltGaugeBase@@", frame:"@@UltGauge@@", col:"@@UltGaugeColor@@", glow:"@@hud_ultglow@@", spark:"@@hud_spark@@"};
+const im = {}; let loaded = 0;
+for (const k in IMG){ im[k]=new Image(); im[k].onload=()=>{loaded++;}; im[k].src=IMG[k]; }
+
+const DRAIN = 1200;   // 20秒
+const FADE = 15;      // 終わってから消える
+const BEAT = 52;      // 鼓動の周期(F)
+const TAU = Math.PI*2;
+const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+const fract=x=>x-Math.floor(x);
+const hash=n=>fract(Math.sin(n*127.1+311.7)*43758.5453);
+const ease=t=>1-Math.pow(1-clamp(t),3);
+const ROPE = 63;
+
+// 鼓動(どくん・どくん)
+function heart(f){ const p=fract(f/BEAT); const b=x=>Math.exp(-Math.pow(x/0.05,2)); return clamp(b(p-0.05)+0.6*b(p-0.22)); }
+
+// --- 共通: いまのゲームの描き方 ---
+function gauge(c, rate, filt){
+  c.save(); c.beginPath(); c.moveTo(0,0); c.arc(0,0,200,-Math.PI/2,-Math.PI/2+rate*TAU); c.closePath(); c.clip();
+  if(filt) c.filter=filt;
+  c.drawImage(im.col,-im.col.width/2,-im.col.height/2); c.restore();
+}
+function img(c, k, alpha=1, add=false, filt="", sc=1){
+  const g=im[k]; c.save(); c.globalAlpha=alpha; if(add) c.globalCompositeOperation="lighter"; if(filt) c.filter=filt;
+  c.scale(sc,sc); c.drawImage(g,-g.width/2,-g.height/2); c.restore();
+}
+function gaugeAdd(c, k, rate, alpha, filt){
+  c.save(); c.beginPath(); c.moveTo(0,0); c.arc(0,0,200,-Math.PI/2,-Math.PI/2+rate*TAU); c.closePath(); c.clip();
+  img(c,k,alpha,true,filt); c.restore();
+}
+const tipAngle=rate=>-Math.PI/2+rate*TAU;
+const onRope=(a,r=ROPE)=>[Math.cos(a)*r,Math.sin(a)*r];
+
+// 1つの絵: st = {f(発動からのフレーム), rate, k(効き具合0..1), urge(急かす0..1)}
+function drawRing(c, st, P){
+  const tint = P.tint ? P.tint(st) : "";
+  const breath=(Math.sin(st.t*0.05)+1)/2;
+  img(c,"base",1,false,(document.getElementById("tb").checked?tint:""),P.baseScale?P.baseScale(st):1);
+  if(P.under) P.under(c,st);
+  // 空の所
+  img(c,"col",1,false,"brightness(0.1)");
+  gauge(c,st.rate,tint);
+  gaugeAdd(c,"col",st.rate,0.8,tint);
+  gaugeAdd(c,"glow",st.rate,(150+80*breath)/255*(P.glowMul?P.glowMul(st):1),tint);
+  img(c,"frame");
+  gaugeAdd(c,"glow",st.rate,(45+45*breath)/255,tint);
+  // 先の光
+  if(st.rate>0&&st.rate<1){ const [x,y]=onRope(tipAngle(st.rate)); c.save(); c.translate(x,y); img(c,"spark",1,true,tint,0.85+0.15*Math.sin(st.t*0.23)); c.restore(); }
+  if(P.over) P.over(c,st);
+}
+
+// 赤くする(青い縄 → 血の赤)
+const RED = st=> st.k>0 ? `hue-rotate(${Math.round(140*st.k)}deg) saturate(${1+0.6*st.k})` : "";
+
+function glowDot(c,x,y,r,col,a){ const g=c.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,`rgba(${col},${a})`); g.addColorStop(1,`rgba(${col},0)`); c.fillStyle=g; c.beginPath(); c.arc(x,y,r,0,TAU); c.fill(); }
+
+// ---- 案 ----
+const FX = {
+U1:{name:"血に染まる",note:"発動すると青い縄が血の赤に変わり、鼓動に合わせて光が強くなる",
+  tint:RED, glowMul:st=>1+0.9*heart(st.f)*st.k},
+U2:{name:"紅い炎",note:"たまっている所から赤い炎がゆらゆら立ちのぼる(残りが減ると炎も短くなる)",
+  over(c,st){ c.save(); c.globalCompositeOperation="lighter";
+    const N=46;
+    for(let i=0;i<N;i++){ const life=40, ph=fract((st.t+i*life/N*3.3)/life); const a0=hash(i)*TAU; const r0=fract(a0/TAU+0.25);
+      if(r0>st.rate) continue;
+      const a=-Math.PI/2+r0*TAU; const [x,y]=onRope(a,ROPE+6*hash(i+9));
+      const up=ph*(26+18*hash(i+3)); const sway=Math.sin(st.t*0.12+i)*4*ph;
+      const r=(9-6*ph)*(0.7+0.5*hash(i+5));
+      glowDot(c,x+sway,y-up,r,ph<0.4?"255,170,90":"230,30,40",(1-ph)*0.55*st.k);
+    } c.restore(); }},
+U3:{name:"巡る光",note:"たまっている輪の上を光が3つ、尾を引いて回り続ける",
+  over(c,st){ c.save(); c.globalCompositeOperation="lighter";
+    for(let j=0;j<3;j++){ for(let s=0;s<14;s++){ const pos=fract(st.t/150+j/3 - s*0.006);
+      const r=pos*1; if(r>st.rate) continue; const [x,y]=onRope(-Math.PI/2+r*TAU);
+      glowDot(c,x,y,(9-s*0.5),"255,90,90",(1-s/14)*0.8*st.k); } }
+    c.restore(); }, tint:RED},
+U4:{name:"燃える先",note:"減っていく先が燃えて、火の粉が外へ散る。残り時間がどこにあるか一目で分かる",
+  tint:RED,
+  over(c,st){ if(st.rate<=0) return; const a=tipAngle(st.rate); const [x,y]=onRope(a);
+    c.save(); c.globalCompositeOperation="lighter";
+    glowDot(c,x,y,26+4*Math.sin(st.t*0.4),"255,80,50",0.55*st.k);
+    glowDot(c,x,y,11,"255,230,180",0.8*st.k);
+    for(let i=0;i<22;i++){ const life=30, ph=fract((st.t+i*life/22)/life); const seed=i*7.3+Math.floor((st.t+i*life/22)/life)*1.7;
+      const da=a+(hash(seed)-0.5)*1.2; const d=ph*(22+30*hash(seed+1));
+      const px=x+Math.cos(da)*d, py=y+Math.sin(da)*d+ph*ph*14;
+      glowDot(c,px,py,3.2*(1-ph)+1,"255,150,70",(1-ph)*0.9*st.k); }
+    c.restore(); }},
+U5:{name:"鼓動の波紋",note:"鼓動ごとに紋章が脈打ち、赤い輪が外へ広がって消える",
+  tint:RED, baseScale:st=>1+0.06*heart(st.f)*st.k,
+  under(c,st){ c.save(); c.globalCompositeOperation="lighter";
+    for(let j=0;j<2;j++){ const p=fract((st.f-j*BEAT*0.5)/ (BEAT))*1; const rr=74+p*48; c.strokeStyle=`rgba(255,40,50,${(1-p)*0.6*st.k})`; c.lineWidth=5*(1-p)+1; c.beginPath(); c.arc(0,0,rr,0,TAU); c.stroke(); }
+    c.restore(); }},
+U6:{name:"滴る血",note:"輪の下から血がふくらんで垂れ、ぽたりと落ちる",
+  tint:RED,
+  over(c,st){ c.save();
+    for(let i=0;i<4;i++){ const life=90, off=i*23; const ph=fract((st.t+off)/life); const cyc=Math.floor((st.t+off)/life);
+      const ang=Math.PI/2+(hash(i*3+cyc)-0.5)*1.4; const r0=fract(ang/TAU+0.25); if(r0>st.rate) continue;
+      const [x,y]=onRope(ang,70);
+      let grow=clamp(ph/0.55), fall=clamp((ph-0.55)/0.45);
+      const len=4+grow*10; const dy=fall*fall*60;
+      c.globalAlpha=st.k*(1-fall*0.8);
+      c.fillStyle="#9a0a16";
+      c.beginPath(); c.ellipse(x,y+len*0.5+dy,3.2+grow*1.5,len*0.5+2,0,0,TAU); c.fill();
+      c.fillStyle="rgba(255,120,120,.6)"; c.beginPath(); c.arc(x-1.2,y+len*0.4+dy,1.1,0,TAU); c.fill(); }
+    c.restore(); }},
+U7:{name:"血の渦",note:"輪の外を暗い赤のもやが反時計回りに渦巻く",
+  tint:RED,
+  under(c,st){ c.save(); c.globalCompositeOperation="lighter"; c.lineCap="round";
+    for(let i=0;i<9;i++){ const base=-st.t*0.035*(1+0.3*hash(i))+hash(i+2)*TAU; const len=0.6+0.7*hash(i+4); const rr=78+10*hash(i+6)+3*Math.sin(st.t*0.05+i);
+      for(let s=0;s<10;s++){ const a=base+len*s/10; c.strokeStyle=`rgba(200,20,30,${0.12*Math.sin(Math.PI*s/10)*st.k})`; c.lineWidth=9; c.beginPath(); c.arc(0,0,rr,a,a+len/10+0.02); c.stroke(); } }
+    c.restore(); }},
+U8:{name:"刃の結界",note:"輪の外を小さな菱形の刃が8つゆっくり回る(HPの銀の象嵌とそろえた形)",
+  tint:RED,
+  over(c,st){ c.save();
+    for(let i=0;i<8;i++){ const a=i/8*TAU+st.t*0.012; const rr=88+2*Math.sin(st.t*0.08+i); const x=Math.cos(a)*rr,y=Math.sin(a)*rr;
+      const lit = (i/8) < st.rate+0.001;
+      c.save(); c.translate(x,y); c.rotate(a+Math.PI/2); c.globalAlpha=st.k*(lit?1:0.35);
+      c.fillStyle="#060406"; c.beginPath(); c.moveTo(0,-9); c.lineTo(5,0); c.lineTo(0,9); c.lineTo(-5,0); c.closePath(); c.fill();
+      c.fillStyle=lit?"#e8ecf2":"#4a4e58"; c.beginPath(); c.moveTo(0,-7); c.lineTo(3.4,0); c.lineTo(0,7); c.lineTo(-3.4,0); c.closePath(); c.fill();
+      if(lit){ c.globalCompositeOperation="lighter"; glowDot(c,0,0,10,"255,60,60",0.35*(0.6+0.4*heart(st.f))); }
+      c.restore(); }
+    c.restore(); }},
+};
+FX["★"]={name:"U1＋U4＋U5",note:"赤く染まり、鼓動で脈打ち、減っていく先が燃える",
+  tint:RED, glowMul:FX.U1.glowMul, baseScale:FX.U5.baseScale, under:FX.U5.under, over:FX.U4.over};
+const ORDER=["U1","U2","U3","U4","U5","U6","U7","U8","★"];
+
+// 入りの演出(全部の案で共通): 白く光って広がる
+function intro(c,st){ if(st.f>24) return; const p=st.f/24; c.save(); c.globalCompositeOperation="lighter";
+  c.strokeStyle=`rgba(255,220,220,${(1-p)*0.9})`; c.lineWidth=8*(1-p)+1; c.beginPath(); c.arc(0,0,70+p*60,0,TAU); c.stroke();
+  glowDot(c,0,0,90,"255,90,90",(1-p)*0.5); c.restore(); }
+
+const BG=[["#3b3f47","#24272d"],["#3a2a66","#07080e"],["#a9adb3","#8d9095"],["#7a0a12","#2a0004"]];
+
+// 状態
+let t=0, f=0, paused=false, frozen=null;
+const S=()=>({act: f>=0, f});
+function stateAt(f,t){
+  const spd=+document.getElementById("spd").value;
+  let rate,k;
+  const ff=f*spd;
+  if(f<0){ rate=1; k=0; }
+  else if(ff<DRAIN){ rate=1-ff/DRAIN; k=ease(f/12); }
+  else { const e=f-DRAIN/spd; rate=0; k=1-clamp(e/FADE); }
+  let urge=0; if(document.getElementById("warn").checked && rate<0.25 && rate>0) urge=1;
+  return {f, t, rate, k, urge, spd};
+}
+
+const grid=document.getElementById("grid"); const cards=[];
+for(const id of ORDER){ const P=FX[id]; const d=document.createElement("div"); d.className="card";
+  d.innerHTML=`<div class="cap"><span class="no">${id}</span><b>${P.name}</b><div>${P.note}</div></div>`;
+  const cv=document.createElement("canvas"); d.appendChild(cv); grid.appendChild(d); cards.push({id,P,cv}); }
+
+function render(){
+  const z=+document.getElementById("zoom").value; const W=190*z, H=190*z; const b=BG[+document.getElementById("bg").value];
+  const st=stateAt(f,t);
+  for(const {P,cv} of cards){
+    if(cv.width!==W){ cv.width=W; cv.height=H; }
+    const c=cv.getContext("2d"); c.setTransform(1,0,0,1,0,0);
+    const g=c.createLinearGradient(0,0,W,H); g.addColorStop(0,b[0]); g.addColorStop(1,b[1]); c.fillStyle=g; c.fillRect(0,0,W,H);
+    c.setTransform(z,0,0,z,95*z,95*z);
+    if(loaded<5) continue;
+    let s={...st};
+    if(s.urge){ s.k=s.k*(0.75+0.25*Math.sin(t*0.5)); }
+    drawRing(c,s,P);
+    if(f>=0) intro(c,st);
+  }
+  const sec=(st.rate*DRAIN/60).toFixed(1);
+  document.getElementById("info").textContent = f<0?"満タン(発動前)":(st.rate>0?`発動中 残り ${Math.round(st.rate*100)}%(ゲームで ${sec} 秒)`:"終了");
+}
+function loop(){ if(!paused&&frozen===null){ t++; f++; const spd=+document.getElementById("spd").value; if(f>DRAIN/spd+FADE+60) f=-60; } render(); requestAnimationFrame(loop); }
+
+document.getElementById("act").onclick=()=>{ f=0; frozen=null; };
+document.getElementById("pause").onclick=e=>{ paused=!paused; e.target.textContent=paused?"再生":"一時停止"; };
+// #案,フレーム で止める(フレームは×1の時間。例 #U4,600)
+(function(){ const h=decodeURIComponent(location.hash.slice(1)); if(!h) return; const [id,fr]=h.split(",");
+  if(fr!==undefined){ document.getElementById("spd").value="1"; f=+fr; t=+fr; frozen=1; }
+  if(id&&id!=="all"&&FX[id]) for(const cd of cards) if(cd.id!==id) cd.cv.parentElement.style.display="none"; })();
+loop();
+</script>
+</body>
+</html>

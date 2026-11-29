@@ -1,0 +1,56 @@
+﻿#pragma once
+#include <string>
+#include "Camera/CameraManager.h"
+
+struct UseWeaponProfile
+{
+	std::string animName;//プレイヤーのアニメ(ComboChain の行から取るなら comboIndex でもよい)
+	float animSpeed = 1.0f;
+	float startFrame = 0.0f;//アニメを始めるフレーム(RPG7 は 4F から)
+	float useFrame = 0.0f;//Use() を呼ぶフレーム
+	float endFrame = 0.0f;//このフレームで Fall へ(使い終わってから落ちるまで)
+	CameraManager::CameraStateName camera;//このステートの間のカメラ
+};
+
+class EnemyBase;
+class Player;
+
+//敵から奪った武器//プレイヤーが持ち、終わったら手放す
+class StolenWeapon
+{
+public:
+	enum class Phase
+	{
+		Detach,//敵の手から外れた瞬間
+		ToHand,//回りながら左手へ
+		Held,//持っている
+		Used,//投げた・撃った後(飛んでいる・当たる)
+		Finished,//終わり//プレイヤーが手放す
+	};
+
+	StolenWeapon(std::weak_ptr<EnemyBase> owner, std::weak_ptr<Player> player);
+	virtual ~StolenWeapon();
+
+	void Update();//Phase で分ける//派生は下の Update〜 を上書き
+	virtual void Draw() = 0;
+
+	void Use();//投げる・撃つ//Held / ToHand のときだけ
+	void ReturnToOwner();//使う前に終わったとき//敵に返す
+	bool IsFinished()const { return m_phase == Phase::Finished; }
+	virtual const UseWeaponProfile& GetUseProfile()const = 0;
+
+protected:
+	virtual void UpdateToHand();//TODO: 基底で書く(どの武器も同じ「跳ね上がって左手へ」)
+	virtual void UpdateHeld() {}
+	virtual void OnUse() = 0;//投げる・撃つの中身
+	virtual void UpdateUsed() = 0;//飛んでいる間
+
+	void ChangePhase(Phase next);//状態を変えて経過を0に戻す
+
+	std::weak_ptr<EnemyBase> m_owner;//奪われた敵
+	std::weak_ptr<Player> m_player;
+	Phase m_phase = Phase::Detach;
+	float m_frame = 0.0f;//今の Phase の経過(タイムスケールを掛けて進める)
+	Vector3 m_pos;
+	int m_modelHandle = -1;
+};

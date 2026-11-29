@@ -22,6 +22,7 @@ namespace
 	const std::string kEnemyGunnerModelPath = "data/Enemy/EnemyGun.mv1";
 	const std::string kEnemyGunnerWeaponModelPath = "data/Enemy/EnemyGun/AK74.mv1";//ガンナーの銃
 	const std::string kEnemyGunnerPartLeftArmModelPath = "data/Enemy/Part/Gunner/LeftArm.mv1";//ソードマンの左腕から盾を外したもの
+	const std::string kEnemyGunnerPartHeadModelPath = "data/Enemy/Part/Gunner/Head.mv1";//ソードマンの頭の色違い
 	const std::string kEnemyBazookaWeaponModelPath = "data/Enemy/EnemyBazooka/RPG7.mv1";//バズーカ兵のRPG7
 	const std::string kBossModelPath = "data/Enemy/BossPirate/BossPirate.mv1";//ボス(海賊)
 	const std::string kBossArmLModelPath = "data/Enemy/BossPirate/BossArmL.mv1";//ボスの背中の左腕//フレームの並びはボスと同じ
@@ -279,14 +280,14 @@ void System::LoadEnemy(EnemyType type)
 		LoadStageModel(AsyncData::EnemyGunnerModel, kEnemyGunnerModelPath);
 		LoadStageModel(AsyncData::EnemyGunnerWeaponModel, kEnemyGunnerWeaponModelPath);
 		LoadStageModel(AsyncData::EnemyGunnerPartLeftArmModel, kEnemyGunnerPartLeftArmModelPath);
-		LoadStageModel(AsyncData::EnemyPartHeadModel, kEnemyPartHeadModelPath);
+		LoadStageModel(AsyncData::EnemyGunnerPartHeadModel, kEnemyGunnerPartHeadModelPath);
 		break;
 	case EnemyType::Bazooka:
 		//体・左腕・頭はガンナーと同じ
 		LoadStageModel(AsyncData::EnemyGunnerModel, kEnemyGunnerModelPath);
 		LoadStageModel(AsyncData::EnemyBazookaWeaponModel, kEnemyBazookaWeaponModelPath);
 		LoadStageModel(AsyncData::EnemyGunnerPartLeftArmModel, kEnemyGunnerPartLeftArmModelPath);
-		LoadStageModel(AsyncData::EnemyPartHeadModel, kEnemyPartHeadModelPath);
+		LoadStageModel(AsyncData::EnemyGunnerPartHeadModel, kEnemyGunnerPartHeadModelPath);
 		//ミサイルの予告と爆発はKingmechのものを使う
 		LoadStageEffect(AsyncData::KingmechMissileWarningEffect, kKingmechMissileWarningEffectPath);
 		LoadStageEffect(AsyncData::KingmechMissileExplodeEffect, kKingmechMissileExplodeEffectPath);
@@ -355,6 +356,7 @@ void System::Terminate()
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyGunnerModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyGunnerWeaponModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyGunnerPartLeftArmModel]);
+	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyGunnerPartHeadModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyBazookaWeaponModel]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::EnemyHitEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::EnemyHitEffectUlt]);

@@ -88,6 +88,7 @@ public:
 		PlayerStartMovieTurnCamera = 30,
 		UltChargeCamera = 31,
 		LookingNextCamera = 32,
+		GuardBreakStealCamera = 33,//[GBSteal] 試作
 
 		
 

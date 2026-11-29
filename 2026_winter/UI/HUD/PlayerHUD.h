@@ -29,8 +29,14 @@ private:
 	VECTOR ToScreen(float x, float y) const;
 
 	void UpdateTassel();
+	void UpdateUltActive();//必殺技の発動中の効き具合・火の粉
 
 	void DrawUlt();
+	void DrawUltSwirl(float cx, float cy, float s, float power);//輪の外を回る血の渦
+	void DrawUltTip(float cx, float cy, float s, float power);//減っていく先が燃える
+	//青い版の上に赤い版を重ねる(赤くなる割合で)
+	void DrawUltTinted(int blue, int red, float cx, float cy, float scale, int add);
+	void DrawUltGaugeTinted(int blue, int red, float cx, float cy, double percent, float scale, int add);
 	void DrawHp();
 	void DrawSkill();
 	void DrawTassel();
@@ -69,6 +75,20 @@ private:
 
 	int m_frame = 0;
 
+	//必殺技の発動中
+	float m_ultActiveRate = 0.0f;//0〜1(赤くなる・渦が出る)
+	struct Ember
+	{
+		float x, y;//出た所(輪の中心から)
+		float angle;//飛ぶ向き
+		float dist;//飛ぶ距離
+		float frame;//経過
+		bool isAlive;
+	};
+	static constexpr int kEmberMax = 32;
+	Ember m_embers[kEmberMax] = {};
+	float m_emberSpawn = 0.0f;
+
 	int m_frameSheet = -1;//hud_frame
 	int m_fillSheet = -1;//hud_fill
 	int m_bandSheet = -1;//hud_band
@@ -79,6 +99,12 @@ private:
 	int m_ultMaxHandle = -1;//UltGauge_circle
 	int m_ultGlowHandle = -1;//hud_ultglow
 	int m_ultSparkHandle = -1;//hud_spark
+	int m_ultBaseRedHandle = -1;//UltGaugeBase_red
+	int m_ultColorRedHandle = -1;//UltGaugeColor_red
+	int m_ultGlowRedHandle = -1;//hud_ultglow_red
+	int m_ultSparkRedHandle = -1;//hud_spark_red
+	int m_ultSwirlHandle = -1;//hud_ultswirl
+	int m_ultDotHandle = -1;//hud_ultdot
 	int m_markOnHandle = -1;//hud_markon
 	int m_markOffHandle = -1;//hud_markoff
 };

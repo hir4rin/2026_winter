@@ -23,7 +23,7 @@ public:
 		int enemyHp = 0;//ふつう / 無限
 		int partBreak = 0;//ふつう(確率) / 必ず / しない
 		int playerHp = 0;//無限 / ふつう
-		int gauge = 0;//無限 / ふつう
+		int gauge = 1;//無限 / ふつう
 		bool operator==(const Settings&)const = default;
 	};
 	enum class EnemyTypeItem { Swordman, Gunner, Bazooka, Mix, Boss, Num };

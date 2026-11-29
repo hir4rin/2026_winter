@@ -1,6 +1,7 @@
 ﻿#include "EnemyBase.h"
 #include "Character/Enemy/State/EnemyStateBase.h"
 #include "Character/Player/Player.h"
+#include "Battle/GuardBreakSteal.h"//[GBSteal]
 #include "Collision/HitCol.h"
 #include "Main/Game.h"
 #include "Main/System.h"
@@ -294,6 +295,9 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 	if (m_isExecuted)return;
 	//死亡済み・死亡吹っ飛び中も被弾しない//ガードより先に見ないと、死体がガードのStateに入ってしまう
 	if (m_isLifeZero || m_isDead || m_isDieOut)return;
+
+	//[GBSteal] ガードブレイクの切り上げが当たったら武器を奪う(剣・バズーカの敵だけ。ボスは各自の OnDamage)
+	if (data.comboIndex == ComboIndex::GuardBreakAttack1) GuardBreakSteal::GetInstance().OnUpperHit(GetSharedPtr());
 
 	//データの保存
 	m_attackData = data;

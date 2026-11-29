@@ -181,6 +181,14 @@ void BossEnemyKingmech::Update()
 	}
 	m_wasMPressed = isMPressed;
 
+	//デバッグ用//Hを押した瞬間にHPを1にする//次の一撃でトドメ
+	bool isHPressed = CheckHitKey(KEY_INPUT_H) != 0;
+	if (isHPressed && !m_wasHPressed && !m_isLifeZero && !m_isExecuted)
+	{
+		m_hp = 1;
+	}
+	m_wasHPressed = isHPressed;
+
 	for (auto& missile : m_missiles)
 	{
 		missile->Update();
@@ -437,6 +445,12 @@ void BossEnemyKingmech::DrawDebugWindowExtra()
 	if (ImGui::Button("Finisher"))
 	{
 		StartFinisher();
+	}
+	ImGui::SameLine();
+	//次の一撃でトドメになるようにする
+	if (ImGui::Button("HP 1"))
+	{
+		m_hp = 1;
 	}
 	if (!canChange)ImGui::EndDisabled();
 	ImGui::Text("Missile %d / %d  Supply %d / %d", m_attackCountSinceMissile, kMissileTurnInterval, m_attackCountSinceCut, kGatlingSupplyInterval);

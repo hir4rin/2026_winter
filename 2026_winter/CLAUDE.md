@@ -2868,6 +2868,18 @@
   - (直した)最初の版は足が壊れていた: 元にした `Jump_Combat_Loop_0` を FBX 版から読んでいて、足の IK で両足が腰に寄っていた。ゲームと同じ Humanoid の `.anim` 版から読み、ジャンプの体のひねり(Y23°・Z14°)は取って前傾10°にした。作り直して入れ直した(99本の差は最大0.013のまま)。
   - 確認は `tools/PlayerAnim/bazshot.exe` の画像(`preview/baz_game.png`)と animplay だけ。**ゲームのコードからはまだ使っていない**(ステート・バズーカを手に付ける処理・撃つ処理はこれから)。
 - 実装の見通し(会話で調べた): バズーカは `EnemyBazookaWeapon` が別モデル・`EnemyBazookaMissile` は撃つ側を `CharacterBase` で受けるので、当たり判定の陣営(`EnemyBazookaMissile.cpp` の `Faction::Enemy` 2か所と `EnemyBazookaMissileCol::OnCollision` のプレイヤー固定)を外から渡せばよい。剣は Swordman に武器のクラスが無く `Enemy.mv1` の一部らしい(別メッシュかは未確認)。投げは `KingmechGatling` / `PlayerStateBossPartThrow` を流用できる。
+- (11/29)**試作をゲームに入れた(ユーザーが見て、よければ消して自分で作り直す前提)**。全部 `[GBSteal]` の印。
+  - **流れはボスのガトリングの投げ返しと同じ**(最初に作った「割れた瞬間に武器が宙に舞う → 跳んで掴む → 斬撃を飛ばす」版はユーザーの指示でやめた): 割る → チャンス中に Y → `PlayerStateGuardBreakAttack`(打ち上げ → 切り上げ) → **切り上げ(GuardBreakAttack1)が剣・バズーカの敵に当たると、敵の手から武器が外れて回りながらプレイヤーの左手へ**(16F) → 切り上げのアニメが終わったら `PlayerStateGuardBreakSteal`(空中で止まる・`BossPartThrowCamera`) → 剣は投げる(空中弱攻撃5のモーション、17.2Fで投げる。速さはボスの0.3より速い0.5。雑魚は落ちるのが早いため) / バズーカは担いで撃つ(`AirBazookaFire` を4Fから0.6倍、14Fで5発。割った敵に3発、近くの敵2体まで1発ずつ) → 当たったら血殺 → 45F後に落下。ボスは今まで通り `PlayerStateBossPartThrow`。
+  - 新しいファイル: `Battle/GuardBreakSteal.h/.cpp`(外れた武器・投げた剣・ミサイル・当たり。シングルトン)、`Character/Player/State/Attack/PlayerStateGuardBreakSteal.h/.cpp`。vcxproj/filters に登録。
+  - 差し込み(全部 `[GBSteal]` で検索): `EnemyBase::OnDamage`(comboIndex が GuardBreakAttack1 なら `OnUpperHit`)、`PlayerStateGuardBreakAttack::UpdateUpAttack`(ボスの投げの分岐の次に、奪っていたら切り上げの後にこのステートへ)、`SceneMain`(Init・Update・Draw・デストラクタ)、`Player.h`/`EnemyBase.h`(friend、`m_gbStealWeaponHidden`)、`Player.cpp`(このステート中は落下に切り替えない)、`EnemyBazooka::Draw`(奪われたら武器を描かない)、`Application.cpp`(`-gbsteal` で二重起動を許す)。被弾などで切り上げ・このステートから外れたら武器は敵の手に戻る。
+  - 剣の敵の剣はフレーム `Paladin_J_Nordstrom_Sword` を隠す。**外れた剣・左手の剣・投げた剣は仮でプレイヤーの刀のモデル**(敵の剣の別モデルが無いため)。左手の剣は前腕の向きに伸ばしているだけ。決めの一撃は `FixedAttackCol`(攻撃力99999、吹き飛ばし (6,-14)。空中にいてもHPが1残らないよう下へ)で、当てる前に `Player::StartSkillKessatsu`。ミサイルは `EnemyBazookaMissileEffect` を自分で動かし、爆発は Kingmech の爆発のエフェクト。
+  - (仕様の変更)**ガードブレイクで敵を打ち上げない**: `ComboChain01.csv` のガードブレイクアタック0(index 20)のノックバックするYを 35 → 0。切り上げ(21)は元から0。プレイヤーは切り上げで上がる(moveSpeedY 40)ので、敵は地上・プレイヤーは空中から投げる・撃つ。ボス(Kingmech)の切り上げもこの行を使う。
+  - (直した)**剣の敵が透明になっていた**: `Enemy.mv1` はフレームの名前と中身がずれている(`Paladin_J_Nordstrom.001`=剣、`Helmet.001`=盾、`Shield`=兜、`Sword`=体)。最初は `Sword` を隠していて体が消えていた。今は `.001` を隠す。
+  - 打ち上げないので、プレイヤーは約6m上・敵は約1.2m前の地面になり、ボスと同じカメラ(`BossPartThrowCamera`)・今の血殺のカメラ(`SkillKessatuCamera`)では割った敵が画面の外に出る。**雑魚用のカメラと血殺を作る**(試作で見た目を確かめる)。案は `../tools/GuardBreakMock/steal_camera_mock.html`(C1〜C5 / K1〜K4)。**C3 肩越しに見下ろす・K2 画角そのまま・短く に決定して試作に入れた**:
+    - カメラ `Camera/CameraState/GuardBreakStealCamera.h/.cpp`(`CameraStateBase::Type::GuardBreakStealCamera` = 33、vcxproj/filters に登録。`CameraStateName` には足していないので、`PlayerStateGuardBreakSteal::Enter` で `ChangeState(make_shared<...>)` で入れる)。位置 = プレイヤーの胸 ＋ 上260 − 敵の向き×220 − 右×90(武器を持つ左側)、注視点 = 敵の胸からプレイヤーの胸へ30%寄せた所(`kTargetToPlayer`。0だとプレイヤーが画面の上で切れた)。ブレンドはボスの投げのカメラと同じプレイヤー中心の Slerp(20F)。抜けるときにこのカメラのままならふだんのカメラへ。
+    - 血殺 `GuardBreakSteal::HitEnemy`: `Player::StartSkillKessatsu` をやめ、`BattleManager::SetUltStart(40)` ＋ `SetTimeScaleForFrames(0.3, 30)`。カメラは切り替えない(血殺のカメラにしない)。値は .cpp 先頭の `kKessatsu〜`。
+    - 自動の確かめで剣・バズーカとも撮った(プレイヤーが上、地上の敵が下に入る。バズーカはブレンドの途中でプレイヤーの頭が少し切れる)。
+  - **確かめ**: 環境変数 `GBSTEAL_AUTO=sword` か `baz` ＋ `GBSTEAL_SHOT=フォルダ` で `2026_winter.exe -bench=460 -stage=5 -gbsteal`(トレーニングの部屋で敵3体を出して割り、Y を押した代わりに `PlayerStateGuardBreakAttack` へ。5Fごとに画面と log.txt を保存、音は0)。剣・バズーカとも、敵が地上のまま最後まで流れて倒れるのを撮って確認した。**実際に操作してガードを割っての確認はまだ**。Debug はビルドした。Release は exe が起動中だったのでリンクできていない。
 
 ### 2026-11-26 溜め中のエフェクトをゲームのフレームで段階ごとに出す(A2 を3つに分けた)
 - ミサイルの予告円と同じ形。A2 を `A2_Charging`(吸い込み、続ける) / `A2_Done`(完了の瞬間に1回) / `A2_Charged`(溜まった後、続ける)に分けた。詳しくは `../EffectTools/ChargeHold/README.md`。
@@ -3051,3 +3063,84 @@
   - 出す所の目安: `PlayerStateAttackBase` の上下差ありの移動で、`moveStartFrame` に達して上昇が始まる最初のフレーム(`node.moveSpeedY > 0` で `m_isGround = false` にしている所)で1回だけ。27 には出さない(足の軌跡にする)。
 - 足の軌跡: ジャンプの `Player::m_footTrail[2]` がそのまま使える(`Player::Update` で毎フレーム false、出したいステートの Update で `SetFootTrailEmitting(true)`)。27 の間だけ、アニメの 4〜16F くらいで true にする。左右両足に出るので、右足だけにするなら `m_footTrail[1]` だけ `SetEmitting(true)`(1が右)。
 - (追記)**ゲームに入れた**: `AsyncData::RiseTakeoffEffect`(System で読み込み・削除)。`PlayerStateAttack::UpdateRiseEffect`(Update で毎フレーム): 7・28 は `GetNowFrame() >= moveStartFrame` になった最初のフレームに足元(`m_rb.m_pos`、向きは `m_targetVec`、scale 20)で1回だけ踏み切りを出す(Enter で地上にいたときだけ。上昇が始まると床から離れるので Enter で `m_isRiseTakeoffPlayed = !IsFloor()`)。27 はアニメの 4〜16F の間 `SetFootTrailEmitting(true)`(ジャンプと同じ足の軌跡・両足)。値は `PlayerStateAttack.cpp` 先頭の `kRiseTakeoff〜`・`kKickUp〜`。Debug(x64)のビルドは通った(出力は scratchpad)。**ゲームでの確認はまだ**(27・28 はまだどこからもつながっていない)。
+
+### 2026-11-29 スキルのボタンUI(LB＋X 弱 / LB＋Y 強)のデザインと画像
+- デザインはモックで決めた(`../tools/SkillButtonMock/`、経緯はリポジトリ直下の CLAUDE.md の SkillButtonMock の欄)。**今の決定: アイコンは P22 矢印(弱=白青の地に前へ重なる3つの矢じり＋斬撃、強=赤い地に上へ重なる3つの矢じり)、並べ方は L1 リリンク風**(左下の十字。X・Y の場所にいつも丸いアイコン、まわりの輪にスキルゲージ(1回分=`GetSkillCost()`)がたまる、足りないときは暗く＋円形の暗い幕、たまった瞬間に光の輪、LB を押している間はアイコンが 1.12 倍で明るく・A・B は暗く、真ん中に LB)。前に決めた菱形の板・色 K7・墨がにじむ動きは使わない。
+- **画像を作った**(`data/UI/HUD/`): `skill_weak.png`・`skill_heavy.png`(72px、アイコン)/ `skill_ring.png`(90px、白い輪。ゲージ用、アイコンの外にぴったり付く)/ `skill_glow.png`(128px、白い光の輪。加算用)/ `skill_disc.png`(72px、白い丸。暗い幕用)。どれも透明な背景で、描く一番大きい大きさで書き出した(GPU で縮めると荒くなるため)。
+  - 作り直しは `../tools/SkillIconGen/MakeSkillIcon.ps1`(`skill_icon_parts.html` を Edge のヘッドレスで撮る。`-Parts weak` のように一部だけ作れる)。絵は `skill_icon_mock.html` の P22 と同じコード。
+- **ゲームに入れた**: `UI/HUD/SkillButtonUI.h/.cpp`(UIBase 継承・Front、vcxproj/filters に登録)。`UIManager::InGameInit` で PlayerHUD の直後に登録。
+  - 十字の真ん中は設計座標 (150,590)、真ん中から各ボタンまで 64。X=弱のアイコン、Y=強のアイコン、B・A は今のボタン画像、真ん中に LB。値は .cpp 先頭。
+  - 消え方は PlayerHUD と同じ(トドメ・エンディング・イベント中は出さない)。動きは実フレーム。
+  - 輪: 黒い輪(たまっていない所)の上に `DrawCircleGaugeF` で色の輪(弱=水色・強=赤、足りないときは灰色)。割合はゲージ ÷ `GetSkillCost()`。
+  - 足りないとき: アイコンを暗く(明るさ110)、足りない分を `skill_disc` の円形の暗い幕で隠す。1回分たまった瞬間は光の輪が広がる(36F)。
+  - LB(`Input::IsPressed("LB")`)を押している間: 8F でアイコン・輪・光が 1.12 倍、光が強く脈打つ、A・B は暗く、LB は明るく。
+  - 確認: Debug x64 のビルドは通った。一時コードでトレーニングに入り、ゲージ不足・たまった瞬間・使える・LB 中の4つを撮った(`../tools/SkillIconGen/game_states.png`・`game_lb.png`。一時コードは消した)。**実際にコントローラーで LB を押す・スキルを使ってゲージが減るところはまだ見ていない**(今のコードは `Player::AddSkillGauge` が「一旦100のまま」で何もしないので、ゲージは減らない)。
+  - 注意: `-bench` でステージに入ると、始めの操作説明(TutorialScene)が積まれて更新が止まる。トレーニングは始めにイベントがあり、その間は HUD が隠れる。
+- (追記)**スキルでないほう(A・B・真ん中)は前に決めた十字に戻した**(ユーザーの指示): A・B の下に赤黒(K7)の菱形の板(`DrawPlate`)、ボタンの間の斜めの線(`DrawDividers`)、真ん中に銀の家紋(`DrawKamon`。LB 中は LB の印と入れ替わる)、B の右に「避」・A の下に「跳」(`DrawLabels`、`UIFont`・縁つき。LB 中は消える)。X・Y はスキルの丸いアイコンのまま(板は敷かない)。LB 中に A・B のボタンを暗くするのはそのまま。図形は `DrawQuadrangleAA` / `DrawLineAA` で描いている(画像は使わない)。値は .cpp 先頭。
+  - 確認: Debug x64 のビルドは通った。一時コードでトレーニングで撮った(`../tools/SkillIconGen/game_ready.png`・`game_lb.png`。一時コードは消した)。斜めの線は暗い色なので、暗い床の上ではほとんど見えない。
+- (追記)**X・Y も普段は前に決めた十字にして、LB を押している間だけスキルの丸いアイコンにした**(ユーザーの指示)。
+  - 普段: 4つとも赤黒の菱形の板＋ボタン(X・Y は `X.png`・`Y.png` を 96px 相当)＋字(X の左「弱」・Y の上「強」・B の右「避」・A の下「跳」)、真ん中に家紋。スキルのゲージは出さない(左上の HUD にある)。
+  - 切り替わりは前に決めた **M3 墨がにじむ**(`m_lbRate` を進みとして使う。押すとき16F・離すとき10F、`kInkInSpeed` / `kInkOutSpeed`): X・Y のボタンが薄くなりながら縮み(墨に沈む)、後ろに黒い墨(`DrawInkBlot`、`skill_disc` を少しずつずらして重ねる)が広がって消え、スキルのアイコンが 0.35 倍から行き過ぎて 1.1 → 1.0 に、出始めはずらした写しを重ねてぼかす(`kInkBlur`)。字は先に消え、家紋は LB に、A・B は暗くなる。
+  - 確認: Debug x64 のビルドは通った。一時コードでトレーニングで普段・押した途中2コマ・出きった所・離す途中を撮った(`../tools/SkillIconGen/game_ink.png`。一時コードは消した)。墨のにじみは控えめで、ゲームの大きさだとあまり目立たない。コントローラーでの確認はまだ。
+- (追記)**スキルのアイコンを丸から菱形にした**(ユーザーの指示。ボタンの板と同じ形)。`../tools/SkillIconGen/skill_icon_parts.html` を菱形で描くように直して `MakeSkillIcon.ps1` で5枚とも書き出し直した: `skill_weak/heavy`(菱形の地・銀の菱形の縁、矢じりは少し小さめ)/ `skill_ring`(菱形の線)/ `skill_glow`(菱形の線をぼかした光)/ `skill_disc`(白い菱形。暗い幕と墨に使う)。大きさ・ファイル名は前と同じなので、コード(`SkillButtonUI`)は変えていない(ゲージは `DrawCircleGaugeF` で角度ごとに切るので菱形でもそのまま使える)。
+  - 確認: Debug x64 のビルドは通った。一時コードでトレーニングで撮った(`../tools/SkillIconGen/game_ink.png`。一時コードは消した)。モックの `skill_icon_mock.html` の P22 は丸のまま。
+
+### 2026-11-29 必殺技状態のゲージを時間で減らす
+- LT で必殺技状態に入っても、ゲージをすぐ0にしない。発動中は `Player::UpdateUltDrain`(LT の処理の直後)で満タンから20秒(`kUltDrainFrame`、タイムスケールを掛ける)で減り、0になったら `EndUlt`(`m_isUltimating=false`・ゲージ0)。
+  - 専用必殺技(`PlayerStateUlt`)の間は減らさない。`PlayerStateUlt::Exit` とデバッグの RT も `EndUlt`。
+  - 発動中は `AddUltGauge` で増えない。トレーニングの「ゲージ無限」は毎フレーム満タンにするので、その間は終わらない。
+- `UltGauge` を float にした(`AddUltGauge(float)` / `GetUltGauge()` も float)。`AttackCol.cpp` の `kUltGaugeGainPerHitNormal`(0.7)は int で0になっていたので float にした → **通常攻撃でもゲージが0.7ずつたまるようになった**(前は0)。`kSkillGaugeGainPerHit`(1.5)は int のまま(1)。
+- HUD: 発動中は満タンの点滅(`UltGauge_circle`)を出さない。表示は今まで通り `Follow` で追いかける。
+- 発動中の UI のエフェクトはモック(`../tools/UltActiveMock/ult_active_mock.html`)で **U7 血の渦＋U4 燃える先** に決めて入れた(下の「必殺技の発動中のゲージの演出」)。
+- Debug x64 のビルドは通った。**ゲームでの確認はまだ**。
+
+### 2026-11-29 必殺技の発動中のゲージの演出(血の渦＋燃える先)
+- `PlayerHUD` の必殺技ゲージだけ。`m_ultActiveRate`(0〜1)を `UpdateUltActive` で `GetIsUltimating()` を見て入り12F・戻り15F(実フレーム)で動かし、これで全部の効き具合を決める。値は `PlayerHUD.cpp` 先頭の `kUltActive〜` / `kSwirl〜` / `kTip〜` / `kEmber〜`。
+- 赤く染まる: 青の画像の上に赤い版を `m_ultActiveRate` の濃さで重ねる(`DrawUltTinted` / `DrawUltGaugeTinted`。加算の層は青と赤の強さを分け合う)。対象は 紋章(`kUltActiveTintBase` で切れる)・縄(暗い所・たまった所)・にじむ光・先の光。
+- 血の渦: `hud_ultswirl.png`(半径84・長さ1ラジアンの弧の筋)を9本、加算で輪の外に反時計回りに回す。紋章の後・縄の前に描くので、輪の外にはみ出した分が見える。
+- 燃える先: 減っていく先に赤い光と白っぽい芯、火の粉(最大32個の配列 `m_embers`、1Fに0.75個、30Fで外へ散って少し落ちる)。画像は白い点 `hud_ultdot.png` に `SetDrawBright` で色を付ける。黒い輪の後(一番手前)。
+- 残りが25%を切ると、渦と炎だけ明滅する(`kUltUrge〜`。色は明滅しない)。
+- 画像は `../tools/HudGen/MakeUltActive.ps1` で作る(`UltGaugeColor_red` / `hud_ultglow_red` / `hud_spark_red` / `UltGaugeBase_red` は今の画像の色相を回したもの(モックの CSS の hue-rotate(140deg) saturate(1.6) と同じ計算)、`hud_ultswirl` / `hud_ultdot` は描いたもの)。**今の輪の画像を作り直したら、このスクリプトも流す**。
+- 確認: Debug・Release(x64)のビルドは通った。一時コードでデモステージ(`-bench -stage=1`)で発動させて撮った(`../tools/UltActiveMock/game_sheet.png`。発動前・入り・発動直後・残り約85%/50%/少し/ほぼ0・終わった後)。一時コードは消した。**実際に LT で発動しての確認・血殺の演出(赤い画面)と重なったときの見え方はまだ**。火の粉はゲームの大きさだと小さめ。
+- 気づいたこと: `-bench -stage=2`(列車)は始まってすぐ SceneMain の更新が止まる(上に別のシーンが積まれている様子。チュートリアルかも)。撮るときはデモ(1)を使った。
+
+### 2026-11-29 銃兵・バズーカ兵の色を橙にした(剣士はそのまま)
+- 今まで剣士・銃兵・バズーカ兵は同じ白と青のテクスチャ(Meshy で作った `sasakiPlayer.fbm/Meshy_AI_9a8f….png`)だった。銃兵とバズーカ兵(どちらも体は `EnemyGun.mv1`)だけ、青い所を橙にした画像に替えた。
+- 案は `../tools/EnemyTexture/gunner_texture_compare.png`(今 / 1 赤 / 2 橙 / 3 緑 / 4 暗い鎧＋橙 / 5 Meshy の塗り直し)。**2 橙に決定**。5 は Meshy の Retexture API(元の UV のまま)で作った(10クレジット)。
+- 画像: `data/Enemy/EnemyGun/Gunner_Body.png`(体)と `data/Enemy/Part/Gunner/Gunner_Body.png`(左腕・頭。同じ画像)。`../tools/EnemyTexture/Recolor.ps1 -Hue 28 -SatRate 1.1 -ValRate 1.05` で元の画像の色相 170〜250° の所だけ回したもの。
+- mv1: `EnemyGun.mv1` と `Part/Gunner/LeftArm.mv1` のテクスチャのパスを替えた。`Part/Gunner/Head.mv1` は剣士の頭(`Part/Swordman/Head.mv1`)の色違いとして新しく作った。
+  ツールは `../tools/EnemyTexture/retarget.exe`(`MV1SetTextureColorFilePath` でパスだけ替えて圧縮なしで保存)。**画像のパスは mv1 のある場所からの相対で保存されるので、元の mv1 は出力と同じフォルダに置いてから流す**。アニメは前の mv1 と全部同じ(animcmp で差0)。
+- コード: `AsyncData::EnemyGunnerPartHeadModel` を足し、`System::LoadEnemy` の Gunner / Bazooka で読む。`EnemyGunner` / `EnemyBazooka` の頭をこれにした。
+- 確認: Release(x64)のビルドは通った。`-bench=300 -stage=3` は正常に終わった。DxLib の標準の描画で体が橙になるのは撮って見た。**ゲームの中(LitModelPS)での見え方・部位破壊で落ちる頭と腕の色はまだ見ていない**。
+### 2026-11-29 列車のエンディングの始まりに翼を出す
+- ユーザー:「最期のキングメッカを倒した後の演出は最初の時、羽をだすようにして」。
+- `Player::SetEventWing(bool)`(`m_isEventWing`): 必殺技状態でなくても血の翼(`BloodWing`)を出す。出すときは必殺技状態でなければ発動の演出(`StartBloodWingActivate`)から。`BloodWingUpdate` は `m_isHidden` のときも翼を消すようにした。
+- `TunnelEnding`: Wait でトドメの演出・血殺が終わった最初のフレームに `SetEventWing(true)`(`m_isWingShown`)。Gaze が終わってカメラが引く(歩けるようになる)ところで `SetEventWing(false)`。スキップ・デストラクタでも消す。
+- 確認: Release(x64)でビルドが通った。`-bench=1250 -stage=2 -ending` を15Fおきに撮った(一時コード・消した): 始まってすぐ発動の演出 → 翼のまま出口へ → 白い霧・見上げる間も翼 → カメラが引いたところ(約900F)で消える。**実際にキングメッカを倒しての確認はまだ**。
+- (追記)確認用に、ボスの Enemy Debug ウィンドウ(F2)の Kingmech の欄に **「HP 1」ボタン**(`BossEnemyKingmech::DrawDebugWindowExtra`)を足した。押すと HP が1になり、次の一撃でトドメに入る。Lock HP が入っていると戻る。
+- (追記)ボスの HP を1にするのは **H キー**でもできる(`BossEnemyKingmech::Update`、Debug・Release どちらでも。Lock HP のときは F2 の画面を出していると戻る)。
+- (追記)**十字の左上に「LB の板」を足した**(前に決めた追加の物。ユーザーの指示)。`SkillButtonUI::DrawLbPlate`: 真ん中から左上へ縦横92(設計座標)に、赤黒の小さな菱形の板(半分の対角線22)と LB の印。普段は印を薄く(115)、LB を押している間(墨がにじむ進み `m_lbRate`)は印が濃くなり、縁が赤く(2px)、後ろに赤い光(`skill_glow`)。真ん中の家紋が LB に替わるのはそのまま。値は .cpp 先頭の `kLbPlate〜`。
+  - 確認: Debug・Release x64 のビルドは通った。一時コードでトレーニングで普段と LB 中を撮った(`../tools/SkillIconGen/game_lbplate.png`。一時コードは消した)。
+- (追記)**ボタンを押した瞬間、その所の板が光るようにした**(ユーザーの指示)。X・Y・A・B・LB を `Input::IsTriggered` で見て `m_press[]` を1にし、15F で0へ(`kPressDecay`)。`DrawPressFlash`: 板の形の光(`skill_glow` を板の大きさに合わせて加算、少し広がりながら消える)＋板の縁を明るい線で。色は X=水色・Y=赤・A・B=淡い桃色・LB=赤。押した瞬間はボタン(LB 中はスキルのアイコン)が最大 1.15 倍に跳ねてすぐ戻る(`Pop`)。左上の LB の板も同じく光る(真ん中の LB の印は跳ねない)。値は .cpp 先頭の `kPress〜`。
+  - 確認: Debug・Release x64 のビルドは通った。一時コードで「押した」ことにしてトレーニングで撮った(`../tools/SkillIconGen/game_press.png`。左=X と A、右=LB 中に Y と LB。一時コードは消した)。コントローラーで実際に押す確認はまだ。
+
+### 2026-11-29 剣兵の剣を別のモデルに切り出した(Sword.mv1)
+- `data/Enemy/Part/Swordman/Sword.mv1`(228三角形・骨なし、テクスチャは同じフォルダの `sasakiPlayer.fbm`)。武器を奪う演出で、試作の刀(プレイヤーの刀の複製)の代わりに使える。**まだコードからは使っていない**。
+- 元は Enemy.mv1 のフレーム `Paladin_J_Nordstrom.001`(剣のメッシュ)。骨 `mixamorig:Sword_joint`(右手の子)に100%ついている。
+- 頂点は Sword_joint の空間(回転だけ)・原点は Sword_joint。刃は -Z(約81)、柄頭は +Z(約20)。回すときの中心は `VGet(-6.104f, -0.666f, -30.365f)`。
+- 手に重ねる: `MV1SetMatrix(剣, MV1GetFrameLocalWorldMatrix(敵, Sword_joint))`(敵の大きさも入っている)。敵の剣は `MV1SetMeshVisible` で `.001` のフレームのメッシュを消す(試作の `SetEnemyWeaponHidden` はフレームごと消している)。
+- 作り方・確かめ方は `../tools/EnemySwordExtract/README.md`。3つのアニメで、元の剣を消して切り出した剣を重ねた絵が元と同じになるのを確認した(`verify_*.png`)。
+- (追記)試作の奪った剣(`[GBSteal]` の `GuardBreakSteal`)を Sword.mv1 に差し替えた(前はプレイヤーの刀の複製)。`MV1LoadModel` で直接読んでいる(試作なので AsyncData には足していない)。飛んでいる間は剣の真ん中を中心に回す。Debug・Release のビルドは通り、`GBSTEAL_AUTO=sword` の自動テストで左手に青い剣を持って投げ、剣兵が死ぬのを撮って確認した。
+- 本番の「奪える武器」を自分で書くための手順は `../進捗/note_奪える武器の実装手順.md`(全体の流れ・役割の分け方・手順1〜9の骨組みと TODO・なぜそう書くか)。
+
+### 2026-11-30 奪える武器(本番)手順2-1〜2-3 まで(ユーザーが書いている)
+- 手順は `../進捗/note_奪える武器の実装手順.md`。**次は手順2-4(`Player` の `m_stolenWeapon` / `ReceiveStolenWeapon` / `HasStolenWeapon`、Update・Draw で武器を回す)から**。その次が2-5(`EnemyBase` の `CreateStolenWeapon` / `OnStolenWeaponHit` / `OnStolenWeaponReturned`)。
+- できているもの(`Character/Player/StolenWeapon/`、vcxproj/filters に登録済み):
+  - `StolenWeapon.h/.cpp`: `UseWeaponProfile`(構造体)、基底 `StolenWeapon`(Phase、`Update` で `m_frame` を進めて Phase ごとに分ける、`Use`・`ReturnToOwner`・`ChangePhase`、`m_modelHandle = -1`、デストラクタでモデルを消す)。
+  - 中間クラス(ThrowWeapon / ShootWeapon)は作らないことにした(11/30。投げる武器が3つになったらまとめる)。3つの武器は `StolenWeapon` を直接継承: `SwordmanSwordWeapon`(OnUse・UpdateUsed・CalcThrownMatrix・Draw まで書いた)、`KingmechGatlingWeapon`・`BazookaRPG7Weapon`(空の骨組み)。
+- 残っている TODO(わざと後回し):
+  - `ReturnToOwner` の `OnStolenWeaponReturned()`、剣の `UpdateUsed` の `OnStolenWeaponHit()` はコメントアウト中(2-5で EnemyBase に足したら外す)。
+  - 基底の `UpdateToHand` は空。`Detach → ToHand → Held` に進める処理もまだ(今は Detach のまま止まる)。
+  - `m_modelHandle` は手順4・6・7で各武器のコンストラクタで入れる(剣は `Sword.mv1` を AsyncData に足してから)。
+- **11/30 の時点で直しかけ**: `StolenWeapon.h` のデストラクタが `virtual ~StolenWeapon() = default;` のまま、`.cpp` にも `~StolenWeapon()` の中身があるので**二重定義でビルドが通らないはず**。`.h` を `virtual ~StolenWeapon();` にする。剣の `Draw` の else に `return;`(手に持つ形を書くまで原点に描かないように)もまだ。
+- コミットはまだしていない(学校で続けるならコミット・プッシュが要る)。

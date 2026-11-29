@@ -214,12 +214,114 @@ const P={
    else{for(const [x,s] of [[96,.75],[128,1],[160,.75]]){line(()=>{g.beginPath();g.moveTo(x,200);g.lineTo(x,200-120*s);g.lineTo(x+10*s,200-100*s)},6)}
      line(()=>{g.beginPath();g.moveTo(70,208);g.quadraticCurveTo(128,170,186,208)},4)}
    g.restore();rimLacquer(g,C.glow);return c}},
+ // ---------- ここから P13〜P24 ----------
+ P13:{name:"P13 手裏剣",desc:"弱=4枚刃の手裏剣が回りながら横に3つ残像を引く、強=大きな手裏剣が赤く光って上へ昇る。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#24364e","#0e1828","#04070c"):disc(g,"#4a1212","#200506","#0a0202");
+   const shuriken=(x,y,r,rot,n,fill,big)=>{g.save();g.translate(x,y);g.rotate(rot);const mg=g.createLinearGradient(-r,-r,r,r);mg.addColorStop(0,"#ffffff");mg.addColorStop(.5,W?"#9fb4cc":"#ff8a6a");mg.addColorStop(1,W?"#3a4a5e":"#6a0a10");
+     g.fillStyle=fill==="url"?mg:fill;g.beginPath();for(let i=0;i<n;i++){const a=i*TAU/n,b=a+TAU/n/2,q=big?.18:.22;g.lineTo(Math.cos(a)*r,Math.sin(a)*r);g.quadraticCurveTo(Math.cos(b)*r*q,Math.sin(b)*r*q,Math.cos(a+TAU/n)*r*.3,Math.sin(a+TAU/n)*r*.3)}g.closePath();g.fill();
+     g.fillStyle="#0a0a0e";g.beginPath();g.arc(0,0,r*.13,0,TAU);g.fill();g.restore()};
+   g.save();clipDisc(g);
+   if(W){for(let i=0;i<3;i++){g.globalAlpha=[.25,.5,1][i];glowOn(g,C.glow,i===2?16:6);shuriken(78+i*42,140-i*10,i===2?46:38,i*.5,4,i===2?"url":C.mid)}}
+   else{glowOn(g,C.glow,22);for(let i=0;i<3;i++){g.globalAlpha=[.2,.4,1][i];shuriken(128,190-i*34,62,i*.3,4,i===2?"url":C.mid,true)}}
+   g.restore();vignette(g);gloss(g,.15);rimSilver(g);return c}},
+ P14:{name:"P14 彼岸花",desc:"死亡演出の彼岸花とつなげる。弱=白い彼岸花(静か・速い)、強=赤い彼岸花が燃えるように開く。",
+  make:k=>{const [c,g]=canvas(),W=k==="W";W?disc(g,"#1a2636","#0b111b","#030508"):disc(g,"#2a0608","#140304","#050101");
+   g.save();clipDisc(g);const col=W?"#f2f6ff":"#e8202e",col2=W?"#9fb6d6":"#ff7a6a";g.translate(128,150);
+   g.strokeStyle=W?"#5a7a6a":"#3a5a2a";g.lineWidth=4;g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(-6,50,4,110);g.stroke();
+   glowOn(g,W?"#8fd0ff":"#ff3020",18);g.lineCap="round";
+   for(let i=0;i<6;i++){const a=(i-2.5)*30*D;g.save();g.rotate(a);
+     g.fillStyle=col;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-12,-24,10,-40,-4,-58);g.bezierCurveTo(6,-44,14,-22,0,0);g.fill();
+     g.lineWidth=1.3;g.strokeStyle=col2;g.beginPath();g.moveTo(0,0);g.bezierCurveTo(4,-40,-10,-70,8,-96);g.stroke();g.fillStyle=col2;g.beginPath();g.arc(8,-96,2.4,0,TAU);g.fill();g.restore()}
+   g.restore();vignette(g,.55);rimLacquer(g,W?"#c9ced8":"#e8202e");return c}},
+ P15:{name:"P15 雷と炎",desc:"力の性質で分ける。弱=青白い雷が走る(速さ)、強=赤い炎が立ち昇る(重さ)。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#1a2a50","#0a1228","#03050c"):disc(g,"#5a1408","#2a0604","#0c0201");
+   g.save();clipDisc(g);g.globalCompositeOperation="lighter";const r=rng(W?31:32);
+   if(W){const bolt=(x,y,a,len,w,seed)=>{const r2=rng(seed);g.lineWidth=w;g.beginPath();g.moveTo(x,y);for(let i=0;i<8;i++){x+=Math.cos(a)*len/8+(r2()-.5)*18;y+=Math.sin(a)*len/8+(r2()-.5)*18;g.lineTo(x,y)}g.stroke()};
+     glowOn(g,C.glow,20);g.strokeStyle=C.mid;bolt(46,60,40*D,220,7,1);g.strokeStyle=C.core;bolt(46,60,40*D,220,2.5,1);g.strokeStyle=C.mid;bolt(60,200,-30*D,180,4,2);bolt(200,50,150*D,120,3,3)}
+   else{for(let i=0;i<9;i++){const x=70+i*14+(r()-.5)*10,h=80+r()*90,w=18+r()*16;const fg=g.createLinearGradient(0,220,0,220-h);fg.addColorStop(0,"#ffd080");fg.addColorStop(.4,"#ff4a20");fg.addColorStop(1,"rgba(120,0,0,0)");
+     g.fillStyle=fg;g.globalAlpha=.75;g.beginPath();g.moveTo(x-w/2,222);g.quadraticCurveTo(x-w*.6,220-h*.5,x+(r()-.5)*14,220-h);g.quadraticCurveTo(x+w*.6,220-h*.5,x+w/2,222);g.fill()}}
+   g.restore();vignette(g);gloss(g,.12);rimSilver(g);return c}},
+ P16:{name:"P16 桜吹雪",desc:"花びらと斬撃。弱=白い花びらが一閃で斬り散らされる、強=赤い花びらが渦を巻いて上へ舞う。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#24304a","#101624","#05070c"):disc(g,"#4a0e18","#22050a","#0a0103");
+   g.save();clipDisc(g);const r=rng(W?41:42);const petal=(x,y,s,rot,f)=>{g.save();g.translate(x,y);g.rotate(rot);g.fillStyle=f;g.beginPath();g.moveTo(0,-s);g.quadraticCurveTo(s*.9,-s*.2,0,s);g.quadraticCurveTo(-s*.9,-s*.2,0,-s);g.fill();
+     g.fillStyle="rgba(0,0,0,.25)";g.beginPath();g.moveTo(-s*.15,-s);g.lineTo(0,-s*.6);g.lineTo(s*.15,-s);g.fill();g.restore()};
+   if(W){g.save();g.globalCompositeOperation="lighter";glowOn(g,C.glow,16);slash(g,128,132,240,14,-24*D,C.mid,C.core);g.restore();
+     for(let i=0;i<22;i++){const t=r(),x=30+t*200,y=180-t*90+(r()-.5)*60;glowOn(g,C.glow,6);petal(x,y,5+r()*7,r()*TAU,i%3?"#f6f8ff":"#c9dcff")}}
+   else{for(let i=0;i<30;i++){const a=i*.5,rad=12+i*3.2,x=128+Math.cos(a)*rad,y=200-i*5.6;glowOn(g,C.glow,8);petal(x,y,5+r()*7,a+r(),i%3?"#ff4a5a":"#ffb0b8")}}
+   g.restore();vignette(g);gloss(g,.15);rimSilver(g);return c}},
+ P17:{name:"P17 浮世絵の波と炎",desc:"浮世絵の線。弱=青い大波の頭を一閃が割る、強=赤い炎の渦(火焔)が上へ巻く。太い輪郭線で版画風。",
+  make:k=>{const [c,g]=canvas(),W=k==="W";const bg=g.createRadialGradient(128,110,10,128,128,128);bg.addColorStop(0,W?"#e9e2cc":"#efe0c4");bg.addColorStop(1,W?"#b8ae90":"#c4a880");g.fillStyle=bg;g.beginPath();g.arc(128,128,126,0,TAU);g.fill();
+   g.save();clipDisc(g);g.lineJoin="round";g.strokeStyle="#1a1414";g.lineWidth=4;
+   if(W){g.fillStyle="#1d4a7a";g.beginPath();g.moveTo(0,256);g.lineTo(0,170);g.bezierCurveTo(40,120,110,80,170,110);g.bezierCurveTo(130,100,120,140,150,150);g.bezierCurveTo(180,160,200,130,210,150);g.lineTo(256,200);g.lineTo(256,256);g.closePath();g.fill();g.stroke();
+     g.fillStyle="#f4f0e4";for(let i=0;i<7;i++){g.beginPath();g.arc(160+i*8-((i%2)*4),108+i*3,5,0,TAU);g.fill();g.stroke()}
+     g.strokeStyle="#ffffff";g.lineWidth=6;g.beginPath();g.moveTo(40,70);g.lineTo(220,200);g.stroke();g.strokeStyle="#1a1414";g.lineWidth=1.5;g.stroke()}
+   else{for(let i=0;i<5;i++){const s=1-i*.16;g.fillStyle=i%2?"#f05a28":"#c4202e";g.beginPath();g.moveTo(128-70*s,230);g.bezierCurveTo(60,170,110,150,100-10*i,100-i*8);g.bezierCurveTo(130,130,150,90,128+(i%2?20:-20),40+i*14);g.bezierCurveTo(170,110,200,150,128+70*s,230);g.closePath();g.fill();g.stroke()}}
+   g.restore();rimLacquer(g,W?"#1d4a7a":"#c4202e");return c}},
+ P18:{name:"P18 鳥(燕と火の鳥)",desc:"鳥の動きで表す。弱=白い燕が3羽、斬り抜けるように鋭く飛ぶ、強=赤い火の鳥が翼を広げて上へ昇る。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#1c3256","#0b162a","#03060c"):disc(g,"#5a1010","#280506","#0a0101");
+   g.save();clipDisc(g);
+   if(W){const swallow=(x,y,s,rot,a)=>{g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);g.globalAlpha=a;g.fillStyle=C.core;glowOn(g,C.glow,10);g.beginPath();
+       g.moveTo(30,0);g.quadraticCurveTo(10,-4,0,-2);g.lineTo(-20,-30);g.lineTo(-8,-4);g.lineTo(-30,-6);g.lineTo(-40,-14);g.lineTo(-34,0);g.lineTo(-40,14);g.lineTo(-30,6);g.lineTo(-8,4);g.lineTo(-20,30);g.lineTo(0,2);g.quadraticCurveTo(10,4,30,0);g.fill();g.restore()};
+     swallow(80,170,.8,-30*D,.5);swallow(120,120,1,-30*D,.75);swallow(170,80,1.15,-30*D,1)}
+   else{g.globalCompositeOperation="lighter";glowOn(g,C.glow,22);g.translate(128,150);const wing=(sx)=>{g.save();g.scale(sx,1);for(let i=0;i<6;i++){const fg=g.createLinearGradient(0,0,100,-60);fg.addColorStop(0,"#ffe0a0");fg.addColorStop(1,"rgba(200,20,20,0)");g.fillStyle=fg;g.globalAlpha=.6;
+       g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(40,-30-i*6,96,-70+i*10);g.quadraticCurveTo(50,-10-i*3,0,10);g.fill()}g.restore()};wing(1);wing(-1);
+     g.globalAlpha=1;g.fillStyle="#fff0d0";g.beginPath();g.ellipse(0,-10,10,26,0,0,TAU);g.fill();g.beginPath();g.moveTo(-8,14);g.quadraticCurveTo(0,70,-18,96);g.quadraticCurveTo(10,60,8,14);g.fill()}
+   g.restore();vignette(g);gloss(g,.15);rimGold(g);return c}},
+ P19:{name:"P19 眼",desc:"目で気配を出す。弱=冷たく光る青い眼に一本の斬撃、強=赤く燃える鬼の眼(上がり目)。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;disc(g,W?"#1a2a40":"#2a0a0a","#0a0a10","#020203");
+   g.save();clipDisc(g);g.translate(128,130);if(!W)g.rotate(-12*D);
+   g.fillStyle="#08080a";g.beginPath();g.moveTo(-96,0);g.quadraticCurveTo(0,W?-62:-74,96,W?0:-18);g.quadraticCurveTo(0,W?50:40,-96,0);g.fill();
+   glowOn(g,C.glow,26);const ig=g.createRadialGradient(0,-4,2,0,-4,34);ig.addColorStop(0,"#ffffff");ig.addColorStop(.4,C.mid);ig.addColorStop(1,W?"#1a4a8a":"#8a0a0a");g.fillStyle=ig;g.beginPath();g.arc(0,-4,30,0,TAU);g.fill();
+   glowOn(g,"transparent",0);g.fillStyle="#020203";g.beginPath();g.ellipse(0,-4,6,24,0,0,TAU);g.fill();
+   g.strokeStyle=C.core;g.lineWidth=2;glowOn(g,C.glow,10);g.beginPath();g.moveTo(-96,0);g.quadraticCurveTo(0,W?-62:-74,96,W?0:-18);g.stroke();
+   if(W){g.globalCompositeOperation="lighter";slash(g,0,0,250,10,-38*D,C.mid,C.core)}
+   g.restore();vignette(g,.55);rimSilver(g);return c}},
+ P20:{name:"P20 煙の分身",desc:"煙の中から影が出る。弱=白い煙の筋から影が3つ飛び出す、強=赤黒い煙の柱が上へ噴き上がり、中に跳ぶ影。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#2a3346","#121722","#05060a"):disc(g,"#3a0c0c","#1a0505","#080101");
+   g.save();clipDisc(g);const r=rng(W?51:52);
+   for(let i=0;i<60;i++){const t=r();const x=W?30+t*200:100+r()*56+(t-.5)*30,y=W?150-t*50+(r()-.5)*40:220-t*190,rad=10+r()*22;const sg=g.createRadialGradient(x,y,0,x,y,rad);
+     sg.addColorStop(0,W?"rgba(220,232,250,.32)":"rgba(140,10,20,.42)");sg.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=sg;g.beginPath();g.arc(x,y,rad,0,TAU);g.fill()}
+   if(W){for(let i=0;i<3;i++){glowOn(g,C.glow,12);ninja(g,96+i*34,140-i*14,.8,-8*D,i===2?C.core:"rgba(220,235,255,.6)")}}
+   else{glowOn(g,C.glow,16);ninja(g,128,120,1.05,-70*D,"#ffd8d0")}
+   g.restore();vignette(g);gloss(g,.12);rimSilver(g);return c}},
+ P21:{name:"P21 結晶",desc:"宝石・結晶。弱=青い細長い結晶が3本交差して光る、強=赤い結晶が割れて上へ光が噴き出す。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;disc(g,W?"#1a2c48":"#300a0e","#0a0f1a","#030406");
+   g.save();clipDisc(g);const gem=(x,y,w,h,rot,c0,c1,c2)=>{g.save();g.translate(x,y);g.rotate(rot);
+     const pts=[[0,-h],[w,-h*.3],[w*.7,h],[-w*.7,h],[-w,-h*.3]];const faces=[[0,1,2],[0,2,3],[0,3,4]];const cols=[c0,c1,c2];
+     faces.forEach((f,i)=>{g.fillStyle=cols[i];g.beginPath();f.forEach((p,j)=>j?g.lineTo(pts[p][0],pts[p][1]):g.moveTo(pts[p][0],pts[p][1]));g.closePath();g.fill()});
+     g.strokeStyle="rgba(255,255,255,.6)";g.lineWidth=1.2;g.beginPath();pts.forEach((p,j)=>j?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.closePath();g.stroke();g.restore()};
+   glowOn(g,C.glow,16);
+   if(W){gem(128,128,16,86,-30*D,"#e8f4ff","#7ab4f0","#2a5aa0");gem(128,128,14,80,32*D,"#d8ecff","#6aa4e8","#1a4a90");gem(128,128,12,70,92*D,"#ffffff","#9ac8ff","#3a6ab0")}
+   else{g.globalCompositeOperation="lighter";slash(g,128,110,220,24,-90*D,C.mid,C.core,.9);g.globalCompositeOperation="source-over";
+     gem(98,170,30,40,-20*D,"#ff8a8a","#c4202e","#5a0a10");gem(160,166,28,38,24*D,"#ffa0a0","#d02a38","#600a12")}
+   g.restore();vignette(g,.5);gloss(g,.2);rimGold(g);return c}},
+ P22:{name:"P22 矢印(分かりやすさ重視)",desc:"動きの向きを矢じりで一目で。弱=前へ3つ重なる矢じり＋斬撃(地上で前へ斬り抜ける)、強=上向きの矢じりが3つ(打ち上げ)。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;W?disc(g,"#2a5a8f","#0f2546","#050a16"):disc(g,"#7a1a18","#3a070b","#120203");
+   g.save();clipDisc(g);glowOn(g,C.glow,16);const chev=(x,y,s,rot,a)=>{g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);g.globalAlpha=a;const cg=g.createLinearGradient(-30,0,30,0);cg.addColorStop(0,C.mid);cg.addColorStop(1,C.core);g.fillStyle=cg;
+     g.beginPath();g.moveTo(-26,-34);g.lineTo(10,0);g.lineTo(-26,34);g.lineTo(-10,34);g.lineTo(26,0);g.lineTo(-10,-34);g.closePath();g.fill();g.restore()};
+   if(W){chev(84,128,1,0,.35);chev(122,128,1,0,.65);chev(160,128,1,0,1);g.globalCompositeOperation="lighter";slash(g,128,128,230,8,-6*D,C.mid,C.core,.7)}
+   else{chev(128,180,1.15,-90*D,.35);chev(128,138,1.3,-90*D,.65);chev(128,92,1.45,-90*D,1)}
+   g.restore();vignette(g,.55);gloss(g,.2);rimSilver(g);return c}},
+ P23:{name:"P23 ピクト(平らな絵)",desc:"影や光をつけない平らな白い絵を色の地に。弱=青の地に斬り抜ける忍、強=赤の地に跳び上がって斬る忍。小さくても読みやすい。",
+  make:k=>{const [c,g]=canvas(),W=k==="W";g.fillStyle=W?"#2a6ad0":"#d02a2a";g.beginPath();g.arc(128,128,124,0,TAU);g.fill();
+   g.fillStyle=W?"#1a4aa0":"#a01818";g.beginPath();g.arc(128,128,124,0,Math.PI);g.fill();
+   g.save();clipDisc(g);if(W){ninja(g,120,150,1.45,0,"#ffffff");g.fillStyle="rgba(255,255,255,.55)";g.fillRect(22,154,60,6);g.fillRect(36,170,44,5)}
+   else{ninja(g,124,132,1.35,-62*D,"#ffffff");g.fillStyle="rgba(255,255,255,.55)";g.fillRect(96,196,6,40);g.fillRect(112,206,5,34)}
+   g.restore();g.strokeStyle="#ffffff";g.lineWidth=6;g.beginPath();g.arc(128,128,118,0,TAU);g.stroke();return c}},
+ P24:{name:"P24 刃の輪",desc:"円に沿って並ぶ刃。弱=6枚の刃が輪になる(囲んで斬る)、強=刃が下から上へ扇に開く(斬り上げ)。家紋と刃物の中間。",
+  make:k=>{const [c,g]=canvas(),W=k==="W",C=W?W_COL:H_COL;disc(g,W?"#202838":"#2a0c0c","#0c0d12","#030304");
+   g.save();clipDisc(g);g.translate(128,128);const blade=(rot,len,wid)=>{g.save();g.rotate(rot);const bg=g.createLinearGradient(-wid,0,wid,0);bg.addColorStop(0,"#5a606a");bg.addColorStop(.5,"#ffffff");bg.addColorStop(1,"#8a909b");g.fillStyle=bg;
+     g.beginPath();g.moveTo(0,-len);g.quadraticCurveTo(wid,-len*.5,wid*.6,-len*.25);g.lineTo(-wid*.6,-len*.25);g.quadraticCurveTo(-wid*.3,-len*.6,0,-len);g.fill();g.restore()};
+   glowOn(g,C.glow,14);
+   if(W){for(let i=0;i<6;i++)blade(i*60*D+20*D,100,16);g.fillStyle=C.core;g.beginPath();g.arc(0,0,10,0,TAU);g.fill()}
+   else{for(let i=-3;i<=3;i++)blade(i*20*D,96-Math.abs(i)*8,15);g.fillStyle=C.mid;g.beginPath();g.arc(0,40,12,0,TAU);g.fill()}
+   g.restore();vignette(g,.5);gloss(g,.15);rimLacquer(g,C.glow);return c}},
 };
 
 /* ---------- 画像にする ---------- */
 const IMG={};
 const ready=Promise.all(Object.keys(P).flatMap(p=>["W","H"].map(k=>new Promise(r=>P[p].make(k).toBlob(b=>{IMG[p+k]=URL.createObjectURL(b);r()})))));
-const S={P:"P1",lb:false,gauge:55};
+const S={P:"P22",lb:false,gauge:55};
 
 function skill(p,k,x,y,size){
   const ok=S.gauge>=COST,rate=Math.min(S.gauge/COST,1),glow=k==="W"?"#8fd0ff":"#ff4a32",btn=k==="W"?"X":"Y";

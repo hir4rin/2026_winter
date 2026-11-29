@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>雑魚の奪う演出のカメラ</title>
+<style>
+:root{--bg:#121219;--fg:#e8e4dc;--sub:#a09aa8;--line:#3a3646;--acc:#e0485a}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Yu Gothic UI","Meiryo",sans-serif;padding:16px}
+.wrap{max-width:1000px;margin:0 auto}
+canvas{width:100%;display:block;border-radius:8px;background:#000}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.row b{font-size:13px;color:var(--sub);font-weight:500;min-width:6.5em}
+button{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font-size:13px;cursor:pointer}
+button:hover{border-color:var(--sub)}
+button.on{border-color:var(--acc);background:#2a1418}
+label{font-size:13px;color:var(--sub)}
+input[type=range]{flex:1;min-width:200px}
+#ph{font-size:13px;color:var(--sub);min-height:20px}
+#desc{font-size:13px;line-height:1.8}
+#desc dt{color:var(--acc);margin-top:6px}
+#desc dd{margin:0 0 0 1em;color:var(--sub)}
+h1{font-size:18px;font-weight:500;margin:0 0 4px}
+p{font-size:13px;color:var(--sub);margin:0 0 10px;line-height:1.7}
+#grid{display:none;grid-template-columns:repeat(3,1fr);gap:6px}
+#grid div{font-size:12px;color:var(--sub)}
+body.all #cv{display:none} body.all #grid{display:grid}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>雑魚の「奪う」演出のカメラと血殺</h1>
+<p>今のゲームの流れ(11/29 の試作)をそのまま 3D で再現: 切り上げでプレイヤーだけ約6m上がる(敵は打ち上げない) → 武器が外れて左手へ → 空中で止まって剣を投げる / バズーカを撃つ → 当たったら血殺 → 落ちて着地。<br>
+<b>カメラ</b>は「奪った武器を使う」ステートに入ったとき(30F)に切り替わる。<b>血殺</b>は当たった瞬間から。<code>#C2,K3,sword,90</code> = カメラ,血殺,武器,フレーム で止まる。<code>#all,K2,baz,90</code> でカメラを全部並べる。文字・爆発の画像はゲームのもの。</p>
+<canvas id="cv" width="640" height="360"></canvas>
+<div id="grid"></div>
+<div class="row" id="cams"><b>カメラ</b></div>
+<div class="row" id="kes"><b>血殺</b></div>
+<div class="row" id="wps"><b>武器</b></div>
+<div class="row">
+<button id="play">一時停止</button>
+<input type="range" id="seek" min="0" max="219" value="0">
+<label><input type="checkbox" id="slow"> 0.5倍</label>
+<button id="allb">カメラを全部並べる</button>
+</div>
+<div id="ph"></div>
+<dl id="desc"></dl>
+</div>
+<script>
+const IMG_BLOOD='__BLOOD__',IMG_SATSU='__SATSU__',IMG_SPLASH='__SPLASH__';
+const imgs={};[['blood',IMG_BLOOD],['satsu',IMG_SATSU],['splash',IMG_SPLASH]].forEach(([k,s])=>{const i=new Image();i.onload=()=>{imgs[k]=i;if(typeof draw==='function')draw()};i.src=s});
+
+// ---- 数学 ----
+const V=(x,y,z)=>({x,y,z}),add=(a,b)=>V(a.x+b.x,a.y+b.y,a.z+b.z),sub=(a,b)=>V(a.x-b.x,a.y-b.y,a.z-b.z),mul=(a,s)=>V(a.x*s,a.y*s,a.z*s);
+const dot=(a,b)=>a.x*b.x+a.y*b.y+a.z*b.z,cross=(a,b)=>V(a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x),len=a=>Math.hypot(a.x,a.y,a.z),norm=a=>{const l=len(a)||1;return mul(a,1/l)};
+const lerpV=(a,b,k)=>add(a,mul(sub(b,a),k)),cl=v=>v<0?0:v>1?1:v,lerp=(a,b,k)=>a+(b-a)*k,ease=k=>1-Math.pow(1-cl(k),3),sm=k=>{k=cl(k);return k*k*(3-2*k)};
+const nz=i=>{const s=Math.sin(i*12.9898+78.233)*43758.5453;return s-Math.floor(s)};
+const rotY=(p,a)=>V(p.x*Math.cos(a)+p.z*Math.sin(a),p.y,-p.x*Math.sin(a)+p.z*Math.cos(a));
+const rotX=(p,a,c)=>{const q=sub(p,c);return add(c,V(q.x,q.y*Math.cos(a)-q.z*Math.sin(a),q.y*Math.sin(a)+q.z*Math.cos(a)))};
+const rgba=(c,a)=>`rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+// ---- 世界(cm、Yが上、プレイヤーは+Zの敵を見ている) ----
+const ENEMY=V(0,0,0),PXZ=V(0,0,-116),RISE=628;
+const NEIGH=[V(330,0,250),V(-330,0,250)];
+const UP_END=25;//切り上げで上がりきる
+const STEAL=30;//奪った武器を使うステートに入る
+const W={sword:{use:30+34,hit:30+34+9,name:'剣(投げる)'},baz:{use:30+17,hit:30+17+16,name:'バズーカ(撃つ)'}};
+
+// ---- 体(局所座標: x=右 y=上 z=前) ----
+const J=['hip','chest','head','lSh','lEl','lHa','rSh','rEl','rHa','lKn','lFt','rKn','rFt'];
+const BONES=[['hip','chest'],['chest','head'],['lSh','rSh'],['lSh','lEl'],['lEl','lHa'],['rSh','rEl'],['rEl','rHa'],['hip','lKn'],['lKn','lFt'],['hip','rKn'],['rKn','rFt']];
+const P=(o)=>Object.fromEntries(J.map(k=>[k,V(...(o[k]))]));
+const POSE={
+ stand:P({hip:[0,95,0],chest:[0,140,0],head:[0,166,0],lSh:[-18,140,0],lEl:[-24,116,4],lHa:[-26,93,10],rSh:[18,140,0],rEl:[24,116,6],rHa:[24,96,22],lKn:[-10,50,6],lFt:[-12,2,0],rKn:[10,50,6],rFt:[12,2,0]}),
+ slash:P({hip:[0,92,0],chest:[0,136,8],head:[0,160,14],lSh:[-18,136,6],lEl:[-26,112,14],lHa:[-24,92,24],rSh:[18,136,6],rEl:[30,118,30],rHa:[22,104,52],lKn:[-12,52,20],lFt:[-12,2,8],rKn:[12,48,-6],rFt:[14,2,-22]}),
+ upper:P({hip:[0,95,0],chest:[0,140,4],head:[0,165,8],lSh:[-18,140,2],lEl:[-28,120,8],lHa:[-24,104,18],rSh:[18,140,2],rEl:[26,170,12],rHa:[24,200,22],lKn:[-12,72,28],lFt:[-12,40,2],rKn:[12,60,18],rFt:[12,30,-8]}),
+ hold:P({hip:[0,95,0],chest:[0,140,4],head:[0,165,8],lSh:[-18,140,2],lEl:[-32,124,14],lHa:[-22,140,26],rSh:[18,140,2],rEl:[28,118,-6],rHa:[32,100,-24],lKn:[-12,74,30],lFt:[-12,42,4],rKn:[12,66,24],rFt:[12,36,-4]}),
+ wind:P({hip:[0,95,0],chest:[0,140,-6],head:[0,164,-4],lSh:[-18,140,-4],lEl:[-30,166,-14],lHa:[-24,190,-32],rSh:[18,140,-4],rEl:[28,118,-6],rHa:[32,100,-24],lKn:[-12,74,30],lFt:[-12,42,4],rKn:[12,66,24],rFt:[12,36,-4]}),
+ rel:P({hip:[0,95,0],chest:[0,134,14],head:[0,156,24],lSh:[-18,134,12],lEl:[-16,126,40],lHa:[-6,112,62],rSh:[18,134,12],rEl:[28,114,0],rHa:[32,98,-18],lKn:[-12,70,34],lFt:[-12,36,10],rKn:[12,62,26],rFt:[12,30,0]}),
+ baz:P({hip:[0,95,0],chest:[0,136,10],head:[0,160,18],lSh:[-18,136,8],lEl:[-26,118,24],lHa:[-14,124,38],rSh:[18,136,8],rEl:[28,116,-4],rHa:[32,98,-22],lKn:[-12,72,30],lFt:[-12,40,4],rKn:[12,64,24],rFt:[12,34,-4]}),
+ fall:P({hip:[0,95,0],chest:[0,140,2],head:[0,165,4],lSh:[-18,140,0],lEl:[-34,128,4],lHa:[-44,112,8],rSh:[18,140,0],rEl:[34,128,0],rHa:[44,112,-8],lKn:[-12,56,14],lFt:[-12,14,0],rKn:[12,56,14],rFt:[12,14,0]}),
+ land:P({hip:[0,60,0],chest:[0,100,18],head:[0,122,28],lSh:[-18,100,16],lEl:[-30,78,26],lHa:[-30,56,34],rSh:[18,100,16],rEl:[30,80,6],rHa:[36,64,-16],lKn:[-12,40,30],lFt:[-14,2,10],rKn:[12,36,-10],rFt:[14,2,-26]}),
+ ehit:P({hip:[0,92,0],chest:[0,134,-12],head:[0,158,-20],lSh:[-18,134,-12],lEl:[-28,112,0],lHa:[-30,92,12],rSh:[18,134,-12],rEl:[28,112,0],rHa:[30,92,12],lKn:[-10,48,6],lFt:[-12,2,0],rKn:[10,48,6],rFt:[12,2,-6]})
+};
+const mixP=(a,b,k)=>Object.fromEntries(J.map(n=>[n,lerpV(a[n],b[n],k)]));
+
+// ---- 時間(血殺のスロー) ----
+const KES={
+ K1:{name:'K1 今のスキル血殺',slow:0.1,slowLen:60,red:60,cam:'skill',d:[['カメラ','SkillKessatuCamera: プレイヤーから2.5m・同じ高さから敵の方へ少し向く(2Fで寄る)。'],['時間','スロー0.1を60F(実フレーム)。'],['気になる点','プレイヤーが空中なので、地上の敵がほぼ画面に入らない。']]},
+ K2:{name:'K2 画角そのまま・短く',slow:0.3,slowLen:30,red:40,cam:'keep',d:[['カメラ','奪うときのカメラのまま動かさない。'],['時間','スロー0.3を30F。赤い画面は40Fで、雑魚用に短く。'],['良い点','空から仕留めた形がそのまま見える。何度見ても疲れにくい。']]},
+ K3:{name:'K3 着弾へ寄る',slow:0.25,slowLen:36,red:46,cam:'punch',d:[['カメラ','当たった瞬間に、カメラが着弾点へ45%寄って注視点も着弾点へ(6F)。スローが終わったら戻る。'],['時間','スロー0.25を36F。'],['良い点','殺した瞬間が大きく見える。'],['気になる点','寄るとプレイヤーが画面から外れることがある。']]},
+ K4:{name:'K4 止め絵＋そのまま',slow:0,slowLen:12,red:30,cam:'keep',small:true,d:[['カメラ','そのまま。'],['時間','当たった瞬間に12Fだけ完全に止める(ヒットストップ)、そのあと普通の速さ。赤い画面30F・文字は小さめ。'],['良い点','いちばん短い。連続で何体も割るときにテンポが落ちない。']]}
+};
+const KORDER=['K1','K2','K3','K4'];
+// 実フレーム r → ゲームの時間
+function timeMap(wp,kk){const H=W[wp].hit,k=KES[kk];const g=[];let t=0;for(let r=0;r<400;r++){g.push(t);let s=1;if(t>=H&&r<rHit(wp,kk)+k.slowLen)s=k.slow;t+=s}return g}
+function rHit(wp){return W[wp].hit}// 当たるまではスロー無しなので同じ
+
+// ---- プレイヤー・敵の位置と姿勢 ----
+function playerState(wp,t,r,kk){
+ const w=W[wp],Hr=rHit(wp),FALL_R=Hr+45;
+ let y=0,pose=POSE.stand;
+ if(t<UP_END){const k=ease(t/UP_END);y=RISE*k;pose=t<4?mixP(POSE.stand,POSE.slash,t/4):mixP(POSE.slash,POSE.upper,cl((t-4)/8))}
+ else{y=RISE;pose=POSE.upper;
+  if(t>=STEAL-4)pose=mixP(POSE.upper,POSE.hold,cl((t-STEAL+4)/8));
+  if(wp==='sword'){if(t>=w.use-14)pose=mixP(POSE.hold,POSE.wind,cl((t-w.use+14)/12));if(t>=w.use)pose=mixP(POSE.wind,POSE.rel,cl((t-w.use)/3))}
+  else{if(t>=STEAL)pose=mixP(POSE.hold,POSE.baz,cl((t-STEAL)/8));if(t>=w.use&&t<w.use+6){const kk2=1-Math.abs((t-w.use)-2)/4;pose=mixP(POSE.baz,POSE.hold,cl(kk2)*0.5)}}
+ }
+ let lean=0;
+ if(r>=FALL_R){//落ちる・着地
+  const a=r-FALL_R,g=1.2,vy=0;const dy=0.5*g*a*a;y=Math.max(0,RISE-dy);
+  if(y>0)pose=mixP(pose,POSE.fall,cl(a/10));else{const la=a-Math.sqrt(2*RISE/g);pose=mixP(POSE.land,POSE.stand,cl((la-16)/14))}
+ }
+ return{pos:V(PXZ.x,y,PXZ.z),pose,face:0,lean};
+}
+function enemyState(i,wp,t,r,kk){
+ const base=i<0?ENEMY:NEIGH[i],face=Math.PI;let pose=POSE.stand,fallK=0;
+ const killed=i<0||(wp==='baz');//バズーカは近くの敵にも当たる
+ if(i<0){if(t>=6&&t<40)pose=mixP(POSE.ehit,POSE.stand,cl((t-14)/20));}
+ const H=W[wp].hit+(i<0?0:2);
+ if(killed&&t>=H){pose=POSE.ehit;fallK=ease((t-H)/18)}
+ return{pos:base,pose,face,fallK,killed:killed&&t>=H};
+}
+function world(pose,pos,face,fallK=0){
+ const o={};for(const n of J){let p=pose[n];if(fallK>0)p=rotX(p,-fallK*1.45,V(0,0,0));p=rotY(p,face);o[n]=add(pos,p)}return o;
+}
+
+// ---- 武器 ----
+function weaponPos(wp,t,pj,ej){//手から外れて左手へ → 使う
+ const hand=pj.lHa,eHand=ej.rHa;
+ if(t<8)return{at:eHand,dir:V(0,0,-1),inEnemy:true};
+ if(t<24){const k=ease((t-8)/16),p=add(lerpV(eHand,hand,k),V(0,Math.sin(k*Math.PI)*120,0));const a=t*0.45;return{at:p,dir:norm(V(Math.cos(a),Math.sin(a),0.3))}}
+ if(wp==='sword'){const w=W.sword;
+  if(t<w.use){const d=norm(add(sub(pj.lHa,pj.lEl),V(0,0.6,0)));return{at:hand,dir:d}}
+  if(t<w.hit){const k=(t-w.use)/(w.hit-w.use),to=add(ENEMY,V(0,100,0)),p=lerpV(hand,to,k*k),a=(t-w.use)*1.1;const f=norm(sub(to,hand));return{at:p,dir:norm(add(mul(f,Math.cos(a)),mul(V(0,1,0),Math.sin(a)))),thrown:true,from:hand}}
+  return{stuck:true};
+ }
+ //バズーカ: 肩から手の上へ
+ const up=norm(sub(pj.head,pj.chest)),back=add(pj.lSh,mul(up,9)),grip=pj.lHa;return{at:grip,dir:norm(sub(add(grip,mul(up,9)),back)),baz:true};
+}
+function missiles(wp,t,pj){
+ if(wp!=='baz')return[];const w=W.baz;if(t<w.use||t>w.hit+30)return[];
+ const up=norm(sub(pj.head,pj.chest)),grip=pj.lHa,back=add(pj.lSh,mul(up,9)),dir=norm(sub(add(grip,mul(up,9)),back)),muz=add(add(grip,mul(up,9)),mul(dir,70));
+ const tg=[ENEMY,NEIGH[0],ENEMY,NEIGH[1],ENEMY];
+ return tg.map((e,i)=>{const to=add(e,V(((i%3)-1)*40,100+(i%2?-25:10),0));const side=norm(cross(V(0,1,0),norm(sub(to,muz))));const ctrl=add(add(lerpV(muz,to,0.35),V(0,160+(i%3)*60,0)),mul(side,(i-2)*90));
+  const k=cl((t-w.use)/(w.hit-w.use)),q=k*k*(0.6+0.4*k);const p=add(add(mul(muz,(1-q)*(1-q)),mul(ctrl,2*(1-q)*q)),mul(to,q*q));return{p,boom:t>=w.hit,ba:t-w.hit,to}});
+}
+
+// ---- カメラ ----
+const CAMS={
+ C1:{name:'C1 今(ボスと同じ)',d:[['カメラ','BossPartThrowCamera: プレイヤーを中心に、敵→プレイヤーの軸から60°回し、28°見下ろし・距離350。'],['気になる点','プレイヤーが6m上にいるので、地上の敵が画面の下の外に出る。']]},
+ C2:{name:'C2 2人の間を斜め上から',d:[['カメラ','注視点はプレイヤーの胸と敵の胸の間。敵→プレイヤーの軸から31°回す。距離は2人の離れ具合の1.3倍(最低500)。30°見下ろし。'],['良い点','2人とも入り、投げた剣・ミサイルが落ちていく線が全部見える。']]},
+ C3:{name:'C3 肩越しに見下ろす',d:[['カメラ','プレイヤーの後ろ上(高さ+260・後ろ220・横90)から、敵を見下ろす。'],['良い点','自分が狙っている感じ。武器が手前から奥の敵へ飛ぶ。'],['気になる点','プレイヤーの後ろ姿が大きく、敵が小さい。']]},
+ C4:{name:'C4 敵の足元から見上げる',d:[['カメラ','敵の後ろ横の低い所(高さ60)から、空中のプレイヤーを見上げる。'],['良い点','武器がカメラに向かって降ってくる迫力。血殺で敵が黒くなるのが手前で見える。'],['気になる点','部屋の天井・壁が映りやすい。']]},
+ C5:{name:'C5 真横から',d:[['カメラ','2人の真ん中を真横(9m)から。'],['良い点','高さの差と、武器が落ちていく弧がいちばん分かりやすい。'],['気になる点','平たく見える。']]}
+};
+const CORDER=['C1','C2','C3','C4','C5'];
+function dirHV(h,v){return V(Math.sin(h)*Math.cos(v),-Math.sin(v),Math.cos(h)*Math.cos(v))}
+function followCam(ps){const tgt=add(ps.pos,V(0,150,0)),v=Math.PI/10;return{eye:sub(tgt,mul(dirHV(0,v),350)),tgt}}
+function camOf(c,ps,es){
+ const pc=add(ps.pos,V(0,130,0)),ec=add(es.pos,V(0,100,0));
+ const toE=norm(V(ec.x-pc.x,0,ec.z-pc.z)),hE=Math.atan2(toE.x,toE.z);
+ if(c==='C1'){const tgt=add(ps.pos,V(0,150,0));return{eye:sub(tgt,mul(dirHV(hE-Math.PI/3,Math.PI/10+Math.PI/18),350)),tgt}}
+ if(c==='C2'){const tgt=lerpV(pc,ec,0.5),sep=len(sub(pc,ec)),d=Math.max(500,sep*1.3);return{eye:sub(tgt,mul(dirHV(hE-0.55,0.5),d)),tgt}}
+ if(c==='C3'){const side=cross(V(0,1,0),toE);return{eye:add(add(add(pc,V(0,260,0)),mul(toE,-220)),mul(side,-90)),tgt:ec}}
+ if(c==='C4'){const side=cross(V(0,1,0),toE);return{eye:add(add(add(es.pos,V(0,70,0)),mul(toE,330)),mul(side,-260)),tgt:lerpV(pc,ec,0.6)}}
+ if(c==='C5'){const side=cross(V(0,1,0),toE),tgt=lerpV(pc,ec,0.5);return{eye:add(add(tgt,mul(side,-900)),V(0,60,0)),tgt}}
+}
+function skillCam(ps,hitPos){//SkillKessatuCamera
+ const p0=V(ps.pos.x,0,ps.pos.z),e0=V(hitPos.x,0,hitPos.z),EtoP=mul(norm(sub(p0,e0)),250);
+ const rp=rotY(EtoP,-80*Math.PI/180);return{eye:add(add(ps.pos,rp),V(0,100,0)),tgt:add(add(ps.pos,mul(norm(sub(e0,p0)),100)),V(0,100,0))}
+}
+function camAt(c,kk,wp,r,t,ps,es){
+ let cam=followCam(ps);
+ if(t>=STEAL){const k=ease((t-STEAL)/20),cc=camOf(c,ps,es);cam={eye:lerpV(cam.eye,cc.eye,k),tgt:lerpV(cam.tgt,cc.tgt,k)}}
+ const Hr=rHit(wp),K=KES[kk],a=r-Hr;
+ if(a>=0&&a<K.red+15){
+  const hitPos=add(ENEMY,V(0,100,0));
+  if(K.cam==='skill'&&a<K.red){const s=skillCam(ps,hitPos),k=cl(a/2);cam={eye:lerpV(cam.eye,s.eye,k),tgt:lerpV(cam.tgt,s.tgt,k)}}
+  if(K.cam==='punch'){const k=a<6?ease(a/6):a<K.slowLen?1:1-sm((a-K.slowLen)/16);cam={eye:lerpV(cam.eye,lerpV(cam.eye,hitPos,0.45),k),tgt:lerpV(cam.tgt,hitPos,k)}}
+ }
+ return cam;
+}
+
+// ---- 描画 ----
+const FOV=60*Math.PI/180;
+function mkProj(cam,Wd,Hd){const f=norm(sub(cam.tgt,cam.eye)),r=norm(cross(V(0,1,0),f)),u=cross(f,r),foc=(Hd/2)/Math.tan(FOV/2);
+ return p=>{const q=sub(p,cam.eye),z=dot(q,f);if(z<5)return null;return{x:Wd/2+dot(q,r)*foc/z,y:Hd/2-dot(q,u)*foc/z,z,s:foc/z}}}
+function line3(g,pr,a,b,col,w){const A=pr(a),B=pr(b);if(!A||!B)return;g.strokeStyle=col;g.lineWidth=Math.max(1,w*(A.s+B.s)/2);g.beginPath();g.moveTo(A.x,A.y);g.lineTo(B.x,B.y);g.stroke()}
+function figure(g,pr,j,col,dark){
+ g.lineCap='round';
+ for(const[a,b]of BONES){const isL=a[0]==='l'||b[0]==='l';line3(g,pr,j[a],j[b],isL&&!dark?rgba(col.map(v=>v*.6|0),1):rgba(col,1),a==='hip'&&b==='chest'?7:5)}
+ const H=pr(j.head);if(H){g.fillStyle=rgba(col,1);g.beginPath();g.arc(H.x,H.y,Math.max(2,10*H.s),0,7);g.fill()}
+}
+function glow(g,x,y,r,c,a){if(a<=0||r<=0)return;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,rgba(c,a));gr.addColorStop(1,rgba(c,0));g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+
+function render(g,c,kk,wp,r,Wd=640,Hd=360){
+ const tm=timeMap(wp,kk),t=tm[Math.min(r,tm.length-1)];
+ const K=KES[kk],Hr=rHit(wp),a=r-Hr,red=a>=0?(a<4?a/4:a<K.red?1:Math.max(0,1-(a-K.red)/15)):0;
+ const ps=playerState(wp,t,r,kk),es=enemyState(-1,wp,t,r,kk);
+ const cam=camAt(c,kk,wp,r,t,ps,es),pr=mkProj(cam,640,360);
+ g.save();g.setTransform(Wd/640,0,0,Hd/360,0,0);
+ // 背景
+ const bg=g.createLinearGradient(0,0,0,360);bg.addColorStop(0,'#1c1b26');bg.addColorStop(1,'#0e0d13');g.fillStyle=bg;g.fillRect(0,0,640,360);
+ // 床(格子)
+ g.lineWidth=1;for(let i=-10;i<=10;i++){const c1=i%5===0?'rgba(120,115,140,.55)':'rgba(70,66,84,.5)';line3(g,pr,V(i*200,0,-1500),V(i*200,0,2000),c1,0.6);line3(g,pr,V(-2000,0,i*200+250),V(2000,0,i*200+250),c1,0.6)}
+ // 壁の目安(部屋の奥)
+ line3(g,pr,V(-2000,0,2000),V(2000,0,2000),'rgba(90,90,120,.6)',1);line3(g,pr,V(-2000,900,2000),V(2000,900,2000),'rgba(90,90,120,.4)',1);
+ if(red>0){g.save();g.globalAlpha=red*0.85;const rb=g.createLinearGradient(0,0,0,360);rb.addColorStop(0,'#8a0c16');rb.addColorStop(1,'#2a0206');g.fillStyle=rb;g.fillRect(0,0,640,360);g.restore();
+  g.save();g.globalAlpha=red*.8;const vg=g.createRadialGradient(320,180,150,320,180,400);vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,1)');g.fillStyle=vg;g.fillRect(0,0,640,360);g.restore();
+  // 白い爆発(敵の後ろ)
+  const E=pr(add(ENEMY,V(0,100,0)));if(E)burst(g,E.x,E.y,a,red,K.small?0.6:1);
+  kessatsuText(g,a,red,K.small);
+ }
+ // 敵
+ const dark=red>0.5;
+ const all=[es,enemyState(0,wp,t,r,kk),enemyState(1,wp,t,r,kk)];
+ all.forEach((e,i)=>{const j=world(e.pose,e.pos,e.face,e.fallK);figure(g,pr,j,dark?[8,6,10]:(i===0?[150,160,180]:[115,120,135]),dark);
+  // 敵の武器(割った敵は8Fで外れる)
+  if(i>0||t<8){const h=j.rHa,d=V(0,0.3,-1);line3(g,pr,h,add(h,mul(norm(d),70)),dark?'#000':'#cfd4de',3)}});
+ // プレイヤー
+ const pj=world(ps.pose,ps.pos,0);figure(g,pr,pj,[235,230,222]);
+ {const h=pj.rHa,d=norm(V(0.2,-0.3,-1));line3(g,pr,h,add(h,mul(d,80)),'#e8ecf4',2.5)}//自分の刀
+ // 奪った武器
+ const wpn=weaponPos(wp,t,pj,world(es.pose,es.pos,es.face));
+ if(wpn&&!wpn.inEnemy&&!wpn.stuck){
+  if(wpn.baz){const back=sub(wpn.at,mul(wpn.dir,40));line3(g,pr,back,add(wpn.at,mul(wpn.dir,75)),'#4f5a4a',9);if(t<W.baz.use)line3(g,pr,add(wpn.at,mul(wpn.dir,75)),add(wpn.at,mul(wpn.dir,92)),'#8a7a50',7)}
+  else{line3(g,pr,wpn.at,add(wpn.at,mul(wpn.dir,70)),'#dfe3ec',3);if(wpn.thrown){g.save();g.globalCompositeOperation='lighter';line3(g,pr,wpn.from,wpn.at,'rgba(255,230,200,.35)',2);const P2=pr(wpn.at);if(P2)glow(g,P2.x,P2.y,26*P2.s*3,[255,230,200],.7);g.restore()}}
+ }
+ if(wpn&&wpn.stuck&&!dark){const h=add(ENEMY,V(-10,110,-20));line3(g,pr,h,add(h,V(-30,40,-50)),'#dfe3ec',3)}
+ // ミサイル
+ for(const m of missiles(wp,t,pj)){
+  if(!m.boom){const P2=pr(m.p);if(P2){g.save();g.globalCompositeOperation='lighter';glow(g,P2.x,P2.y,40*P2.s,[255,170,80],.9);g.restore();g.fillStyle='#9a8a60';g.beginPath();g.arc(P2.x,P2.y,Math.max(2,6*P2.s),0,7);g.fill()}}
+  else if(m.ba<30){const P2=pr(m.to);if(P2){g.save();g.globalCompositeOperation='lighter';glow(g,P2.x,P2.y,(60+m.ba*8)*P2.s,[255,150,60],.9*(1-m.ba/30));glow(g,P2.x,P2.y,(30+m.ba*3)*P2.s,[255,240,200],cl(1-m.ba/10));g.restore()}}
+ }
+ // 外れた瞬間の光
+ if(t>=8&&t<14){const P2=pr(world(es.pose,es.pos,es.face).rHa);if(P2){g.save();g.globalCompositeOperation='lighter';glow(g,P2.x,P2.y,50,[255,240,220],1-(t-8)/6);g.restore()}}
+ // 画面の外の敵の印(見えていないことが分かるように)
+ const E2=pr(add(ENEMY,V(0,100,0)));if(!E2||E2.x<0||E2.x>640||E2.y<0||E2.y>360){g.fillStyle='rgba(255,90,100,.9)';g.font='12px "Yu Gothic UI",sans-serif';g.fillText('▼ 割った敵が画面の外',250,350)}
+ g.restore();
+ // 文字
+ g.save();g.setTransform(Wd/640,0,0,Hd/360,0,0);g.fillStyle='rgba(232,228,220,.9)';g.font='12px "Yu Gothic UI",sans-serif';g.fillText(`${CAMS[c].name} / ${K.name} / ${W[wp].name}`,10,18);
+ g.fillStyle='rgba(160,154,168,.95)';g.fillText(phase(wp,t,r,kk)+`  実${r}F・ゲーム${t.toFixed(0)}F`,10,34);
+ if(a>=0&&a<K.slowLen){g.fillStyle='rgba(255,200,200,.95)';g.fillText(K.slow===0?'停止':'スロー ×'+K.slow,560,18)}g.restore();
+}
+function phase(wp,t,r,kk){const w=W[wp];if(t<UP_END)return'切り上げ(敵は打ち上げない)';if(t<STEAL)return'武器が左手に来る';if(t<w.use)return wp==='sword'?'空中で振りかぶる':'担いで狙う';if(t<w.hit)return wp==='sword'?'投げた':'撃った';if(r<rHit(wp)+45)return'血殺';return'落ちる・着地'}
+function burst(g,x,y,a,al,sc){const k=ease(a/4)*sc;g.save();g.globalAlpha=al;g.fillStyle='#fff';g.strokeStyle='#fff';g.lineCap='round';
+ for(let i=0;i<40;i++){const an=-0.6+(nz(i)-.5)*1.6,L=(20+nz(i+1)*90)*k;g.lineWidth=1+nz(i+2)*3.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+Math.cos(an)*L,y+Math.sin(an)*L);g.stroke();g.beginPath();g.arc(x+Math.cos(an)*L*1.15,y+Math.sin(an)*L*1.15,(1.5+nz(i+3)*4)*k,0,7);g.fill()}
+ g.beginPath();g.ellipse(x+8*k,y-3*k,22*k,13*k,-0.5,0,7);g.fill();g.restore()}
+function kessatsuText(g,a,al,small){if(a<2)return;const k=ease((a-2)/5),s=(small?0.6:1)*lerp(1.25,1,k);g.save();g.globalAlpha=al*k;
+ if(imgs.splash&&!small){const w=imgs.splash.width*.5*s,h=imgs.splash.height*.5*s;g.save();g.translate(640/15,360-75);g.rotate(Math.PI/4);g.drawImage(imgs.splash,-w/2,-h/2,w,h);g.restore()}
+ if(imgs.blood){const w=imgs.blood.width*.4*s,h=imgs.blood.height*.4*s;g.save();g.translate(small?580:540,small?60:90);g.rotate(-Math.PI/12);g.drawImage(imgs.blood,-w/2,-h/2,w,h);g.restore()}
+ if(imgs.satsu){const w=imgs.satsu.width*.25*s,h=imgs.satsu.height*.25*s;g.drawImage(imgs.satsu,(small?560:384)-w/2,(small?150:260)-h/2,w,h)}
+ g.restore()}
+
+// ---- 画面 ----
+const TOTAL=220;
+const cv=document.getElementById('cv'),g=cv.getContext('2d');
+let cam='C2',kes='K2',wp='sword',r=0,playing=true,acc=0,all=false;
+const seek=document.getElementById('seek'),grid=document.getElementById('grid');seek.max=TOTAL-1;
+function btns(id,keys,get,set,nameOf){const el=document.getElementById(id);keys.forEach(k=>{const b=document.createElement('button');b.textContent=nameOf(k);b.dataset.k=k;b.onclick=()=>{set(k);sync()};el.appendChild(b)})}
+btns('cams',CORDER,()=>cam,k=>{cam=k;all=false},k=>CAMS[k].name);
+btns('kes',KORDER,()=>kes,k=>kes=k,k=>KES[k].name);
+btns('wps',['sword','baz'],()=>wp,k=>wp=k,k=>W[k].name);
+document.getElementById('play').onclick=()=>{playing=!playing;sync()};
+document.getElementById('allb').onclick=()=>{all=!all;sync()};
+seek.oninput=()=>{r=+seek.value;playing=false;sync()};
+const subs=CORDER.map(k=>{const d=document.createElement('div'),c=document.createElement('canvas');c.width=640;c.height=360;d.appendChild(c);const s=document.createElement('span');s.textContent=CAMS[k].name;d.appendChild(s);grid.appendChild(d);return{k,g:c.getContext('2d')}});
+function sync(){
+ document.body.classList.toggle('all',all);
+ document.querySelectorAll('#cams button').forEach(b=>b.classList.toggle('on',!all&&b.dataset.k===cam));
+ document.querySelectorAll('#kes button').forEach(b=>b.classList.toggle('on',b.dataset.k===kes));
+ document.querySelectorAll('#wps button').forEach(b=>b.classList.toggle('on',b.dataset.k===wp));
+ document.getElementById('play').textContent=playing?'一時停止':'再生';
+ document.getElementById('allb').classList.toggle('on',all);
+ const dl=document.getElementById('desc');dl.innerHTML='';
+ for(const[a,b]of[...(all?[]:CAMS[cam].d),...KES[kes].d]){const dt=document.createElement('dt');dt.textContent=a;const dd=document.createElement('dd');dd.textContent=b;dl.append(dt,dd)}
+ draw();
+}
+function draw(){seek.value=r;document.getElementById('ph').textContent=`実フレーム ${r} / ${TOTAL-1}(60fps)`;if(all)subs.forEach(s=>render(s.g,s.k,kes,wp,r));else render(g,cam,kes,wp,r)}
+let last=performance.now();
+function loop(now){const dt=now-last;last=now;if(playing){acc+=dt*(document.getElementById('slow').checked?.5:1)/16.667;while(acc>=1){acc--;r=(r+1)%TOTAL}draw()}requestAnimationFrame(loop)}
+(function(){const h=decodeURIComponent(location.hash.slice(1));if(!h)return;const[a,b,c,d]=h.split(',');if(a==='all')all=true;else if(CAMS[a])cam=a;if(KES[b])kes=b;if(W[c])wp=c;if(d!==undefined&&d!==''){r=Math.max(0,Math.min(TOTAL-1,+d|0));playing=false}})();
+sync();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

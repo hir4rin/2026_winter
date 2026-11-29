@@ -1,0 +1,51 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;padding:0;background:transparent;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<script>
+// スキルのボタンUIの画像を描く(MakeSkillIcon.ps1 が ?part=〜&size=〜 で開いて撮る)
+// 絵は tools/SkillButtonMock/skill_icon_mock.html の P22(矢印)と同じ。形はボタンの板と同じ菱形
+const q=new URLSearchParams(location.search);
+const part=q.get("part")||"weak";
+const size=+(q.get("size")||72);
+const D=Math.PI/180;
+const W_COL={glow:"#8fd0ff",mid:"#bfe6ff",core:"#ffffff"}, H_COL={glow:"#ff4a32",mid:"#ff8a6a",core:"#ffe2d6"};
+
+function canvas(n=256){const c=document.createElement("canvas");c.width=c.height=n;return [c,c.getContext("2d")]}
+// 菱形の道(中心128、半分の対角線 h)
+function dia(g,h){g.beginPath();g.moveTo(128,128-h);g.lineTo(128+h,128);g.lineTo(128,128+h);g.lineTo(128-h,128);g.closePath()}
+function plate(g,c0,c1,c2){const bg=g.createRadialGradient(118,100,8,128,128,128);bg.addColorStop(0,c0);bg.addColorStop(.55,c1);bg.addColorStop(1,c2);g.fillStyle=bg;dia(g,126);g.fill()}
+function vignette(g,a){const v=g.createRadialGradient(128,128,50,128,128,126);v.addColorStop(0,"rgba(0,0,0,0)");v.addColorStop(1,`rgba(0,0,0,${a})`);g.fillStyle=v;dia(g,126);g.fill()}
+function gloss(g,a){g.save();dia(g,120);g.clip();const gl=g.createLinearGradient(0,10,0,128);gl.addColorStop(0,`rgba(255,255,255,${a})`);gl.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gl;g.fillRect(0,0,256,128);g.restore()}
+function rimSilver(g){const r=g.createLinearGradient(0,0,256,256);r.addColorStop(0,"#f4f6fa");r.addColorStop(.45,"#8a909b");r.addColorStop(.55,"#5a5f68");r.addColorStop(1,"#d8dde6");
+  g.lineJoin="miter";g.strokeStyle=r;g.lineWidth=8;dia(g,121);g.stroke();g.strokeStyle="rgba(0,0,0,.7)";g.lineWidth=2;dia(g,113);g.stroke()}
+function slash(g,cx,cy,len,w,rot,c0,c1,a=1){g.save();g.translate(cx,cy);g.rotate(rot);g.globalAlpha=a;g.beginPath();g.moveTo(-len/2,0);g.quadraticCurveTo(0,-w,len/2,0);g.quadraticCurveTo(0,w*.35,-len/2,0);g.closePath();
+  const gr=g.createLinearGradient(-len/2,0,len/2,0);gr.addColorStop(0,"rgba(255,255,255,0)");gr.addColorStop(.35,c0);gr.addColorStop(.6,c1);gr.addColorStop(1,"rgba(255,255,255,0)");g.fillStyle=gr;g.fill();g.restore()}
+
+// 弱・強のアイコン(P22 矢印)。菱形の中に収まるよう少し小さめ
+function icon(kind){
+  const [c,g]=canvas(),W=kind==="weak",C=W?W_COL:H_COL;
+  W?plate(g,"#2a5a8f","#0f2546","#050a16"):plate(g,"#7a1a18","#3a070b","#120203");
+  g.save();dia(g,118);g.clip();g.shadowColor=C.glow;g.shadowBlur=16;
+  const chev=(x,y,s,rot,a)=>{g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);g.globalAlpha=a;const cg=g.createLinearGradient(-30,0,30,0);cg.addColorStop(0,C.mid);cg.addColorStop(1,C.core);g.fillStyle=cg;
+    g.beginPath();g.moveTo(-26,-34);g.lineTo(10,0);g.lineTo(-26,34);g.lineTo(-10,34);g.lineTo(26,0);g.lineTo(-10,-34);g.closePath();g.fill();g.restore()};
+  if(W){chev(92,128,.9,0,.35);chev(124,128,.9,0,.65);chev(156,128,.9,0,1);g.globalCompositeOperation="lighter";slash(g,128,128,210,8,-6*D,C.mid,C.core,.7)}
+  else{chev(128,168,1.0,-90*D,.35);chev(128,134,1.12,-90*D,.65);chev(128,98,1.25,-90*D,1)}
+  g.restore();vignette(g,.55);gloss(g,.2);rimSilver(g);
+  return c;
+}
+// ゲージの輪(白。色はゲームで付ける)。アイコンの外側にぴったり付く菱形の線
+function ring(){const [c,g]=canvas();g.strokeStyle="#ffffff";g.lineJoin="miter";g.lineWidth=14;dia(g,110);g.stroke();return c}
+// 光(白。加算で使う)。菱形の線をぼかした物
+function glow(){const [c,g]=canvas();g.filter="blur(12px)";g.strokeStyle="rgba(255,255,255,.9)";g.lineJoin="round";g.lineWidth=26;dia(g,84);g.stroke();g.filter="blur(24px)";g.lineWidth=30;dia(g,84);g.stroke();return c}
+// 菱形(白)。暗い幕などに使う
+function discPart(){const [c,g]=canvas();g.fillStyle="#ffffff";dia(g,122);g.fill();return c}
+
+const src={weak:()=>icon("weak"),heavy:()=>icon("heavy"),ring,glow,disc:discPart}[part]();
+// きれいに縮める(半分ずつ)
+let cur=src;
+while(cur.width/2>=size){const [n,ng]=canvas(cur.width/2);ng.imageSmoothingQuality="high";ng.drawImage(cur,0,0,n.width,n.height);cur=n}
+const [out,og]=canvas(size);og.imageSmoothingQuality="high";og.drawImage(cur,0,0,size,size);
+document.body.appendChild(out);
+</script>
+</body></html>

@@ -101,8 +101,8 @@ public:
 	//フォトモード中、入力からカメラを動かす
 	void UpdatePhotoCamera();
 	void SetPhotoCamera();
-	Vector3 GetPhotoCameraPos() { return m_photoCamPos; }
-	Vector3 GetPhotoCameraTarget() { return m_photoCamTarget; }
+	Vector3 GetPhotoCameraPos() { return m_photoCameraPos; }
+	Vector3 GetPhotoCameraTarget() { return m_photoCameraTarget; }
 
 	//プレイヤーの攻撃がヒットしたとき//PlayerCamera中だけBattleSmoothCameraに遷移する
 	void OnPlayerAttackHit();
@@ -174,12 +174,12 @@ private:
 
 	Vector3 m_renderTarget = Vector3();//カメラ描画用の注視点
 
-	bool m_isAirAttackCam = false;//空中攻撃で入ってから着地するまで
-	float m_airCamWeight = 0.0f;//効き具合0~1
-	float m_airCamFocusY = 0.0f;//なめらかにした高さ
-	float m_airCamGroundY = 0.0f;//飛んだときの床の高さ
-	bool m_isDropCam = false;//下りる攻撃に入ってから着地するまで
-	float m_airCamAngle = 0.0f;//今の角度(プラスでカメラが注視点より下)
+	bool m_isAirAttackCamera = false;//空中攻撃で入ってから着地するまで
+	float m_airCameraWeight = 0.0f;//効き具合0~1
+	float m_airCameraFocusY = 0.0f;//なめらかにした高さ
+	float m_airCameraGroundY = 0.0f;//飛んだときの床の高さ
+	bool m_isDropCamera = false;//下りる攻撃に入ってから着地するまで
+	float m_airCameraAngle = 0.0f;//今の角度(プラスでカメラが注視点より下)
 
 
 	//Fov用
@@ -201,8 +201,8 @@ private:
 	float m_fovOffsetWeight = 1.0f;//効き具合(0~1)//演出カメラ中は0へ
 
 	//フォトモード用のフリーカメラ
-	Vector3 m_photoCamPos = Vector3();
-	Vector3 m_photoCamTarget = Vector3();
+	Vector3 m_photoCameraPos = Vector3();
+	Vector3 m_photoCameraTarget = Vector3();
 	float m_photoAngleH = 0.0f;
 	float m_photoAngleV = 0.0f;
 	float m_kToTargetDistance = 500.0f;

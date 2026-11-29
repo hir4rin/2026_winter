@@ -1,5 +1,6 @@
 ﻿#include "Player.h"
 #include "PlayerState.h"
+#include "Character/Player/State/Attack/PlayerStateGuardBreakSteal.h"//[GBSteal]
 #include "Character/Player/State/Locomotion/PlayerStateIdle.h"
 #include "Character/Player/State/Locomotion/PlayerStateMove.h"
 #include "PlayerWeapon.h"
@@ -61,6 +62,7 @@ namespace
 	constexpr float kBloodWingTiltFollowRate = 0.5f;//体の傾きに翼を追従させる割合(0で向きだけ、1でボーンと同じだけ傾く)
 	constexpr float kBloodWingBackLean = -15.0f * DX_PI_F / 180.0f;//翼を背中側(カメラ側)に倒す角度//マイナスで後ろに倒れる
 	constexpr float kBloodWingActivateDelay = 40.0f;//発動の演出から翼を出すまで//演出の血が弾けるフレームに合わせる
+	constexpr float kUltDrainFrame = 20.0f * 60.0f;//必殺技状態の長さ(満タンから0まで)
 
 	constexpr float kHealRate = 0.4f;//1回の回復量(最大HPに対する割合)
 	constexpr float kHealEffectScale = 20.0f;//回復のエフェクトのスケール//1/20で作っている
@@ -138,7 +140,7 @@ Player::Player()
 {
 	m_hp = kInitialHp;
 	m_comboInfo.SkillGauge = kMaxGaugeValue;
-	m_comboInfo.UltGauge = kMaxGaugeValue;
+	m_comboInfo.UltGauge = static_cast<float>(kMaxGaugeValue);
 	//m_modelHandle = MV1LoadModel("data/Player/Player.mv1");
 	m_modelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::PlayerModel));
 	m_waistFrame = MV1SearchFrame(m_modelHandle, "pelvis");//腰のボーン
@@ -310,7 +312,7 @@ void Player::Update(Camera& camera)
 		//デバック用
 		if (input.IsTriggered("RT") && m_isUltimating)
 		{
-			m_isUltimating = false;
+			EndUlt();
 		}
 
 		/*if (input.IsTriggered("A"))
@@ -349,12 +351,13 @@ void Player::Update(Camera& camera)
 			if (CanUltFinish())ChangeState(std::make_shared<PlayerStateUlt>(GetWeakPtr()));
 		}
 		//必殺技状態に移行
-		else
+		else if(CanUltAttack())
 		{
 			m_isUltimating = true;
 			StartBloodWingActivate();
 		}
 	}
+	UpdateUltDrain();
 
 	//RBで回復
 	if (input.IsTriggered("RB"))
@@ -634,7 +637,7 @@ float Player::GetAttackFrame()
 
 void Player::StartSkillKessatsu(const Vector3& pos)
 {
-	auto battleMgr = System::GetInstance().GetBattleMgr();
+	/*auto battleMgr = System::GetInstance().GetBattleMgr();
 	battleMgr->SetUltStart(kSkillKessatuFrame, pos);
 	if (auto recorder = battleMgr->GetResultRecorder().lock()) recorder->AddTechnique(ResultData::Technique::SkillKessatsu);
 	if (battleMgr->GetIsLastHitEventPlaying())return;
@@ -642,6 +645,38 @@ void Player::StartSkillKessatsu(const Vector3& pos)
 	if (auto cameraManager = m_cameraManager.lock())
 	{
 		cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::SkillKessatuCamera);
+	}*/
+
+
+	KessatuSetting setting = {
+		.frame = kSkillKessatuFrame,
+		.timeScale = kSkillKessatuTimeScaleRate,
+		.slowFrame = kSkillKessatuSlowFrame,
+		.isChangeCamera = true
+	};
+
+	//新しいほうが合っているか確かめるため
+	StartSkillKessatsu(setting, pos);
+}
+
+void Player::StartSkillKessatsu(const KessatuSetting& setting, const Vector3& pos)
+{
+	auto battleMgr = System::GetInstance().GetBattleMgr();
+	if (!battleMgr)return;
+	//必殺技の開始を通知する
+	battleMgr->SetUltStart(setting.frame, pos);
+	//とどめのムービー中ならreturn
+	if (battleMgr->GetIsLastHitEventPlaying())return;
+	
+
+	//スロー
+	System::GetInstance().SetTimeScaleForFrames(setting.timeScale, setting.slowFrame);
+	if(setting.isChangeCamera)
+	{
+		if (auto cameraManager = m_cameraManager.lock())
+		{
+			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::SkillKessatuCamera);
+		}
 	}
 }
 
@@ -769,7 +804,7 @@ void Player::ChangeState(std::shared_ptr<PlayerState> newState)
 
 void Player::AddSkillGauge(int value)
 {
-	return;//一旦100のまま
+	//return;//一旦100のまま
 	m_comboInfo.SkillGauge += value;
 	if (m_comboInfo.SkillGauge > kMaxGaugeValue)
 	{
@@ -777,13 +812,27 @@ void Player::AddSkillGauge(int value)
 	}
 }
 
-void Player::AddUltGauge(int value)
+void Player::AddUltGauge(float value)
 {
-	m_comboInfo.UltGauge += value;
-	if (m_comboInfo.UltGauge > kMaxGaugeValue)
-	{
-		m_comboInfo.UltGauge = kMaxGaugeValue;
-	}
+	//発動中は増やさない
+	if (m_isUltimating)return;
+	m_comboInfo.UltGauge = (std::min)(m_comboInfo.UltGauge + value, static_cast<float>(kMaxGaugeValue));
+}
+
+void Player::UpdateUltDrain()
+{
+	if (!m_isUltimating)return;
+	//専用必殺技の間は止める//終わったらExitでEndUlt
+	if (std::dynamic_pointer_cast<PlayerStateUlt>(m_currentState))return;
+
+	m_comboInfo.UltGauge -= kMaxGaugeValue / kUltDrainFrame * System::GetInstance().GetTimeScale();
+	if (m_comboInfo.UltGauge <= 0.0f)EndUlt();
+}
+
+void Player::EndUlt()
+{
+	m_isUltimating = false;
+	m_comboInfo.UltGauge = 0.0f;
 }
 
 int Player::GetMaxHp()const
@@ -1126,7 +1175,7 @@ void Player::UpdateAngle()
 void Player::BloodWingUpdate()
 {
 	//必殺技状態の間だけ出す//スキル攻撃でモデルを消している間は翼も消す
-	bool isShow = m_isUltimating && !m_isSkillInvisible;
+	bool isShow = (m_isUltimating || m_isEventWing) && !m_isSkillInvisible && !m_isHidden;
 	if (!isShow)
 	{
 		if (m_bloodWingPlayingHandle != -1)
@@ -1217,6 +1266,14 @@ void Player::StartBloodWingActivate()
 	SetScalePlayingEffekseer3DEffect(m_bloodWingActivateHandle, kBloodWingScale, kBloodWingScale, kBloodWingScale);
 	m_bloodWingDelay = kBloodWingActivateDelay;
 	BloodWingUpdate();//出た瞬間から背中に合わせる
+}
+
+void Player::SetEventWing(bool isShow)
+{
+	if (m_isEventWing == isShow)return;
+	m_isEventWing = isShow;
+	//必殺技状態で翼が出ていなければ発動の演出から出す
+	if (isShow && !m_isUltimating)StartBloodWingActivate();
 }
 
 void Player::Heal()
@@ -1430,7 +1487,8 @@ void Player::ApplyPos()
 	//}
 
 		//歩いて地面から離れたら落下ステートにする
-	if (IsLeftFloor() && !GetBossFinisherState())//トドメのムービーは動きが決まっているので落ちない
+	if (IsLeftFloor() && !GetBossFinisherState()
+		&& !std::dynamic_pointer_cast<PlayerStateGuardBreakSteal>(m_currentState))//トドメのムービーは動きが決まっているので落ちない//[GBSteal] 奪う演出も
 	{
 		//歩いて地面から離れたときだけコヨーテタイムのジャンプを許可する
 		bool canCoyoteJump = std::dynamic_pointer_cast<PlayerStateMove>(m_currentState) != nullptr;
@@ -1471,7 +1529,7 @@ void Player::UpdateRotAngle()
 
 bool Player::CanSkillAttack(bool changeGauge)
 {
-	return true;//一旦true
+	//return true;//一旦true
 
 	bool canSkill = m_comboInfo.SkillGauge >= kSkillAttackGaugeCost;
 
@@ -1484,17 +1542,9 @@ bool Player::CanSkillAttack(bool changeGauge)
 	return false;
 }
 
-bool Player::CanUltAttack()
+bool Player::CanUltAttack()const
 {
-	bool canUlt = m_comboInfo.UltGauge >= kMaxGaugeValue;
-
-	if (canUlt)
-	{
-		m_comboInfo.UltGauge -= kMaxGaugeValue;
-		return true;
-	}
-
-	return false;
+	return m_comboInfo.UltGauge >= kMaxGaugeValue;
 }
 
 bool Player::CanUltFinish()const

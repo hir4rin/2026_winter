@@ -18,6 +18,13 @@ namespace
 	const char* const kUltMaxPath = "data/UI/HUD/UltGauge_circle.png";
 	const char* const kUltGlowPath = "data/UI/HUD/hud_ultglow.png";
 	const char* const kUltSparkPath = "data/UI/HUD/hud_spark.png";
+	//発動中の赤い版(tools/HudGen/MakeUltActive.ps1)
+	const char* const kUltBaseRedPath = "data/UI/HUD/UltGaugeBase_red.png";
+	const char* const kUltColorRedPath = "data/UI/HUD/UltGaugeColor_red.png";
+	const char* const kUltGlowRedPath = "data/UI/HUD/hud_ultglow_red.png";
+	const char* const kUltSparkRedPath = "data/UI/HUD/hud_spark_red.png";
+	const char* const kUltSwirlPath = "data/UI/HUD/hud_ultswirl.png";
+	const char* const kUltDotPath = "data/UI/HUD/hud_ultdot.png";
 	const char* const kMarkOnPath = "data/UI/HUD/hud_markon.png";
 	const char* const kMarkOffPath = "data/UI/HUD/hud_markoff.png";
 
@@ -64,6 +71,36 @@ namespace
 	constexpr float kUltRopeRadius = 63.0f;//縄の半径(先の光を置く所)
 	constexpr float kUltSparkScale = 1.0f;//先の光の直径24
 	constexpr float kUltSparkSpeed = 0.23f;
+
+	//必殺技の発動中
+	constexpr float kUltActiveInFrame = 12.0f;//赤くなるまで
+	constexpr float kUltActiveOutFrame = 15.0f;//終わって戻るまで
+	constexpr bool kUltActiveTintBase = true;//紋章も赤くする
+	constexpr float kUltUrgeRate = 0.25f;//残りがこれより少ないと渦と炎が明滅する
+	constexpr float kUltUrgeSpeed = 0.5f;
+	constexpr float kUltUrgeDepth = 0.25f;
+	//血の渦(hud_ultswirl は半径84・長さ1ラジアンの弧)
+	constexpr int kSwirlNum = 9;
+	constexpr float kSwirlImageRadius = 84.0f;
+	constexpr float kSwirlRadius = 78.0f;//回る半径(+0〜kSwirlRadiusRange)
+	constexpr float kSwirlRadiusRange = 10.0f;
+	constexpr float kSwirlWave = 3.0f;//半径の揺れ
+	constexpr float kSwirlSpeed = 0.035f;//回る速さ(ラジアン/F、反時計回り)
+	constexpr int kSwirlAlpha = 170;
+	//燃える先
+	constexpr float kTipGlowSize = 52.0f;//赤い光の直径
+	constexpr float kTipCoreSize = 22.0f;//芯の直径
+	constexpr int kTipGlowAlpha = 140;
+	constexpr int kTipCoreAlpha = 200;
+	constexpr float kEmberPerFrame = 0.75f;//1Fに出る火の粉
+	constexpr float kEmberLife = 30.0f;
+	constexpr float kEmberSpread = 1.2f;//飛ぶ向きのばらつき(ラジアン)
+	constexpr float kEmberDistMin = 22.0f;
+	constexpr float kEmberDistMax = 52.0f;
+	constexpr float kEmberFall = 14.0f;//落ちる量
+	constexpr float kEmberSize = 8.4f;//出たときの直径
+	constexpr int kEmberAlpha = 230;
+	constexpr float kDotImageSize = 24.0f;//hud_ultdot の光って見える直径(画像は32)
 
 	constexpr float kHpFollowRate = 0.25f;
 	constexpr int kTrailWait = 40;//残像が減り始めるまで
@@ -123,6 +160,12 @@ PlayerHUD::~PlayerHUD()
 	DeleteGraph(m_ultMaxHandle);
 	DeleteGraph(m_ultGlowHandle);
 	DeleteGraph(m_ultSparkHandle);
+	DeleteGraph(m_ultBaseRedHandle);
+	DeleteGraph(m_ultColorRedHandle);
+	DeleteGraph(m_ultGlowRedHandle);
+	DeleteGraph(m_ultSparkRedHandle);
+	DeleteGraph(m_ultSwirlHandle);
+	DeleteGraph(m_ultDotHandle);
 	DeleteGraph(m_markOnHandle);
 	DeleteGraph(m_markOffHandle);
 }
@@ -141,6 +184,12 @@ void PlayerHUD::Init()
 	m_ultMaxHandle = LoadGraph(kUltMaxPath);
 	m_ultGlowHandle = LoadGraph(kUltGlowPath);
 	m_ultSparkHandle = LoadGraph(kUltSparkPath);
+	m_ultBaseRedHandle = LoadGraph(kUltBaseRedPath);
+	m_ultColorRedHandle = LoadGraph(kUltColorRedPath);
+	m_ultGlowRedHandle = LoadGraph(kUltGlowRedPath);
+	m_ultSparkRedHandle = LoadGraph(kUltSparkRedPath);
+	m_ultSwirlHandle = LoadGraph(kUltSwirlPath);
+	m_ultDotHandle = LoadGraph(kUltDotPath);
 	m_markOnHandle = LoadGraph(kMarkOnPath);
 	m_markOffHandle = LoadGraph(kMarkOffPath);
 	SetUsePremulAlphaConvertLoad(FALSE);
@@ -154,7 +203,7 @@ void PlayerHUD::Init()
 	m_dispHpRate = static_cast<float>(m_lastHp) / player->GetMaxHp();
 	m_trailRate = m_dispHpRate;
 	m_dispSkill = static_cast<float>(m_lastSkill) / player->GetMaxGauge();
-	m_dispUltRate = static_cast<float>(player->GetUltGauge()) / player->GetMaxGauge();
+	m_dispUltRate = player->GetUltGauge() / player->GetMaxGauge();
 }
 
 void PlayerHUD::Update()
@@ -202,6 +251,7 @@ void PlayerHUD::Update()
 	m_dispUltRate = Follow(m_dispUltRate, player->GetUltGauge() / maxGauge, kHpFollowRate);
 
 	UpdateTassel();
+	UpdateUltActive();
 	m_frame++;
 }
 
@@ -214,6 +264,154 @@ void PlayerHUD::UpdateTassel()
 	//毛先は少し遅れてついてくる
 	m_tipSwingVel += (kTipSpring * (m_swing - m_tipSwing) - kTipDamp * m_tipSwingVel) * kSwingDt;
 	m_tipSwing += m_tipSwingVel * kSwingDt;
+}
+
+void PlayerHUD::UpdateUltActive()
+{
+	auto player = m_player.lock();
+	const bool isActive = player && player->GetIsUltimating();
+	if (isActive) m_ultActiveRate = (std::min)(1.0f, m_ultActiveRate + 1.0f / kUltActiveInFrame);
+	else m_ultActiveRate = (std::max)(0.0f, m_ultActiveRate - 1.0f / kUltActiveOutFrame);
+
+	//火の粉を動かす
+	for (auto& e : m_embers)
+	{
+		if (!e.isAlive) continue;
+		e.frame += 1.0f;
+		if (e.frame >= kEmberLife) e.isAlive = false;
+	}
+
+	//発動中で、たまっている先があるときだけ出す
+	if (!isActive || m_dispUltRate <= 0.0f || m_dispUltRate >= 1.0f)
+	{
+		m_emberSpawn = 0.0f;
+		return;
+	}
+	m_emberSpawn += kEmberPerFrame;
+	const float tipAngle = -kPi * 0.5f + m_dispUltRate * kPi * 2.0f;
+	while (m_emberSpawn >= 1.0f)
+	{
+		m_emberSpawn -= 1.0f;
+		for (auto& e : m_embers)
+		{
+			if (e.isAlive) continue;
+			e.x = kUltRopeRadius * std::cos(tipAngle);
+			e.y = kUltRopeRadius * std::sin(tipAngle);
+			e.angle = tipAngle + (GetRand(1000) / 1000.0f - 0.5f) * kEmberSpread;
+			e.dist = kEmberDistMin + (kEmberDistMax - kEmberDistMin) * (GetRand(1000) / 1000.0f);
+			e.frame = 0.0f;
+			e.isAlive = true;
+			break;
+		}
+	}
+}
+
+void PlayerHUD::DrawUltTinted(int blue, int red, float cx, float cy, float scale, int add)
+{
+	const float k = m_ultActiveRate;
+	//add が負なら普通に重ねる
+	if (add < 0)
+	{
+		if (k < 1.0f) DrawRotaGraphF(cx, cy, scale, 0.0, blue, TRUE);
+		if (k > 0.0f)
+		{
+			SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, static_cast<int>(255 * k));
+			DrawRotaGraphF(cx, cy, scale, 0.0, red, TRUE);
+			SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+		}
+		return;
+	}
+	if (k < 1.0f)
+	{
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(add * (1.0f - k)));
+		DrawRotaGraphF(cx, cy, scale, 0.0, blue, TRUE);
+	}
+	if (k > 0.0f)
+	{
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(add * k));
+		DrawRotaGraphF(cx, cy, scale, 0.0, red, TRUE);
+	}
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+}
+
+void PlayerHUD::DrawUltGaugeTinted(int blue, int red, float cx, float cy, double percent, float scale, int add)
+{
+	const float k = m_ultActiveRate;
+	if (add < 0)
+	{
+		if (k < 1.0f) DrawCircleGaugeF(cx, cy, percent, blue, 0.0, scale, FALSE);
+		if (k > 0.0f)
+		{
+			SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, static_cast<int>(255 * k));
+			DrawCircleGaugeF(cx, cy, percent, red, 0.0, scale, FALSE);
+			SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+		}
+		return;
+	}
+	if (k < 1.0f)
+	{
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(add * (1.0f - k)));
+		DrawCircleGaugeF(cx, cy, percent, blue, 0.0, scale, FALSE);
+	}
+	if (k > 0.0f)
+	{
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(add * k));
+		DrawCircleGaugeF(cx, cy, percent, red, 0.0, scale, FALSE);
+	}
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+}
+
+void PlayerHUD::DrawUltSwirl(float cx, float cy, float s, float power)
+{
+	if (power <= 0.0f) return;
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(kSwirlAlpha * power));
+	for (int i = 0; i < kSwirlNum; i++)
+	{
+		//筋ごとに決まった値(速さ・長さ・半径・始まりの角度)
+		const float h0 = std::fmod(std::sin(i * 12.9898f + 1.0f) * 43758.5453f, 1.0f);
+		const float h1 = std::fmod(std::sin(i * 78.233f + 2.0f) * 43758.5453f, 1.0f);
+		const float h2 = std::fmod(std::sin(i * 39.425f + 3.0f) * 43758.5453f, 1.0f);
+		const float r0 = std::abs(h0), r1 = std::abs(h1), r2 = std::abs(h2);
+		const float angle = -m_frame * kSwirlSpeed * (1.0f + 0.3f * r0) + r2 * kPi * 2.0f;
+		const float radius = kSwirlRadius + kSwirlRadiusRange * r1 + kSwirlWave * std::sin(m_frame * 0.05f + i);
+		DrawRotaGraphF(cx, cy, radius / kSwirlImageRadius * s, angle, m_ultSwirlHandle, TRUE);
+	}
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+}
+
+void PlayerHUD::DrawUltTip(float cx, float cy, float s, float power)
+{
+	if (power <= 0.0f) return;
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, 255);
+	//火の粉
+	SetDrawBright(255, 150, 70);
+	for (const auto& e : m_embers)
+	{
+		if (!e.isAlive) continue;
+		const float ph = e.frame / kEmberLife;
+		const float d = ph * e.dist;
+		const float x = e.x + std::cos(e.angle) * d;
+		const float y = e.y + std::sin(e.angle) * d + ph * ph * kEmberFall;
+		const float size = kEmberSize * (1.0f - ph) + 2.0f;
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(kEmberAlpha * (1.0f - ph) * power));
+		DrawRotaGraphF(cx + x * s, cy + y * s, size / kDotImageSize * s, 0.0, m_ultDotHandle, TRUE);
+	}
+	//先の光
+	if (m_dispUltRate > 0.0f && m_dispUltRate < 1.0f)
+	{
+		const float a = -kPi * 0.5f + m_dispUltRate * kPi * 2.0f;
+		const float x = cx + kUltRopeRadius * s * std::cos(a);
+		const float y = cy + kUltRopeRadius * s * std::sin(a);
+		const float wave = 1.0f + 0.15f * std::sin(m_frame * 0.4f);
+		SetDrawBright(255, 80, 50);
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(kTipGlowAlpha * power));
+		DrawRotaGraphF(x, y, kTipGlowSize * wave / kDotImageSize * s, 0.0, m_ultDotHandle, TRUE);
+		SetDrawBright(255, 230, 180);
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(kTipCoreAlpha * power));
+		DrawRotaGraphF(x, y, kTipCoreSize / kDotImageSize * s, 0.0, m_ultDotHandle, TRUE);
+	}
+	SetDrawBright(255, 255, 255);
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
 }
 
 float PlayerHUD::Follow(float disp, float target, float rate) const
@@ -487,32 +685,40 @@ void PlayerHUD::DrawUlt()
 	const float cy = c.y;
 	const float s = Game::GetScale();
 
+	//発動中の渦と炎の強さ(残りが少ないと明滅)
+	float power = m_ultActiveRate;
+	if (m_dispUltRate < kUltUrgeRate && m_dispUltRate > 0.0f)
+	{
+		power *= 1.0f - kUltUrgeDepth + kUltUrgeDepth * std::sin(m_frame * kUltUrgeSpeed);
+	}
+
 	//真ん中の紋章(外側に白いぼかしがあるので輪より先に描く)
-	DrawRotaGraphF(cx, cy, kUltBaseScale * s, 0.0, m_ultBaseHandle, TRUE);
+	if (kUltActiveTintBase) DrawUltTinted(m_ultBaseHandle, m_ultBaseRedHandle, cx, cy, kUltBaseScale * s, -1);
+	else DrawRotaGraphF(cx, cy, kUltBaseScale * s, 0.0, m_ultBaseHandle, TRUE);
+
+	//血の渦(輪の外にはみ出した分が見える)
+	DrawUltSwirl(cx, cy, s, power);
 
 	//たまっていない所は暗く
 	SetDrawBright(kUltEmptyBright, kUltEmptyBright, kUltEmptyBright);
-	DrawRotaGraphF(cx, cy, kUltRingScale * s, 0.0, m_ultColorHandle, TRUE);
+	DrawUltTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, kUltRingScale * s, -1);
 	SetDrawBright(255, 255, 255);
 
-	//たまった所(上から時計回り。左右反転すると反時計回りになる)
+	//たまった所(上から時計回り)
 	const double percent = m_dispUltRate * 100.0;
-	DrawCircleGaugeF(cx, cy, percent, m_ultColorHandle, 0.0, kUltRingScale * s, FALSE);
+	DrawUltGaugeTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, percent, kUltRingScale * s, -1);
 	//同じ画像を加算で重ねて明るくする
-	SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, kUltBrightAdd);
-	DrawCircleGaugeF(cx, cy, percent, m_ultColorHandle, 0.0, kUltRingScale * s, FALSE);
+	DrawUltGaugeTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, percent, kUltRingScale * s, kUltBrightAdd);
 	//にじむ光(ゆっくり呼吸する)
 	const float breath = (std::sin(m_frame * kUltGlowSpeed) + 1.0f) * 0.5f;
-	SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(kUltGlowMin + (kUltGlowMax - kUltGlowMin) * breath));
-	DrawCircleGaugeF(cx, cy, percent, m_ultGlowHandle, 0.0, kUltRingScale * s, FALSE);
-	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+	DrawUltGaugeTinted(m_ultGlowHandle, m_ultGlowRedHandle, cx, cy, percent, kUltRingScale * s,
+		static_cast<int>(kUltGlowMin + (kUltGlowMax - kUltGlowMin) * breath));
 
 	//黒い輪(縄の所は抜けているので下の色が見える)
 	DrawRotaGraphF(cx, cy, kUltRingScale * s, 0.0, m_ultFrameHandle, TRUE);
 	//輪の上にも光を薄く重ねて、外へにじませる
-	SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(kUltGlowOverMin + (kUltGlowOverMax - kUltGlowOverMin) * breath));
-	DrawCircleGaugeF(cx, cy, percent, m_ultGlowHandle, 0.0, kUltRingScale * s, FALSE);
-	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+	DrawUltGaugeTinted(m_ultGlowHandle, m_ultGlowRedHandle, cx, cy, percent, kUltRingScale * s,
+		static_cast<int>(kUltGlowOverMin + (kUltGlowOverMax - kUltGlowOverMin) * breath));
 
 	//たまっている先の光
 	if (m_dispUltRate > 0.0f && m_dispUltRate < 1.0f)
@@ -520,14 +726,15 @@ void PlayerHUD::DrawUlt()
 		const float a = -kPi * 0.5f + m_dispUltRate * kPi * 2.0f;
 		const float r = kUltRopeRadius * s;
 		const float flicker = 0.85f + 0.15f * std::sin(m_frame * kUltSparkSpeed);
-		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, 255);
-		DrawRotaGraphF(cx + r * std::cos(a), cy + r * std::sin(a), kUltSparkScale * s * flicker, 0.0, m_ultSparkHandle, TRUE);
-		SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+		DrawUltTinted(m_ultSparkHandle, m_ultSparkRedHandle, cx + r * std::cos(a), cy + r * std::sin(a), kUltSparkScale * s * flicker, 255);
 	}
+
+	//減っていく先が燃える
+	DrawUltTip(cx, cy, s, power);
 
 	//満タンなら光らせる
 	auto player = m_player.lock();
-	if (!player || player->GetUltGauge() < player->GetMaxGauge()) return;
+	if (!player || player->GetIsUltimating() || player->GetUltGauge() < player->GetMaxGauge()) return;
 	const float blink = (std::sin(m_frame * kBlinkSpeed) + 1.0f) * 0.5f;
 	SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(100 + 155 * blink));
 	DrawRotaGraphF(cx, cy, kUltMaxScale * s, 0.0, m_ultMaxHandle, TRUE);

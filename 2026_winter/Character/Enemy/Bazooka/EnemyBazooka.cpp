@@ -41,7 +41,7 @@ EnemyBazooka::EnemyBazooka(std::weak_ptr<Player> player, Vector3 startPos):Enemy
 	m_waistFrame = MV1SearchFrame(m_modelHandle, "mixamorig:Hips");//腰のボーン
 	//部位破壊のパーツのモデル//読み込みはSystemで済ませているので複製する//頭はソードマンと同じもの
 	m_leftArmModelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemyGunnerPartLeftArmModel));//左腕はガンナーと同じ盾なしのもの
-	m_headModelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemyPartHeadModel));
+	m_headModelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemyGunnerPartHeadModel));
 
 	m_leftArmPart = std::make_shared<EnemyPart>(m_leftArmModelHandle);
 	m_headPart = std::make_shared<EnemyPart>(m_headModelHandle);
@@ -194,7 +194,7 @@ void EnemyBazooka::Update()
 
 void EnemyBazooka::Draw()
 {
-	m_weapon->Draw();//武器
+	if (!m_gbStealWeaponHidden) m_weapon->Draw();//武器//[GBSteal] 奪われていたら描かない
 	ModelShaderManager::GetInstance().DrawModel(m_modelHandle);//血殺中は黒く描く
 	//部位破壊したパーツの描画
 	if (m_isBreakLeftArm) m_leftArmPart->Draw();

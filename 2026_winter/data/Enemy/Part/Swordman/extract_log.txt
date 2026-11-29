@@ -1,0 +1,10 @@
+load 939786240 meshFrame 1 bone 74
+bone axis 0 length 1.0000
+bone axis 1 length 1.0000
+bone axis 2 length 1.0000
+polys 228
+min(-21.12 -5.25 -81.07) max(8.91 3.92 20.34) size(30.04 9.17 101.42)
+center (spin pivot) = VGet(-6.104f, -0.666f, -30.365f)
+reload 940048385 verts 196 faces 228 mats 1
+  mat[0] M0 tex 0 sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png
+save ret 0

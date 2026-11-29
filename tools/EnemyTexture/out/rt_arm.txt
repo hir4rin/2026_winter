@@ -1,0 +1,4 @@
+load=939786240 mats=1 texs=1 anims=0
+  T0 Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png -> new
+save=0 reload=940048384 mats=1 texs=1 anims=0
+  T0 Gunner_Body.png 1024x1024

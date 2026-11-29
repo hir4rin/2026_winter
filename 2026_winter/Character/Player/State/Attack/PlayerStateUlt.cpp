@@ -209,7 +209,7 @@ void PlayerStateUlt::Exit()
 	if (!player) return;
 
 	//専用必殺技を出し終わったら必殺技状態は終わり
-	player->m_isUltimating = false;
+	player->EndUlt();
 	//通常の刀に戻す
 	player->m_weapon->SetUltWeapon(false);
 	//溜めのカメラのまま抜けたときも戻す

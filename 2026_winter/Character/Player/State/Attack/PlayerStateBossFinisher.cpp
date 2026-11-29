@@ -24,7 +24,6 @@ void PlayerStateBossFinisher::Enter()
 	if (!player)return;
 	player->SetIsGhost(true);
 	player->m_rb.m_vel = Vector3(0, 0, 0);
-	PlayAnim(player->GetAnimName("HitLargeB"), false, 0.5f, -1.0f, 6.0f);
 }
 
 void PlayerStateBossFinisher::Update()

@@ -97,7 +97,7 @@ struct ComboInfo
 	bool isAirAttack = false;//空中で攻撃をしたかどうか
 	bool isAirSkillAttack = false;//空中でスキル攻撃をしたかどうか
 	int SkillGauge = 0;//スキルゲージ
-	int UltGauge = 0;//必殺技ゲージ
+	float UltGauge = 0.0f;//必殺技ゲージ
 	//int nextComboIndex = -1;//次のコンボの段数
 
 };
@@ -204,6 +204,15 @@ enum class WaveNumForPlayer : int
 	WaveSize = 3,
 };
 
+//血殺の出し方
+struct KessatuSetting
+{
+	int frame = 0;//血殺中の赤い画面の長さ
+	float timeScale = 1.0f;//スローの速さ
+	int slowFrame = 0;//スローの長さ
+	bool isChangeCamera = false;//カメラを切り替えるかどうか
+};
+
 class Player : public CharacterBase//Playerクラスのインスタンスから、Playerクラスのshared_ptrを取得できるようになる
 {
 public:
@@ -239,15 +248,15 @@ public:
 	//スキルゲージの増減
 	void AddSkillGauge(int value);//スキル増減
 	//必殺技ゲージの増減
-	void AddUltGauge(int value);//必殺技増減
+	void AddUltGauge(float value);//必殺技増減
 	//ゲージの取得
 	int GetSkillGauge()const { return m_comboInfo.SkillGauge; }//スキルゲージの取得
-	int GetUltGauge()const { return m_comboInfo.UltGauge; }//必殺技ゲージの取得
+	float GetUltGauge()const { return m_comboInfo.UltGauge; }//必殺技ゲージの取得
 	int GetMaxGauge()const { return kMaxGaugeValue; }//スキル・必殺技ゲージの最大値
 	int GetSkillCost()const { return kSkillAttackGaugeCost; }//スキル1回分
 	int GetMaxHp()const;//最大HP
 	//血殺(必殺技ゲージ)を最大にする//ラストヒットイベント演出用
-	void MaxUltGauge() { m_comboInfo.UltGauge = kMaxGaugeValue; }
+	void MaxUltGauge() { m_comboInfo.UltGauge = static_cast<float>(kMaxGaugeValue); }
 	//トレーニングの無限用//倒れた後は戻さない
 	void MaxSkillGauge() { m_comboInfo.SkillGauge = kMaxGaugeValue; }
 	void RestoreHp() { if (m_hp > 0) m_hp = GetMaxHp(); }
@@ -329,6 +338,8 @@ public:
 	bool IsEndingJumping()const { return std::dynamic_pointer_cast<PlayerStateEndingJump>(m_currentState) != nullptr; }
 	//演出の間だけ姿を消す(列車のエンディングで爆風に包まれている間)
 	void SetHidden(bool isHidden) { m_isHidden = isHidden; }
+	//演出で必殺技状態でなくても翼を出す(列車のエンディングの始まり)
+	void SetEventWing(bool isShow);
 	//壁に張り付いたら自動で蹴る(チュートリアルの最後の縦穴)
 	void SetAutoWallKick(bool isAuto) { m_isAutoWallKick = isAuto; }
 	bool IsAutoWallKick()const { return m_isAutoWallKick; }
@@ -343,6 +354,8 @@ public:
 	bool IsKessatsuReserved()const { return m_isKessatsuReserved; }
 	const Vector3& GetKessatsuPos()const { return m_kessatsuPos; }
 	void StartSkillKessatsu(const Vector3& pos);
+	//変更後
+	void StartSkillKessatsu(const KessatuSetting& setting,const Vector3& pos);
 
 
 	//内部ロックオンのために
@@ -392,7 +405,9 @@ private:
 	void UpdateRotAngle();//移動の向きへ回す
 
 	bool CanSkillAttack(bool changeGauge = true);//スキル攻撃ができるかどうか//trueならゲージを減らす
-	bool CanUltAttack();//必殺技攻撃ができるかどうか//trueならゲージを減らす
+	bool CanUltAttack()const;//必殺技状態に入れるかどうか//ゲージは発動中に時間で減らす
+	void UpdateUltDrain();//必殺技状態中のゲージを減らす//0で終わり
+	void EndUlt();//必殺技状態を終える
 	bool CanUltFinish()const;//専用必殺技(PlayerStateUlt)を出せるかどうか//必殺技状態中に地上の特定のステートからだけ
 
 	void UpdateSoftTarget();//内部ターゲットの消去条件をチェック
@@ -441,6 +456,7 @@ private:
 	int m_headFrame = -1;//頭のボーンのフレーム番号(通常のモデル)//見つからなければ-1で頭を向けない
 	int m_bloodWingPlayingHandle = -1;//必殺技状態の翼エフェクト(再生中)のハンドル//再生していなければ-1
 	int m_bloodWingActivateHandle = -1;//必殺技状態に入るときの演出のハンドル//再生していなければ-1
+	bool m_isEventWing = false;//演出で翼を出しているか
 	float m_bloodWingDelay = 0.0f;//翼を出すまでの残りフレーム//演出で血を吸い込み終わってから翼を出す
 	int m_bloodWingFrame = -1;//翼の付け根にする背中(肩甲骨の高さ)のボーン//通常のモデル用
 	int m_healEffectHandle = -1;//回復のエフェクトのハンドル//再生していなければ-1
@@ -485,7 +501,7 @@ private:
 	const float kPlayerRockOnRange = 300.0f;//ロックオンする範囲//この範囲内に敵がいたらロックオンする
 
 	const int kMaxGaugeValue = 100;//スキル・必殺技ゲージの最大値
-	const int kSkillAttackGaugeCost = 20;//スキル攻撃を行う際に消費するスキルゲージ量
+	const int kSkillAttackGaugeCost = 25;//スキル攻撃を行う際に消費するスキルゲージ量
 
 	std::weak_ptr<CameraManager> m_cameraManager;//カメラマネージャ-の弱参照
 	std::weak_ptr<EnemyManager> m_enemyManager;//EnemyManagerの弱参照
@@ -549,6 +565,8 @@ private:
 	friend class PlayerStateChargeAttack;
 	friend class PlayerStateBossPartThrow;
 	friend class PlayerStateBossFinisher;
+	friend class PlayerStateGuardBreakSteal;//[GBSteal]
+	friend class GuardBreakSteal;//[GBSteal]
 	//武器
 	friend class PlayerWeapon;
 

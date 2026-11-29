@@ -65,6 +65,7 @@ bool Application::Init()
 	// Effekseerを使用するには必ず設定する。
 	SetUseDirect3DVersion(DX_DIRECT3D_11);
 	if (strstr(GetCommandLineA(), "-dashtest")) SetDoubleStartValidFlag(TRUE);//[TEMP_TRAIL]
+	if (strstr(GetCommandLineA(), "-gbsteal")) SetDoubleStartValidFlag(TRUE);//[GBSteal] 試作の確かめ用
 	if (DxLib_Init() == -1)		// ＤＸライブラリ初期化処理
 	{
 		return false;			// エラーが起きたら直ちに終了

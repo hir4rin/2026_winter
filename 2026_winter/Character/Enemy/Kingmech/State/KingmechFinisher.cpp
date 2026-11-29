@@ -256,6 +256,7 @@ void KingmechFinisher::ChangePhase(Phase next)
 		playerState->SetUltSword(true);
 		playerState->SetUltBladeRate(0.0f);
 		EffectManager::GetInstance().Play(AsyncData::UltBloodAbsorbEffect, Point(kStartFront, 0.0f, 100.0f), 0.0f, kAbsorbEffectScale);
+		if (auto player = owner->m_player.lock())player->SetEventWing(true);//血を溜めながら翼を出す
 		SetShot(backCam, backCam, Point(0.0f, 0.0f, 280.0f), Point(0.0f, 0.0f, 280.0f), kBackFov, kBackFov, kStanceTime);
 		break;
 
@@ -408,6 +409,12 @@ void KingmechFinisher::Cleanup()
 {
 	if (m_isCleaned)return;
 	m_isCleaned = true;
+
+	//翼をしまう
+	if (auto owner = GetBoss())
+	{
+		if (auto player = owner->m_player.lock())player->SetEventWing(false);
+	}
 
 	//シーンごと消えるときは戻す先が無い
 	if (!System::GetInstance().HasBattleMgr())return;

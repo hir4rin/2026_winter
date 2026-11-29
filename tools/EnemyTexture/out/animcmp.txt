@@ -1,0 +1,59 @@
+A anims=58 B anims=58 hips=1
+Execution_Target_01                                     len=  50.0 hips0=(   0.0   92.4    1.0) hipsEnd=(   0.0   16.7    1.0) lenB=  50.0 maxDiff=0.000 at t=0 
+Execution_Target_02                                     len=  56.0 hips0=(   0.0   92.4    1.0) hipsEnd=(   0.0   13.4    1.0) lenB=  56.0 maxDiff=0.000 at t=0 
+Execution_Target_03                                     len=  46.0 hips0=(   0.0   92.4    1.0) hipsEnd=(   0.0   14.7    1.0) lenB=  46.0 maxDiff=0.000 at t=0 
+Ninja_Chudan_Attack_FootPlantJumpSlash_Victim           len=  65.0 hips0=(  -1.6   90.8    4.2) hipsEnd=(  -1.6   90.8    4.2) lenB=  65.0 maxDiff=0.000 at t=0 
+Ninja_Chudan_Attack_RunSlashFinisher_Victim             len= 110.0 hips0=(  -1.6   90.8    4.2) hipsEnd=(  -1.6   90.8    4.2) lenB= 110.0 maxDiff=0.000 at t=0 
+Ninja_Chudan_Attack_StabBehind_Victim                   len=  85.0 hips0=(  -1.6   90.8    4.2) hipsEnd=(  -1.6   14.4    4.2) lenB=  85.0 maxDiff=0.000 at t=0 
+Ninja_Chudan_Attack_StabChest_Victim                    len=  90.0 hips0=(  -1.6   90.8    4.2) hipsEnd=(  -1.6   13.2    4.2) lenB=  90.0 maxDiff=0.000 at t=0 
+Ninja_fromAbove_Attack_StabDown_Victim                  len=  90.0 hips0=(  -0.7   93.9    0.5) hipsEnd=(  -0.7   12.5    0.5) lenB=  90.0 maxDiff=0.000 at t=0 
+Ninja_fromAbove_Attack_StabDown_ForwardFacing_Victim    len=  90.0 hips0=(  -0.7   93.9    0.4) hipsEnd=(  -0.7   12.3    0.4) lenB=  90.0 maxDiff=0.000 at t=0 
+Ninja_Sneak_Attack_StabBehind_Victim                    len= 100.0 hips0=(  -0.7   93.9    0.5) hipsEnd=(  -0.7   15.6    0.5) lenB= 100.0 maxDiff=0.000 at t=0 
+Falling Back Death                                      len=  78.0 hips0=(   0.1   78.3    0.1) hipsEnd=(   0.1   13.2    0.1) lenB=  78.0 maxDiff=0.000 at t=0 
+Getting Hit Backwards                                   len=  80.0 hips0=(  -0.5   78.2   -1.4) hipsEnd=(  -0.5   53.5   -1.4) lenB=  80.0 maxDiff=0.000 at t=0 
+Idle                                                    len= 250.0 hips0=(   0.5   90.6   -0.5) hipsEnd=(   0.5   90.6   -0.5) lenB= 250.0 maxDiff=0.000 at t=0 
+Medium Hit To Head                                      len=  30.0 hips0=(  -0.1   78.2    0.1) hipsEnd=(  -0.1   78.2    0.1) lenB=  30.0 maxDiff=0.000 at t=0 
+Standing Dodge Backward                                 len=  49.0 hips0=(   0.9   83.4    0.5) hipsEnd=(   0.9   83.4    0.5) lenB=  49.0 maxDiff=0.000 at t=0 
+Sword And Shield Attack                                 len=  70.0 hips0=(   0.0   83.3    0.3) hipsEnd=(   0.0   78.3    0.3) lenB=  70.0 maxDiff=0.000 at t=0 
+Sword And Shield Run                                    len=  21.0 hips0=(   0.0   83.3    0.3) hipsEnd=(   0.0   83.3    0.3) lenB=  21.0 maxDiff=0.000 at t=0 
+Sword And Shield Strafe                                 len=  39.0 hips0=(   0.1   74.6    0.1) hipsEnd=(   0.1   74.6    0.1) lenB=  39.0 maxDiff=0.000 at t=0 
+Sword And Shield Strafe (1)                             len=  39.0 hips0=(  -0.1   74.5    0.1) hipsEnd=(  -0.1   74.5    0.1) lenB=  39.0 maxDiff=0.000 at t=0 
+Walking                                                 len=  31.0 hips0=(   0.0   90.6   -0.4) hipsEnd=(   0.0   90.6   -0.4) lenB=  31.0 maxDiff=0.000 at t=0 
+Block_End                                               len=  23.0 hips0=(  14.3   74.4   10.0) hipsEnd=(  14.3   92.5   10.0) lenB=  23.0 maxDiff=0.000 at t=0 
+Block_Hit                                               len=  25.0 hips0=(  14.3   74.4   10.0) hipsEnd=(  14.3   74.4   10.0) lenB=  25.0 maxDiff=0.000 at t=0 
+Block_Hit_Break                                         len=  30.0 hips0=(  14.3   74.4   10.0) hipsEnd=(  14.3   74.4   10.0) lenB=  30.0 maxDiff=0.000 at t=0 
+Block_Loop                                              len=  82.0 hips0=(  14.3   74.4   10.0) hipsEnd=(  14.3   74.4   10.0) lenB=  82.0 maxDiff=0.000 at t=0 
+Block_Start                                             len=  13.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  13.0 maxDiff=0.000 at t=0 
+Hit_Combat_B                                            len=  25.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  25.0 maxDiff=0.000 at t=0 
+Hit_Combat_F                                            len=  25.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  25.0 maxDiff=0.000 at t=0 
+Hit_Combat_L                                            len=  25.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  25.0 maxDiff=0.000 at t=0 
+Hit_Combat_R                                            len=  25.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  25.0 maxDiff=0.000 at t=0 
+Hit_Combat_Death                                        len=  89.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   13.7    2.6) lenB=  89.0 maxDiff=0.000 at t=0 
+Get_Up_Combat                                           len=  65.0 hips0=(   1.0   14.7    6.0) hipsEnd=(   1.0   14.7    6.0) lenB=  65.0 maxDiff=0.000 at t=0 
+Hit_Large_Combat_B                                      len=  30.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  30.0 maxDiff=0.000 at t=0 
+Hit_Large_Combat_F                                      len=  30.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  30.0 maxDiff=0.000 at t=0 
+Hit_Large_Combat_L                                      len=  30.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  30.0 maxDiff=0.000 at t=0 
+Hit_Large_Combat_R                                      len=  30.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  30.0 maxDiff=0.000 at t=0 
+Knock_Down_Start                                        len=  30.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  30.0 maxDiff=0.000 at t=0 
+Knock_Down_Loop                                         len=  38.0 hips0=(  -8.1   44.1    6.4) hipsEnd=(  -8.1   44.1    6.4) lenB=  38.0 maxDiff=0.000 at t=0 
+Knock_Down_End                                          len=  44.0 hips0=(  -8.1   44.1    6.4) hipsEnd=(  -8.1   92.5    6.4) lenB=  44.0 maxDiff=0.000 at t=0 
+Combo_Attack_04_01                                      len=  50.0 hips0=(   0.9   92.5    2.6) hipsEnd=(   0.9   92.5    2.6) lenB=  50.0 maxDiff=0.000 at t=0 
+Combo_Attack_Wave_05_02                                 len=  46.0 hips0=(   8.6   49.2   -3.5) hipsEnd=(   8.6   92.5   -3.5) lenB=  46.0 maxDiff=0.000 at t=0 
+Combo_Attack_Wave_05_04                                 len=  50.0 hips0=(  12.4   66.3   -1.1) hipsEnd=(  12.4   92.5   -1.1) lenB=  50.0 maxDiff=0.000 at t=0 
+Run_Combat_Loop_F_0_RM                                  len=  20.0 hips0=(  -0.1   85.4   -4.9) hipsEnd=(  -0.1   85.4   -4.9) lenB=  20.0 maxDiff=0.000 at t=0 
+Run_Combat_Loop_F_L_45_RM                               len=  20.0 hips0=(   4.5   85.5   -3.2) hipsEnd=(   4.5   85.5   -3.2) lenB=  20.0 maxDiff=0.000 at t=0 
+Run_Combat_Loop_F_R_45_RM                               len=  20.0 hips0=(  -3.2   85.5   -3.5) hipsEnd=(  -3.2   85.5   -3.5) lenB=  20.0 maxDiff=0.000 at t=0 
+Walk_Loop_F_0_RM                                        len=  32.0 hips0=(  -1.1   92.2    0.2) hipsEnd=(  -1.1   92.2    0.2) lenB=  32.0 maxDiff=0.000 at t=0 
+Gunplay                                                 len=  77.0 hips0=(  -0.2   89.3   -0.3) hipsEnd=(  -0.2   89.3   -0.3) lenB=  77.0 maxDiff=0.000 at t=0 
+Gunplay (1)                                             len=  17.0 hips0=(   1.3   83.2   -5.0) hipsEnd=(   1.3   83.2   -5.0) lenB=  17.0 maxDiff=0.000 at t=0 
+Reloading                                               len=  99.0 hips0=(   0.1   91.5    0.1) hipsEnd=(   0.1   91.5    0.1) lenB=  99.0 maxDiff=0.000 at t=0 
+Rifle Death                                             len= 114.0 hips0=(  -2.0   91.5   -2.3) hipsEnd=(  -2.0   14.7   -2.3) lenB= 114.0 maxDiff=0.000 at t=0 
+Rifle Idle                                              len= 231.0 hips0=(  -0.1   93.8   -0.4) hipsEnd=(  -0.1   93.8   -0.4) lenB= 231.0 maxDiff=0.000 at t=0 
+Rifle Punch                                             len=  83.0 hips0=(   0.0   82.5    0.0) hipsEnd=(   0.0   82.5    0.0) lenB=  83.0 maxDiff=0.000 at t=0 
+Rifle Run                                               len=  20.0 hips0=(  -0.2   85.0   -0.9) hipsEnd=(  -0.2   85.0   -0.9) lenB=  20.0 maxDiff=0.000 at t=0 
+Rifle Walk                                              len=  39.0 hips0=(   0.2   93.8   -0.3) hipsEnd=(   0.2   93.8   -0.3) lenB=  39.0 maxDiff=0.000 at t=0 
+Strafe Left                                             len=  31.0 hips0=(   1.6   93.1    0.6) hipsEnd=(   1.6   93.1    0.6) lenB=  31.0 maxDiff=0.000 at t=0 
+Strafe Right                                            len=  43.0 hips0=(   0.3   90.8   -0.3) hipsEnd=(   0.3   90.8   -0.3) lenB=  43.0 maxDiff=0.000 at t=0 
+Walk Forward                                            len=  30.0 hips0=(   0.2   82.1   -0.4) hipsEnd=(   0.2   82.1   -0.4) lenB=  30.0 maxDiff=0.000 at t=0 
+Enemy_Launch                                            len=  40.0 hips0=(  -1.0  108.3   17.5) hipsEnd=(  -1.0  116.1   17.5) lenB=  40.0 maxDiff=0.000 at t=0 
+Jump_Combat_Loop_0                                      len=  10.0 hips0=(   0.5   93.7    2.9) hipsEnd=(   0.5   93.7    2.9) lenB=  10.0 maxDiff=0.000 at t=0 

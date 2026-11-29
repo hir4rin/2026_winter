@@ -32,9 +32,9 @@ namespace
 	constexpr int kUltStartFrame = 80;//必殺技の演出の開始フレーム数
 	constexpr float kUltTimeScaleRate = 0.1f;//必殺技演出中の時間スケール
 
-	constexpr int kSkillGaugeGainPerHit = 20;//攻撃ヒット時のスキルゲージ上昇量
-	constexpr int kUltGaugeGainPerHitNormal = 10;//通常時の攻撃ヒット時の必殺技ゲージ上昇量
-	constexpr int kUltGaugeGainPerHitRaven = 20;//raven状態時の攻撃ヒット時の必殺技ゲージ上昇量
+	constexpr int kSkillGaugeGainPerHit = 1.5;//攻撃ヒット時のスキルゲージ上昇量
+	constexpr float kUltGaugeGainPerHitNormal = 0.7f;//通常時の攻撃ヒット時の必殺技ゲージ上昇量
+	constexpr float kUltGaugeGainPerHitRaven = 10.0f;//raven状態時の攻撃ヒット時の必殺技ゲージ上昇量
 
 	constexpr float kUltHitEffectOffsetMultiplier = 1.2f;//必殺技被ダメエフェクトのオフセット倍率
 	constexpr float kUltHitEffectScale = 0.9f;//必殺技被ダメエフェクトのスケール
@@ -399,7 +399,8 @@ void AttackCol::PlayerGaugeUp(Collider& other)
 
 	//スキル攻撃・ガードブレイクアタックかどうか
 	const bool isSkillAttack = m_attackData->attackType == AttackType::SkillHeavyAttack || m_attackData->attackType == AttackType::SkillLightAttack ||
-		m_attackData->attackType == AttackType::GuardBreakAttack;
+		m_attackData->attackType == AttackType::GuardBreakAttack  ||
+		m_attackData->attackType == AttackType::UltAttack;
 
 	//通常攻撃ならスキル攻撃をあげる
 	if (!isSkillAttack)

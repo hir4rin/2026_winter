@@ -1,0 +1,96 @@
+load 939786240 frames 75 meshes 4 mats 4 tex 4
+frame 0 sasakiPlayer parent -2 meshes 0 pos(0.0 0.0 0.0)
+frame 1 Paladin_J_Nordstrom.001 parent 0 meshes 1 pos(0.0 -0.0 0.0)
+frame 2 Paladin_J_Nordstrom_Helmet.001 parent 0 meshes 1 pos(0.0 -0.0 0.0)
+frame 3 Paladin_J_Nordstrom_Shield parent 0 meshes 1 pos(0.0 -0.0 0.0)
+frame 4 Paladin_J_Nordstrom_Sword parent 0 meshes 1 pos(0.0 -0.0 0.0)
+frame 5 Player parent 0 meshes 0 pos(0.0 0.0 0.0)
+frame 6 mixamorig:Hips parent 5 meshes 0 pos(0.0 85.6 -0.0)
+frame 7 mixamorig:LeftUpLeg parent 6 meshes 0 pos(10.3 80.7 0.5)
+frame 8 mixamorig:LeftLeg parent 7 meshes 0 pos(12.2 47.8 -25.1)
+frame 9 mixamorig:LeftFoot parent 8 meshes 0 pos(13.5 39.9 11.1)
+frame 10 mixamorig:LeftToeBase parent 9 meshes 0 pos(17.8 26.9 20.7)
+frame 11 mixamorig:LeftToe_End parent 10 meshes 0 pos(18.7 19.9 20.0)
+frame 12 mixamorig:RightUpLeg parent 6 meshes 0 pos(-8.9 79.8 4.4)
+frame 13 mixamorig:RightLeg parent 12 meshes 0 pos(-12.3 38.2 4.8)
+frame 14 mixamorig:RightFoot parent 13 meshes 0 pos(-12.9 12.8 31.6)
+frame 15 mixamorig:RightToeBase parent 14 meshes 0 pos(-12.1 0.1 20.8)
+frame 16 mixamorig:RightToe_End parent 15 meshes 0 pos(-12.6 0.2 13.7)
+frame 17 mixamorig:Spine parent 6 meshes 0 pos(-1.0 95.9 -2.4)
+frame 18 mixamorig:Spine1 parent 17 meshes 0 pos(-1.9 105.2 -10.6)
+frame 19 mixamorig:Spine2 parent 18 meshes 0 pos(-2.8 115.4 -20.4)
+frame 20 mixamorig:LeftShoulder parent 19 meshes 0 pos(2.4 125.6 -30.1)
+frame 21 mixamorig:LeftArm parent 20 meshes 0 pos(13.9 125.1 -25.0)
+frame 22 mixamorig:LeftForeArm parent 21 meshes 0 pos(20.3 105.7 -9.6)
+frame 23 mixamorig:LeftHand parent 22 meshes 0 pos(26.9 85.6 -13.8)
+frame 24 mixamorig:LeftHandIndex1 parent 23 meshes 0 pos(28.6 79.8 -22.0)
+frame 25 mixamorig:LeftHandIndex2 parent 24 meshes 0 pos(26.8 77.3 -24.2)
+frame 26 mixamorig:LeftHandIndex3 parent 25 meshes 0 pos(24.4 76.6 -24.7)
+frame 27 mixamorig:LeftHandIndex4 parent 26 meshes 0 pos(22.0 76.0 -24.9)
+frame 28 mixamorig:LeftHandMiddle1 parent 23 meshes 0 pos(28.7 78.4 -20.1)
+frame 29 mixamorig:LeftHandMiddle2 parent 28 meshes 0 pos(26.8 75.5 -22.2)
+frame 30 mixamorig:LeftHandMiddle3 parent 29 meshes 0 pos(23.9 74.9 -22.3)
+frame 31 mixamorig:LeftHandMiddle4 parent 30 meshes 0 pos(21.1 74.8 -21.7)
+frame 32 mixamorig:LeftHandPinky1 parent 23 meshes 0 pos(29.6 76.1 -16.0)
+frame 33 mixamorig:LeftHandPinky2 parent 32 meshes 0 pos(27.2 74.1 -17.7)
+frame 34 mixamorig:LeftHandPinky3 parent 33 meshes 0 pos(25.1 74.7 -16.9)
+frame 35 mixamorig:LeftHandPinky4 parent 34 meshes 0 pos(24.0 75.8 -15.6)
+frame 36 mixamorig:LeftHandRing1 parent 23 meshes 0 pos(29.2 77.3 -18.1)
+frame 37 mixamorig:LeftHandRing2 parent 36 meshes 0 pos(26.1 75.1 -19.3)
+frame 38 mixamorig:LeftHandRing3 parent 37 meshes 0 pos(23.3 75.0 -18.8)
+frame 39 mixamorig:LeftHandRing4 parent 38 meshes 0 pos(21.0 75.5 -17.9)
+frame 40 mixamorig:LeftHandThumb1 parent 23 meshes 0 pos(25.3 83.9 -17.9)
+frame 41 mixamorig:LeftHandThumb2 parent 40 meshes 0 pos(24.8 82.8 -20.4)
+frame 42 mixamorig:LeftHandThumb3 parent 41 meshes 0 pos(24.3 81.1 -22.1)
+frame 43 mixamorig:LeftHandThumb4 parent 42 meshes 0 pos(23.4 79.2 -23.2)
+frame 44 mixamorig:Shield_joint parent 22 meshes 0 pos(30.2 93.7 -12.1)
+frame 45 mixamorig:Neck parent 19 meshes 0 pos(-3.6 126.5 -31.8)
+frame 46 mixamorig:Head parent 45 meshes 0 pos(-3.8 130.1 -36.2)
+frame 47 mixamorig:HeadTop_End parent 46 meshes 0 pos(-3.4 147.0 -43.9)
+frame 48 mixamorig:LeftEye parent 46 meshes 0 pos(-1.4 135.9 -45.1)
+frame 49 mixamorig:RightEye parent 46 meshes 0 pos(-6.1 136.0 -45.0)
+frame 50 mixamorig:RightShoulder parent 19 meshes 0 pos(-9.5 124.7 -30.0)
+frame 51 mixamorig:RightArm parent 50 meshes 0 pos(-21.6 121.3 -30.9)
+frame 52 mixamorig:RightForeArm parent 51 meshes 0 pos(-32.1 98.5 -25.9)
+frame 53 mixamorig:RightHand parent 52 meshes 0 pos(-28.4 89.5 -45.2)
+frame 54 mixamorig:RightHandIndex1 parent 53 meshes 0 pos(-24.3 89.8 -54.5)
+frame 55 mixamorig:RightHandIndex2 parent 54 meshes 0 pos(-20.6 89.0 -54.7)
+frame 56 mixamorig:RightHandIndex3 parent 55 meshes 0 pos(-19.4 89.2 -52.5)
+frame 57 mixamorig:RightHandIndex4 parent 56 meshes 0 pos(-20.7 89.7 -50.4)
+frame 58 mixamorig:RightHandMiddle1 parent 53 meshes 0 pos(-24.6 87.6 -53.9)
+frame 59 mixamorig:RightHandMiddle2 parent 58 meshes 0 pos(-20.6 86.9 -53.7)
+frame 60 mixamorig:RightHandMiddle3 parent 59 meshes 0 pos(-20.4 87.3 -50.7)
+frame 61 mixamorig:RightHandMiddle4 parent 60 meshes 0 pos(-21.8 87.7 -48.3)
+frame 62 mixamorig:RightHandPinky1 parent 53 meshes 0 pos(-26.0 83.1 -52.7)
+frame 63 mixamorig:RightHandPinky2 parent 62 meshes 0 pos(-22.6 82.9 -51.4)
+frame 64 mixamorig:RightHandPinky3 parent 63 meshes 0 pos(-22.0 83.2 -49.2)
+frame 65 mixamorig:RightHandPinky4 parent 64 meshes 0 pos(-22.4 83.6 -47.2)
+frame 66 mixamorig:RightHandRing1 parent 53 meshes 0 pos(-25.3 85.5 -53.3)
+frame 67 mixamorig:RightHandRing2 parent 66 meshes 0 pos(-21.5 84.7 -52.3)
+frame 68 mixamorig:RightHandRing3 parent 67 meshes 0 pos(-21.2 85.3 -49.6)
+frame 69 mixamorig:RightHandRing4 parent 68 meshes 0 pos(-22.6 86.0 -47.6)
+frame 70 mixamorig:RightHandThumb1 parent 53 meshes 0 pos(-24.8 90.9 -47.9)
+frame 71 mixamorig:RightHandThumb2 parent 70 meshes 0 pos(-22.2 90.0 -48.3)
+frame 72 mixamorig:RightHandThumb3 parent 71 meshes 0 pos(-20.0 89.5 -49.1)
+frame 73 mixamorig:RightHandThumb4 parent 72 meshes 0 pos(-18.3 88.6 -50.6)
+frame 74 mixamorig:Sword_joint parent 53 meshes 0 pos(-22.9 86.8 -51.0)
+tex 0 sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png
+tex 1 sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png
+tex 2 sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png
+tex 3 sasakiPlayer.fbm\Meshy_AI_9a8fb39632d7f89d6afc4f5b4b9f36c458d5b9a4e023b4f02443f3f58ab0d439.png
+mat 0 Paladin_MAT.001 dif tex 0
+mat 1 Paladin_MAT.001 dif tex 1
+mat 2 Paladin_MAT.001 dif tex 2
+mat 3 Paladin_MAT.001 dif tex 3
+meshFrame 1 verts 684 polys 228 min(-31.6 67.9 -78.1) max(5.4 160.9 -42.1)
+follow bone 0 sasakiPlayer min 1.000 max 1.000 avg 1.000
+follow bone 5 Player min 1.000 max 1.000 avg 1.000
+follow bone 6 mixamorig:Hips min 1.000 max 1.000 avg 1.000
+follow bone 17 mixamorig:Spine min 1.000 max 1.000 avg 1.000
+follow bone 18 mixamorig:Spine1 min 1.000 max 1.000 avg 1.000
+follow bone 19 mixamorig:Spine2 min 1.000 max 1.000 avg 1.000
+follow bone 50 mixamorig:RightShoulder min 1.000 max 1.000 avg 1.000
+follow bone 51 mixamorig:RightArm min 1.000 max 1.000 avg 1.000
+follow bone 52 mixamorig:RightForeArm min 1.000 max 1.000 avg 1.000
+follow bone 53 mixamorig:RightHand min 1.000 max 1.000 avg 1.000
+follow bone 74 mixamorig:Sword_joint min 1.000 max 1.000 avg 1.000

@@ -36,6 +36,7 @@ enum class AsyncData : int
 	EnemyGunnerModel,
 	EnemyGunnerWeaponModel,//ガンナーの銃
 	EnemyGunnerPartLeftArmModel,//ガンナーの部位破壊で落ちる左腕(盾なし)
+	EnemyGunnerPartHeadModel,//ガンナーの部位破壊で落ちる頭(体と同じ色)
 	EnemyBazookaWeaponModel,//バズーカ兵のRPG7
 	//ボス
 	BossModel,

@@ -293,12 +293,7 @@ void LockOnManager::CheckAssasinTarget()
 	if (!target->GetIsLifeZero())return;
 
 	//死んでいたら、解除
-	Vector3 cameraPos, cameraDir;
-	if (!GetCameraInfo(cameraPos, cameraDir))
-	{
-		player->ClearAssasinTarget();
-		return;
-	}
+	player->ClearAssasinTarget();
 }
 
 void LockOnManager::AssasinUpdate()
@@ -393,12 +388,7 @@ void LockOnManager::CheckPartBrokenTarget()
 	if (!target->GetIsLifeZero())return;
 
 	//死んでいたら、解除
-	Vector3 cameraPos, cameraDir;
-	if (!GetCameraInfo(cameraPos, cameraDir))
-	{
-		player->ClearPartBrokenTarget();
-		return;
-	}
+	player->ClearPartBrokenTarget();
 }
 
 void LockOnManager::PartBrokenUpdate()

@@ -1,0 +1,252 @@
+== C:\Users\tsyts\GitHub\2026_winter\2026_winter\data\Enemy\Enemy.mv1 h=939786240 frames=75 meshes=4 tris=14990 mats=4 anims=47
+  F0 sasakiPlayer parent=-2 pos=0.0,0.0,0.0
+  F1 Paladin_J_Nordstrom.001 parent=0 pos=0.0,-0.0,0.0
+  F2 Paladin_J_Nordstrom_Helmet.001 parent=0 pos=0.0,-0.0,0.0
+  F3 Paladin_J_Nordstrom_Shield parent=0 pos=0.0,-0.0,0.0
+  F4 Paladin_J_Nordstrom_Sword parent=0 pos=0.0,-0.0,0.0
+  F5 Player parent=0 pos=0.0,0.0,0.0
+  F6 mixamorig:Hips parent=5 pos=0.0,85.6,-0.0
+  F7 mixamorig:LeftUpLeg parent=6 pos=10.3,80.7,0.5
+  F8 mixamorig:LeftLeg parent=7 pos=12.2,47.8,-25.1
+  F9 mixamorig:LeftFoot parent=8 pos=13.5,39.9,11.1
+  F10 mixamorig:LeftToeBase parent=9 pos=17.8,26.9,20.7
+  F11 mixamorig:LeftToe_End parent=10 pos=18.7,19.9,20.0
+  F12 mixamorig:RightUpLeg parent=6 pos=-8.9,79.8,4.4
+  F13 mixamorig:RightLeg parent=12 pos=-12.3,38.2,4.8
+  F14 mixamorig:RightFoot parent=13 pos=-12.9,12.8,31.6
+  F15 mixamorig:RightToeBase parent=14 pos=-12.1,0.1,20.8
+  F16 mixamorig:RightToe_End parent=15 pos=-12.6,0.2,13.7
+  F17 mixamorig:Spine parent=6 pos=-1.0,95.9,-2.4
+  F18 mixamorig:Spine1 parent=17 pos=-1.9,105.2,-10.6
+  F19 mixamorig:Spine2 parent=18 pos=-2.8,115.4,-20.4
+  F20 mixamorig:LeftShoulder parent=19 pos=2.4,125.6,-30.1
+  F21 mixamorig:LeftArm parent=20 pos=13.9,125.1,-25.0
+  F22 mixamorig:LeftForeArm parent=21 pos=20.3,105.7,-9.6
+  F23 mixamorig:LeftHand parent=22 pos=26.9,85.6,-13.8
+  F24 mixamorig:LeftHandIndex1 parent=23 pos=28.6,79.8,-22.0
+  F25 mixamorig:LeftHandIndex2 parent=24 pos=26.8,77.3,-24.2
+  F26 mixamorig:LeftHandIndex3 parent=25 pos=24.4,76.6,-24.7
+  F27 mixamorig:LeftHandIndex4 parent=26 pos=22.0,76.0,-24.9
+  F28 mixamorig:LeftHandMiddle1 parent=23 pos=28.7,78.4,-20.1
+  F29 mixamorig:LeftHandMiddle2 parent=28 pos=26.8,75.5,-22.2
+  F30 mixamorig:LeftHandMiddle3 parent=29 pos=23.9,74.9,-22.3
+  F31 mixamorig:LeftHandMiddle4 parent=30 pos=21.1,74.8,-21.7
+  F32 mixamorig:LeftHandPinky1 parent=23 pos=29.6,76.1,-16.0
+  F33 mixamorig:LeftHandPinky2 parent=32 pos=27.2,74.1,-17.7
+  F34 mixamorig:LeftHandPinky3 parent=33 pos=25.1,74.7,-16.9
+  F35 mixamorig:LeftHandPinky4 parent=34 pos=24.0,75.8,-15.6
+  F36 mixamorig:LeftHandRing1 parent=23 pos=29.2,77.3,-18.1
+  F37 mixamorig:LeftHandRing2 parent=36 pos=26.1,75.1,-19.3
+  F38 mixamorig:LeftHandRing3 parent=37 pos=23.3,75.0,-18.8
+  F39 mixamorig:LeftHandRing4 parent=38 pos=21.0,75.5,-17.9
+  F40 mixamorig:LeftHandThumb1 parent=23 pos=25.3,83.9,-17.9
+  F41 mixamorig:LeftHandThumb2 parent=40 pos=24.8,82.8,-20.4
+  F42 mixamorig:LeftHandThumb3 parent=41 pos=24.3,81.1,-22.1
+  F43 mixamorig:LeftHandThumb4 parent=42 pos=23.4,79.2,-23.2
+  F44 mixamorig:Shield_joint parent=22 pos=30.2,93.7,-12.1
+  F45 mixamorig:Neck parent=19 pos=-3.6,126.5,-31.8
+  F46 mixamorig:Head parent=45 pos=-3.8,130.1,-36.2
+  F47 mixamorig:HeadTop_End parent=46 pos=-3.4,147.0,-43.9
+  F48 mixamorig:LeftEye parent=46 pos=-1.4,135.9,-45.1
+  F49 mixamorig:RightEye parent=46 pos=-6.1,136.0,-45.0
+  F50 mixamorig:RightShoulder parent=19 pos=-9.5,124.7,-30.0
+  F51 mixamorig:RightArm parent=50 pos=-21.6,121.3,-30.9
+  F52 mixamorig:RightForeArm parent=51 pos=-32.1,98.5,-25.9
+  F53 mixamorig:RightHand parent=52 pos=-28.4,89.5,-45.2
+  F54 mixamorig:RightHandIndex1 parent=53 pos=-24.3,89.8,-54.5
+  F55 mixamorig:RightHandIndex2 parent=54 pos=-20.6,89.0,-54.7
+  F56 mixamorig:RightHandIndex3 parent=55 pos=-19.4,89.2,-52.5
+  F57 mixamorig:RightHandIndex4 parent=56 pos=-20.7,89.7,-50.4
+  F58 mixamorig:RightHandMiddle1 parent=53 pos=-24.6,87.6,-53.9
+  F59 mixamorig:RightHandMiddle2 parent=58 pos=-20.6,86.9,-53.7
+  F60 mixamorig:RightHandMiddle3 parent=59 pos=-20.4,87.3,-50.7
+  F61 mixamorig:RightHandMiddle4 parent=60 pos=-21.8,87.7,-48.3
+  F62 mixamorig:RightHandPinky1 parent=53 pos=-26.0,83.1,-52.7
+  F63 mixamorig:RightHandPinky2 parent=62 pos=-22.6,82.9,-51.4
+  F64 mixamorig:RightHandPinky3 parent=63 pos=-22.0,83.2,-49.2
+  F65 mixamorig:RightHandPinky4 parent=64 pos=-22.4,83.6,-47.2
+  F66 mixamorig:RightHandRing1 parent=53 pos=-25.3,85.5,-53.3
+  F67 mixamorig:RightHandRing2 parent=66 pos=-21.5,84.7,-52.3
+  F68 mixamorig:RightHandRing3 parent=67 pos=-21.2,85.3,-49.6
+  F69 mixamorig:RightHandRing4 parent=68 pos=-22.6,86.0,-47.6
+  F70 mixamorig:RightHandThumb1 parent=53 pos=-24.8,90.9,-47.9
+  F71 mixamorig:RightHandThumb2 parent=70 pos=-22.2,90.0,-48.3
+  F72 mixamorig:RightHandThumb3 parent=71 pos=-20.0,89.5,-49.1
+  F73 mixamorig:RightHandThumb4 parent=72 pos=-18.3,88.6,-50.6
+  F74 mixamorig:Sword_joint parent=53 pos=-22.9,86.8,-51.0
+  A0 Execution_Target_01 len=50.00
+  A1 Execution_Target_02 len=56.00
+  A2 Execution_Target_03 len=46.00
+  A3 Ninja_Chudan_Attack_FootPlantJumpSlash_Victim len=65.00
+  A4 Ninja_Chudan_Attack_RunSlashFinisher_Victim len=110.00
+  A5 Ninja_Chudan_Attack_StabBehind_Victim len=85.00
+  A6 Ninja_Chudan_Attack_StabChest_Victim len=90.00
+  A7 Ninja_fromAbove_Attack_StabDown_Victim len=90.00
+  A8 Ninja_fromAbove_Attack_StabDown_ForwardFacing_Victim len=90.00
+  A9 Ninja_Sneak_Attack_StabBehind_Victim len=100.00
+  A10 Die len=78.00
+  A11 Kirimomi len=80.00
+  A12 Idle len=250.00
+  A13 Hit len=30.00
+  A14 BackStep len=49.00
+  A15 Attack len=70.00
+  A16 Run len=21.00
+  A17 StrafeLeft len=39.00
+  A18 StrafeRight len=39.00
+  A19 Walk len=31.00
+  A20 Block_End len=23.00
+  A21 Block_Hit len=25.00
+  A22 Block_Hit_Break len=30.00
+  A23 Block_Loop len=82.00
+  A24 Block_Start len=13.00
+  A25 Hit_Combat_B len=25.00
+  A26 Hit_Combat_F len=25.00
+  A27 Hit_Combat_L len=25.00
+  A28 Hit_Combat_R len=25.00
+  A29 Hit_Combat_Death len=89.00
+  A30 Get_Up_Combat len=65.00
+  A31 Hit_Large_Combat_B len=30.00
+  A32 Hit_Large_Combat_F len=30.00
+  A33 Hit_Large_Combat_L len=30.00
+  A34 Hit_Large_Combat_R len=30.00
+  A35 Knock_Down_Start len=30.00
+  A36 Knock_Down_Loop len=38.00
+  A37 Knock_Down_End len=44.00
+  A38 Combo_Attack_04_01 len=50.00
+  A39 Combo_Attack_Wave_05_02 len=46.00
+  A40 Combo_Attack_Wave_05_04 len=50.00
+  A41 Run_Combat_Loop_F_0_RM len=20.00
+  A42 Run_Combat_Loop_F_L_45_RM len=20.00
+  A43 Run_Combat_Loop_F_R_45_RM len=20.00
+  A44 Walk_Loop_F_0_RM len=32.00
+  A45 Enemy_Launch len=40.00
+  A46 Jump_Combat_Loop_0 len=10.00
+== C:\Users\tsyts\GitHub\2026_winter\2026_winter\data\Enemy\EnemyGun.mv1 h=940048385 frames=70 meshes=2 tris=14660 mats=2 anims=58
+  F0 Reloading parent=-2 pos=0.0,0.0,0.0
+  F1 mixamorig:Hips parent=0 pos=0.1,91.5,0.1
+  F2 mixamorig:LeftUpLeg parent=1 pos=7.3,85.9,-6.9
+  F3 mixamorig:LeftLeg parent=2 pos=12.6,48.0,-23.5
+  F4 mixamorig:LeftFoot parent=3 pos=13.9,11.2,-20.8
+  F5 mixamorig:LeftToeBase parent=4 pos=15.3,0.0,-33.2
+  F6 mixamorig:LeftToe_End parent=5 pos=16.4,0.0,-40.2
+  F7 mixamorig:RightUpLeg parent=1 pos=-7.8,85.4,5.7
+  F8 mixamorig:RightLeg parent=7 pos=-14.3,44.3,3.0
+  F9 mixamorig:RightFoot parent=8 pos=-5.9,11.7,18.4
+  F10 mixamorig:RightToeBase parent=9 pos=-15.2,0.6,10.2
+  F11 mixamorig:RightToe_End parent=10 pos=-20.7,0.6,5.7
+  F12 mixamorig:Spine parent=1 pos=2.2,101.5,2.9
+  F13 mixamorig:Spine1 parent=12 pos=3.5,113.7,4.9
+  F14 mixamorig:Spine2 parent=13 pos=2.6,127.8,4.0
+  F15 mixamorig:LeftShoulder parent=14 pos=4.0,140.7,-3.6
+  F16 mixamorig:LeftArm parent=15 pos=12.8,139.5,-12.6
+  F17 mixamorig:LeftForeArm parent=16 pos=8.8,127.1,-34.6
+  F18 mixamorig:LeftHand parent=17 pos=-3.1,137.7,-49.0
+  F19 mixamorig:LeftHandIndex1 parent=18 pos=-7.9,136.9,-58.0
+  F20 mixamorig:LeftHandIndex2 parent=19 pos=-10.1,139.0,-60.3
+  F21 mixamorig:LeftHandIndex3 parent=20 pos=-10.1,141.6,-60.0
+  F22 mixamorig:LeftHandIndex4 parent=21 pos=-9.4,143.8,-59.0
+  F23 mixamorig:LeftHandMiddle1 parent=18 pos=-9.5,137.2,-56.3
+  F24 mixamorig:LeftHandMiddle2 parent=23 pos=-11.4,140.3,-58.1
+  F25 mixamorig:LeftHandMiddle3 parent=24 pos=-10.7,143.0,-57.1
+  F26 mixamorig:LeftHandMiddle4 parent=25 pos=-9.5,145.1,-55.6
+  F27 mixamorig:LeftHandPinky1 parent=18 pos=-12.6,137.1,-52.7
+  F28 mixamorig:LeftHandPinky2 parent=27 pos=-13.2,140.4,-53.8
+  F29 mixamorig:LeftHandPinky3 parent=28 pos=-12.0,142.1,-52.7
+  F30 mixamorig:LeftHandPinky4 parent=29 pos=-10.8,143.2,-51.4
+  F31 mixamorig:LeftHandRing1 parent=18 pos=-11.0,137.1,-54.6
+  F32 mixamorig:LeftHandRing2 parent=31 pos=-12.5,140.5,-56.0
+  F33 mixamorig:LeftHandRing3 parent=32 pos=-11.3,142.7,-54.6
+  F34 mixamorig:LeftHandRing4 parent=33 pos=-9.8,143.7,-52.9
+  F35 mixamorig:LeftHandThumb1 parent=18 pos=-3.7,139.4,-53.4
+  F36 mixamorig:LeftHandThumb2 parent=35 pos=-4.8,140.5,-55.7
+  F37 mixamorig:LeftHandThumb3 parent=36 pos=-5.9,141.5,-57.6
+  F38 mixamorig:LeftHandThumb4 parent=37 pos=-6.7,142.5,-59.7
+  F39 mixamorig:Neck parent=14 pos=-1.1,142.6,-0.6
+  F40 mixamorig:Head parent=39 pos=-3.3,147.1,-3.3
+  F41 mixamorig:HeadTop_End parent=40 pos=-11.9,162.1,-10.1
+  F42 mixamorig:LeftEye parent=40 pos=-5.9,152.7,-12.3
+  F43 mixamorig:RightEye parent=40 pos=-10.0,150.9,-11.0
+  F44 mixamorig:RightShoulder parent=14 pos=-5.1,140.7,4.0
+  F45 mixamorig:RightArm parent=44 pos=-13.4,140.8,13.4
+  F46 mixamorig:RightForeArm parent=45 pos=-28.4,124.6,0.6
+  F47 mixamorig:RightHand parent=46 pos=-18.6,133.8,-16.3
+  F48 mixamorig:RightHandIndex1 parent=47 pos=-18.8,137.1,-25.9
+  F49 mixamorig:RightHandIndex2 parent=48 pos=-17.9,137.7,-29.5
+  F50 mixamorig:RightHandIndex3 parent=49 pos=-16.1,138.0,-31.2
+  F51 mixamorig:RightHandIndex4 parent=50 pos=-13.6,138.2,-31.8
+  F52 mixamorig:RightHandMiddle1 parent=47 pos=-18.3,134.8,-25.9
+  F53 mixamorig:RightHandMiddle2 parent=52 pos=-15.1,134.9,-28.3
+  F54 mixamorig:RightHandMiddle3 parent=53 pos=-14.2,134.7,-25.4
+  F55 mixamorig:RightHandMiddle4 parent=54 pos=-14.4,134.6,-22.6
+  F56 mixamorig:RightHandPinky1 parent=47 pos=-18.1,130.0,-25.7
+  F57 mixamorig:RightHandPinky2 parent=56 pos=-14.8,130.6,-27.1
+  F58 mixamorig:RightHandPinky3 parent=57 pos=-13.6,130.6,-25.1
+  F59 mixamorig:RightHandPinky4 parent=58 pos=-14.6,130.2,-23.3
+  F60 mixamorig:RightHandRing1 parent=47 pos=-18.2,132.5,-25.7
+  F61 mixamorig:RightHandRing2 parent=60 pos=-14.8,133.2,-27.8
+  F62 mixamorig:RightHandRing3 parent=61 pos=-13.8,133.0,-25.2
+  F63 mixamorig:RightHandRing4 parent=62 pos=-15.0,132.6,-23.0
+  F64 mixamorig:RightHandThumb1 parent=47 pos=-16.8,136.7,-19.5
+  F65 mixamorig:RightHandThumb2 parent=64 pos=-15.1,137.9,-21.3
+  F66 mixamorig:RightHandThumb3 parent=65 pos=-14.0,138.1,-23.4
+  F67 mixamorig:RightHandThumb4 parent=66 pos=-15.0,137.0,-25.4
+  F68 Paladin_J_Nordstrom parent=0 pos=0.0,0.0,0.0
+  F69 Paladin_J_Nordstrom_Helmet parent=0 pos=0.0,0.0,0.0
+  A0 Execution_Target_01 len=50.00
+  A1 Execution_Target_02 len=56.00
+  A2 Execution_Target_03 len=46.00
+  A3 Ninja_Chudan_Attack_FootPlantJumpSlash_Victim len=65.00
+  A4 Ninja_Chudan_Attack_RunSlashFinisher_Victim len=110.00
+  A5 Ninja_Chudan_Attack_StabBehind_Victim len=85.00
+  A6 Ninja_Chudan_Attack_StabChest_Victim len=90.00
+  A7 Ninja_fromAbove_Attack_StabDown_Victim len=90.00
+  A8 Ninja_fromAbove_Attack_StabDown_ForwardFacing_Victim len=90.00
+  A9 Ninja_Sneak_Attack_StabBehind_Victim len=100.00
+  A10 Falling Back Death len=78.00
+  A11 Getting Hit Backwards len=80.00
+  A12 Idle len=250.00
+  A13 Medium Hit To Head len=30.00
+  A14 Standing Dodge Backward len=49.00
+  A15 Sword And Shield Attack len=70.00
+  A16 Sword And Shield Run len=21.00
+  A17 Sword And Shield Strafe len=39.00
+  A18 Sword And Shield Strafe (1) len=39.00
+  A19 Walking len=31.00
+  A20 Block_End len=23.00
+  A21 Block_Hit len=25.00
+  A22 Block_Hit_Break len=30.00
+  A23 Block_Loop len=82.00
+  A24 Block_Start len=13.00
+  A25 Hit_Combat_B len=25.00
+  A26 Hit_Combat_F len=25.00
+  A27 Hit_Combat_L len=25.00
+  A28 Hit_Combat_R len=25.00
+  A29 Hit_Combat_Death len=89.00
+  A30 Get_Up_Combat len=65.00
+  A31 Hit_Large_Combat_B len=30.00
+  A32 Hit_Large_Combat_F len=30.00
+  A33 Hit_Large_Combat_L len=30.00
+  A34 Hit_Large_Combat_R len=30.00
+  A35 Knock_Down_Start len=30.00
+  A36 Knock_Down_Loop len=38.00
+  A37 Knock_Down_End len=44.00
+  A38 Combo_Attack_04_01 len=50.00
+  A39 Combo_Attack_Wave_05_02 len=46.00
+  A40 Combo_Attack_Wave_05_04 len=50.00
+  A41 Run_Combat_Loop_F_0_RM len=20.00
+  A42 Run_Combat_Loop_F_L_45_RM len=20.00
+  A43 Run_Combat_Loop_F_R_45_RM len=20.00
+  A44 Walk_Loop_F_0_RM len=32.00
+  A45 Gunplay len=77.00
+  A46 Gunplay (1) len=17.00
+  A47 Reloading len=99.00
+  A48 Rifle Death len=114.00
+  A49 Rifle Idle len=231.00
+  A50 Rifle Punch len=83.00
+  A51 Rifle Run len=20.00
+  A52 Rifle Walk len=39.00
+  A53 Strafe Left len=31.00
+  A54 Strafe Right len=43.00
+  A55 Walk Forward len=30.00
+  A56 Enemy_Launch len=40.00
+  A57 Jump_Combat_Loop_0 len=10.00

@@ -254,6 +254,13 @@
     <ClCompile Include="Character\Enemy\Kingmech\State\KingmechGatlingSupply.cpp" />
     <ClCompile Include="Character\Enemy\Kingmech\State\KingmechMissileTurn.cpp" />
     <ClCompile Include="Character\Player\State\Attack\PlayerStateBossPartThrow.cpp" />
+    <ClCompile Include="Character\Player\StolenWeapon\StolenWeapon.cpp" />
+    <ClCompile Include="Character\Player\StolenWeapon\SwordmanSwordWeapon.cpp" />
+    <ClCompile Include="Character\Player\StolenWeapon\KingmechGatlingWeapon.cpp" />
+    <ClCompile Include="Character\Player\StolenWeapon\BazookaRPG7Weapon.cpp" />
+    <ClCompile Include="Character\Player\State\Attack\PlayerStateGuardBreakSteal.cpp" />
+    <ClCompile Include="Battle\GuardBreakSteal.cpp" />
+    <ClCompile Include="Camera\CameraState\GuardBreakStealCamera.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\State\BossArmDetached.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\State\BossArmReturn.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\Part\BossArm.cpp" />
@@ -359,6 +366,7 @@
     <ClCompile Include="UI\Effect\LowHpInkUI.cpp" />
     <ClCompile Include="UI\Effect\LookNextFxUI.cpp" />
     <ClCompile Include="UI\HUD\PlayerHUD.cpp" />
+    <ClCompile Include="UI\HUD\SkillButtonUI.cpp" />
     <ClCompile Include="UI\HUD\BossHpUI.cpp" />
     <ClCompile Include="UI\Menu\MenuUI.cpp" />
     <ClCompile Include="UI\Menu\PauseUI.cpp" />
@@ -485,6 +493,13 @@
     <ClInclude Include="Character\Enemy\Kingmech\State\KingmechGatlingSupply.h" />
     <ClInclude Include="Character\Enemy\Kingmech\State\KingmechMissileTurn.h" />
     <ClInclude Include="Character\Player\State\Attack\PlayerStateBossPartThrow.h" />
+    <ClInclude Include="Character\Player\StolenWeapon\StolenWeapon.h" />
+    <ClInclude Include="Character\Player\StolenWeapon\SwordmanSwordWeapon.h" />
+    <ClInclude Include="Character\Player\StolenWeapon\KingmechGatlingWeapon.h" />
+    <ClInclude Include="Character\Player\StolenWeapon\BazookaRPG7Weapon.h" />
+    <ClInclude Include="Character\Player\State\Attack\PlayerStateGuardBreakSteal.h" />
+    <ClInclude Include="Battle\GuardBreakSteal.h" />
+    <ClInclude Include="Camera\CameraState\GuardBreakStealCamera.h" />
     <ClInclude Include="Character\Enemy\BossPirate\State\BossArmDetached.h" />
     <ClInclude Include="Character\Enemy\BossPirate\State\BossArmReturn.h" />
     <ClInclude Include="Character\Enemy\BossPirate\Part\BossArm.h" />
@@ -598,6 +613,7 @@
     <ClInclude Include="UI\Effect\LowHpInkUI.h" />
     <ClInclude Include="UI\Effect\LookNextFxUI.h" />
     <ClInclude Include="UI\HUD\PlayerHUD.h" />
+    <ClInclude Include="UI\HUD\SkillButtonUI.h" />
     <ClInclude Include="UI\HUD\BossHpUI.h" />
     <ClInclude Include="UI\Menu\MenuUI.h" />
     <ClInclude Include="UI\Menu\PauseUI.h" />

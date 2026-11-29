@@ -37,7 +37,7 @@ EnemyGunner::EnemyGunner(std::weak_ptr<Player> player, Vector3 startPos):EnemyBa
 	m_waistFrame = MV1SearchFrame(m_modelHandle, "mixamorig:Hips");//腰のボーン
 	//部位破壊のパーツのモデル//読み込みはSystemで済ませているので複製する//頭はソードマンと同じもの
 	m_leftArmModelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemyGunnerPartLeftArmModel));
-	m_headModelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemyPartHeadModel));
+	m_headModelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemyGunnerPartHeadModel));
 
 	m_leftArmPart = std::make_shared<EnemyPart>(m_leftArmModelHandle);
 	m_headPart = std::make_shared<EnemyPart>(m_headModelHandle);
