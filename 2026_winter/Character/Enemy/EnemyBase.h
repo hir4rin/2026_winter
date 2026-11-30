@@ -387,6 +387,9 @@ public:
 	//奪われた武器が当たった//結果(即死・ダメージ)は敵が決める
 	virtual void OnStolenWeaponHit() {}
 
+	//奪われた武器が戻ってきたとき
+	virtual void OnStolenWeaponReturned(){}
+
 
 
 	std::shared_ptr<EnemyBase> GetSharedPtr() { return std::dynamic_pointer_cast<EnemyBase>(shared_from_this()); }

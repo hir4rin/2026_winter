@@ -3144,3 +3144,18 @@
   - `m_modelHandle` は手順4・6・7で各武器のコンストラクタで入れる(剣は `Sword.mv1` を AsyncData に足してから)。
 - **11/30 の時点で直しかけ**: `StolenWeapon.h` のデストラクタが `virtual ~StolenWeapon() = default;` のまま、`.cpp` にも `~StolenWeapon()` の中身があるので**二重定義でビルドが通らないはず**。`.h` を `virtual ~StolenWeapon();` にする。剣の `Draw` の else に `return;`(手に持つ形を書くまで原点に描かないように)もまだ。
 - コミットはまだしていない(学校で続けるならコミット・プッシュが要る)。
+- (追記・11/30 学校)二重定義は直してあった。**手順2-4・3-1〜3-3 まで書いた**(`Player::ReceiveStolenWeapon`(持っていたら前のを返す)/ `HasStolenWeapon`、Update・Draw、`PlayerStateWeaponUse`、切り上げの後の分岐、落下の除外)。2-5 は `CreateStolenWeapon` / `OnStolenWeaponHit` だけ(`OnStolenWeaponReturned` はまだ)。`StolenWeapon::GetOwner` を足した。トレーニングの「立っているだけ」はガードしないようにした(各敵の OnDamage)。剣兵の guardRate 40→20。家で Debug x64 のビルドが通るのを確かめた。
+- **次**: ① `OnStolenWeaponReturned` を EnemyBase に足してコメントを外す ② 基底で `Detach → ToHand → Held` に進める(今は Detach のままなので `Use()` が何もしない) ③ 手順4(ガトリング)。4-3(600F 投げないとき・途中で抜けたとき、ボスは投げる/雑魚は返す)をどうするか決める。
+
+### 2026-12-01 奪える武器(本番)基底の Detach → ToHand → Held まで
+- `OnStolenWeaponReturned` は EnemyBase に入っていて、`ReturnToOwner` のコメントも外れている(前の「次」の①は済み)。
+- 基底 `StolenWeapon` の動きを**ボスのガトリング(`KingmechGatling::UpdateCut`)と同じ形**にした(ユーザーが決めた):
+  - `UpdateDetach`(ユーザー): `m_vel.y = kJumpSpeed`(25)から重力 `kGravity`(1.2)で跳ね上がる。`kDetachFrame`(20F)で `m_detachPos = m_pos` にして ToHand へ。
+  - `UpdateToHand`: `m_detachPos` は跳ね上がりの続きで動き続け、描く位置 `m_pos` = `Lerp(m_detachPos, GetHandPos(), smoothstep)`。`kToHandFrame`(25F)で Held へ。
+    Lerp の始まりに `m_pos` 自身を使わないのは、毎フレーム寄せが重なって速くなるため(`m_detachPos` = 何も引っ張らなかったときの位置)。
+  - `GetHandPos`: プレイヤーの `hand_l` の位置(プレイヤーがいなければ今の `m_pos`)。Held の間は毎フレーム `m_pos = GetHandPos()`。
+  - ToHand と Held を分けたままなのは、`Use()` を ToHand から受け付けるため。
+  - 名前: `m_toHandStart` → `m_detachPos`。ノートの 4-3 も合わせて直した。
+- Debug x64 のビルドは通った。**ゲームでの確認はまだ**。今は `m_pos` の最初の位置が無いので、武器はワールドの原点から跳ねる(4-4・6-3 の各武器のコンストラクタで入れると直る)。
+- **次は手順4-4(`KingmechGatlingWeapon`)から**。最初はコンストラクタ: `AsyncData::KingmechGatlingModel` を `MV1DuplicateModel` して `m_modelHandle`、切れた瞬間の行列(`KingmechGatling` の `cutMat`)の4行目を `m_pos`、平行移動を0にした `cutMat` を `m_baseRot`、ボスの `spine_03` のフレームを探す。そのあと `UpdateHeld`(回す)・`OnUse`・`UpdateUsed`・`GetUseProfile`・`Draw`。
+- コミットはまだ。

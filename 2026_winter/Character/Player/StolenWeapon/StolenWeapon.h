@@ -46,6 +46,11 @@ protected:
 	virtual void OnUse() = 0;//投げる・撃つの中身
 	virtual void UpdateUsed() = 0;//飛んでいる間
 
+	virtual void UpdateDetach();//跳ね上がり//Detachの間
+
+	Vector3 GetHandPos()const;//プレイヤーの左手の位置
+
+
 	void ChangePhase(Phase next);//状態を変えて経過を0に戻す
 
 	std::weak_ptr<EnemyBase> m_owner;//奪われた敵
@@ -53,5 +58,7 @@ protected:
 	Phase m_phase = Phase::Detach;
 	float m_frame = 0.0f;//今の Phase の経過(タイムスケールを掛けて進める)
 	Vector3 m_pos;
+	Vector3 m_vel;//跳ね上がりの速度
+	Vector3 m_detachPos;//跳ね上がっている本体の位置(ToHandの間も動く)
 	int m_modelHandle = -1;
 };

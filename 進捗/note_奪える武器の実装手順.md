@@ -336,6 +336,24 @@ if (player->HasStolenWeapon())
 
 ---
 
+## 手順4〜9 の書き方(ヒントは段3まで)
+
+ここから先は、各 TODO に**段3(どのファイルに・どんな名前の関数/変数を・中で何を使うか)**まで書いてある。
+
+| 段 | 中身 | どこにある |
+|---|---|---|
+| 1 | 参考になる今のコード | 各 TODO の「参考」 |
+| 2 | 流れ・考え方 | 各 TODO の箇条書き |
+| 3 | 関数・変数の名前と場所、使う関数 | 各 TODO の「足すもの」と箇条書きの中の名前 |
+| 4 | 穴あきの擬似コード | Claude に「(項目)のヒント4」と聞く |
+| 5 | 完成のコード＋説明 | 〃「ヒント5」→ 読んだら閉じて、見ないで書き直す |
+
+- 名前はおすすめ。変えてもよいが、変えたら後の手順の名前も読み替える。
+- 1つの TODO で 10〜15分考えて進まなければ、次の段を聞く。
+- 書けたら「なぜこう書いたか」を一言で言えるか確かめる。
+
+---
+
 ## 手順4(ボス): ガトリングを新しい仕組みに移す
 
 ### 目的
@@ -346,59 +364,221 @@ if (player->HasStolenWeapon())
 今の `KingmechGatling` は「ボスの体の一部」と「プレイヤーが投げる物」の2つの仕事を持っている。
 奪った後はプレイヤーが持つので、寿命も更新する人も違う。1つのクラスに2つの持ち主がいると、どちらの Update で動いているか追えなくなる。
 
-### 4-1. 切り分け
+### 4-1. 切り分けの表
 
 | 今の KingmechGatling | 行き先 |
 |---|---|
 | Attached・Supply・Gone、ボスのメッシュの表示、補給 | `KingmechGatling` に残す |
-| `Cut()` の中身(切れた瞬間の行列・跳ね上がり) | `KingmechGatlingWeapon` のコンストラクタ(Detach) |
-| `UpdateCut` / `UpdateHold` | 基底の `UpdateToHand` と派生の `UpdateHeld`(回す) |
-| `UpdateThrown` / `Explode` | `KingmechGatlingWeapon::OnUse` / `UpdateUsed`(爆発のエフェクトもここ) |
+| `Cut()` の中身(切れた瞬間の行列) | `KingmechGatlingWeapon` のコンストラクタ |
+| `UpdateCut` の前半(跳ね上がり) | 基底の `StolenWeapon::UpdateDetach` |
+| `UpdateCut` の後半(手へ寄せる) | 基底の `StolenWeapon::UpdateToHand` |
+| `UpdateHold` | 派生の `KingmechGatlingWeapon::UpdateHeld`(回す) |
+| `UpdateThrown` / `Explode` | `KingmechGatlingWeapon::OnUse` / `UpdateUsed` |
 
+---
+
+### 4-2. 返されたことを敵に知らせる
+
+**足すもの**
+- `EnemyBase.h`(`OnStolenWeaponHit` のすぐ下): `virtual void OnStolenWeaponReturned() {}` ← 中身は空
+- `StolenWeapon.cpp` の `ReturnToOwner`: `//	owner->OnStolenWeaponReturned();` のコメントを外す
+
+**気をつけること**
+- `StolenWeapon.cpp` に `#include "Character/Enemy/EnemyBase.h"` が要る(無ければ「不完全な型」のエラー)。
+- 中身は敵ごとに上書きする(剣兵 6-4、バズーカ兵 7-3)。ボスは 4-6 で「投げる」にするので返ってこない。
+
+**なぜ空か**: 返されて何をするかは敵ごとに違う。基底に書くと奪えない敵まで通る。`CreateStolenWeapon` の標準が `nullptr` なのと同じ。
+
+---
+
+### 4-3. Detach → ToHand → Held に進める(基底)
+
+**参考**: `Character/Enemy/Kingmech/Part/KingmechGatling.cpp` の `UpdateCut`・`UpdateHold`・`GetHandPos`、先頭の定数。
+
+**足すもの(`StolenWeapon.h`)**
 ```cpp
-//BossEnemyKingmech
-std::shared_ptr<StolenWeapon> BossEnemyKingmech::CreateStolenWeapon()
-{
-	//TODO: ガトリングが付いていなければ nullptr(補給前に2回目の切り上げ)
-	//TODO: 腕のガトリングを消す(KingmechGatling を Gone に。ボスのメッシュを隠す)
-	//TODO: 切れた瞬間の行列を渡して KingmechGatlingWeapon を作って返す
-}
+protected:
+	virtual void UpdateDetach();//跳ね上がり//Detach の間
+	virtual void UpdateToHand();//(もうある)左手へ寄せる
+	virtual void UpdateHeld() {}//(もうある)派生で回すなど
 
-void BossEnemyKingmech::OnStolenWeaponHit()
-{
-	//TODO: 今の OnGatlingExploded の中身(300ダメージ、0ならトドメ、待ちのステートに「爆発した」と伝える)
-}
+	Vector3 GetHandPos()const;//プレイヤーの左手の位置
+
+	Vector3 m_vel;//跳ね上がりの速度
+	Vector3 m_detachPos;//跳ね上がっている本体の位置(ToHand の間も動き続ける。ガトリングの m_cutPos)
 ```
 
-### 4-2. 渡し方を変える(`BossEnemyKingmech::OnDamage` の CutGatling の所)
+**`StolenWeapon.cpp` に書くもの**
+1. include の下に定数(ガトリングの値をそのまま。名前はどの武器にも使えるように変えた)
 
+   | 新しい名前 | 元の名前(KingmechGatling.cpp) | 値 |
+   |---|---|---|
+   | `kHandFrameName` | `kHandFrameName` | `"hand_l"` |
+   | `kJumpSpeed` | `kCutJumpSpeed` | 25.0f |
+   | `kGravity` | `kCutGravity` | 1.2f |
+   | `kDetachFrame` | `kPopFrame` | 20.0f |
+   | `kToHandFrame` | `kToHandFrame` | 25.0f |
+
+2. **コンストラクタ**: `m_vel` に上向きの `kJumpSpeed` を入れる。
+3. **`Update` の switch**: `case Phase::Detach:` で `UpdateDetach()` を呼ぶ。`case Phase::Held:` では先に `m_pos = GetHandPos();`、そのあと `UpdateHeld()`。
+4. **`UpdateDetach()`**(参考: `UpdateCut` の「跳ね上がり」の2行)
+   - `m_vel.y` を `kGravity × タイムスケール` だけ減らす
+   - `m_pos` に `m_vel × タイムスケール` を足す
+   - `m_frame >= kDetachFrame` なら `m_detachPos = m_pos;` → `ChangePhase(Phase::ToHand)`
+5. **`UpdateToHand()`**(参考: `UpdateCut` の全部。ボスのガトリングと同じく、跳ね上がりを続けながら手へ吸い付く)
+   - 跳ね上がりの続き: `m_vel.y` を `kGravity × タイムスケール` だけ減らし、**`m_detachPos`** に `m_vel × タイムスケール` を足す
+   - `t = m_frame / kToHandFrame` を `std::clamp` で 0〜1 に(`ChangePhase` で `m_frame` が0に戻るので、`UpdateCut` の `m_frame - kPopFrame` と同じ)
+   - `t = t * t * (3 - 2t)`(はじめと終わりをゆっくり)
+   - `m_pos = Vector3::Lerp(m_detachPos, GetHandPos(), t)`(動き続ける本体と手の間)
+   - `t >= 1` なら `ChangePhase(Phase::Held)`
+   - `m_frame += ...` は書かない(`Update` の先頭で足している。`UpdateCut` の1行目は写さない)
+6. **`GetHandPos()`**(参考: `KingmechGatling::GetHandPos`)
+   - `m_player.lock()`、いなければ `m_pos` を返す
+   - `player->GetModelHandle()` に `MV1SearchFrame` で `kHandFrameName` を探し、`MV1GetFramePosition` の位置を返す
+7. include: `<algorithm>`(clamp)、`Character/Player/Player.h`、`Main/System.h`(もうある)。
+
+**気をつけること**
+- タイムスケールは `System::GetInstance().GetTimeScale()`。`Update` の先頭と同じものを使う。
+- ガトリングの「回す角度」は基底に入れない。4-4 で `KingmechGatlingWeapon` に持たせる。
+- Detach と ToHand を分けても、ToHand の間も `m_detachPos` を動かすので、動きは `UpdateCut` と同じ(切り上げたらそのまま上へ跳ねて、途中から手へ吸い付く)。Phase を分けておくのは、`Use()` が ToHand から受け付けるため。
+
+**なぜ基底に書くか**: 「敵の手から跳ね上がって左手へ」はどの武器も同じ見せ方にしたい。違うのは数字だけ。
+
+---
+
+### 4-4. `KingmechGatlingWeapon` を作る
+
+**参考**: `KingmechGatling.cpp` のコンストラクタ・`Cut`・`Draw(const MATRIX&)`・`UpdateThrown`・`Explode`・`GetTargetPos`、`PlayerStateBossPartThrow.cpp` の先頭の定数と `Enter`、剣の `SwordmanSwordWeapon.cpp`。
+
+**足すもの(`KingmechGatlingWeapon.h`)**
 ```cpp
-if (data.comboIndex == ComboIndex::GuardBreakAttack1)
-{
-	//TODO: auto weapon = CreateStolenWeapon(); nullptr でなければ:
-	//TODO:   ダメージ・血(今の CutGatling の前半)
-	//TODO:   BossPartThrow へ
-	//TODO:   player->ReceiveStolenWeapon(weapon)   ← RequestBossPartThrow の代わり
-	//TODO:   return
-}
+public:
+	//cutMat: 切れた瞬間のガトリングの行列(ボスが渡す)
+	KingmechGatlingWeapon(std::weak_ptr<EnemyBase> owner, std::weak_ptr<Player> player, const MATRIX& cutMat);
+protected:
+	void UpdateHeld() override;
+private:
+	Vector3 GetTargetPos()const;//投げる先(ボスの spine_03)
+	MATRIX m_baseRot;//切れた瞬間の向き・大きさ(移動なし)
+	float m_spinAngle = 0.0f;//回す角度
+	int m_bossTargetFrame = -1;//投げる先のボスの骨
 ```
 
-> 注意: 今の `CutGatling` は「ダメージ → 切る → ステート → プレイヤーに頼む」の順。`ReceiveStolenWeapon` を先にしても後にしても動くが、**プレイヤーが切り上げのアニメの最後まで武器を持っている**ことが大事(手順3の分岐はアニメの終わりで見る)。
+**`KingmechGatlingWeapon.cpp` に書くもの**
+1. 定数(`KingmechGatling.cpp` から移す): `kSpinAxis`、`kCutSpinSpeed`(0.25)、`kHoldSpinSpeed`(0.5)、`kThrowSpeed`(60)、`kThrowSpinSpeed`(0.7)、`kExplodeDistance`(225)、`kThrowMaxFrame`(90)、`kExplodeEffectScale`(20)、`kBossTargetFrameName`("spine_03")。
+2. **コンストラクタ**
+   - `m_modelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::KingmechGatlingModel))`
+   - `cutMat` の4行目(`m[3][0〜2]`)を `m_pos` に入れ、`m_baseRot` には4行目を0にした `cutMat` を入れる(参考: `Cut` の前半)
+   - ボスのモデルに `MV1SearchFrame` で `kBossTargetFrameName` を探して `m_bossTargetFrame` へ。ボスのモデルは `owner.lock()->GetModelHandle()`
+3. **`Draw()`**: `Finished` なら return。`MGetRotAxis(kSpinAxis, m_spinAngle)` → `m_baseRot` → `MGetTranslate(m_pos)` の順に `MMult` して `MV1SetMatrix`、`ModelShaderManager::GetInstance().DrawModel(m_modelHandle)`(参考: `Draw(const MATRIX&)`)。
+4. **回す角度**: `Detach`・`ToHand` の間は `kCutSpinSpeed`、`Held` は `kHoldSpinSpeed`、`Used` は `kThrowSpinSpeed` を `m_spinAngle` に足す。基底の `UpdateDetach`・`UpdateToHand` を `override` して、`StolenWeapon::UpdateDetach()` を呼んでから角度を足すと書ける。
+5. **`OnUse()`**: 何もしなくてよい(経過は `ChangePhase` が0にする)。
+6. **`UpdateUsed()`**(参考: `UpdateThrown`・`Explode`)
+   - `m_owner.lock()` が無ければ `ChangePhase(Phase::Finished)` して return
+   - `toTarget = GetTargetPos() - m_pos`
+   - `toTarget.Magnitude() <= kExplodeDistance` か `m_frame >= kThrowMaxFrame` なら:
+     `EffectManager::GetInstance().Play(AsyncData::KingmechGatlingExplodeEffect, m_pos, 0.0f, kExplodeEffectScale)` → `owner->OnStolenWeaponHit()` → `ChangePhase(Phase::Finished)` → return
+   - それ以外は `m_pos += toTarget.Normalize() * (kThrowSpeed × タイムスケール)`
+7. **`GetTargetPos()`**: ボスのモデルの `m_bossTargetFrame` の `MV1GetFramePosition`。
+8. **`GetUseProfile()`**: `static const UseWeaponProfile profile = { ... };` で1回だけ作る。
+   - `animName`: `ComboIndex::AirAttack5` の行のアニメの名前。`m_comboChain` はプレイヤーの中なので、static の初期化では取れない。**profile に animName を文字列で直接書く**か、**`UseWeaponProfile` に `comboIndex` を足して `PlayerStateWeaponUse::Enter` で `player->m_comboChain[comboIndex].animName` を取る**か、を決める
+   - `animSpeed` 0.3f、`startFrame` 0、`useFrame` 17.2f(`kThrowFrame`)、`endFrame` 22.0f(`kEndAnimAttackFrame`)
+   - `camera`: `CameraManager::CameraStateName::BossPartThrowCamera`
+9. include: `Character/Enemy/EnemyBase.h`、`Main/System.h`、`Render/ModelShaderManager.h`、`Render/EffectManager.h`、`<cmath>`。
 
-### 4-3. 600F 投げないときの自動の投げ(`BossPartThrow` の待ち)
-今は `owner->ThrowPart()` → `m_gatling->Throw()`。新しくはボスがプレイヤーの武器を投げさせる形になるが、**ボスはプレイヤーの武器を知らない**(持っていない)。
+**気をつけること**
+- `PlayerStateWeaponUse::Enter` は `ChangeAnim`、今の投げ(`PlayerStateBossPartThrow::Enter`)は `ChangeAnimWithModelHandle(player->m_modelHandle, ...)`。プレイヤーは別のモデルのアニメを使っている所があるので、見た目が変なら `ChangeAnimWithModelHandle` に合わせる(`Animation.h` の2つの説明を見る)。
+- `PlayerStateWeaponUse::Enter` で `ChangeAnim` の4番目(アニメの最終フレーム)に `m_profile.endFrame` を渡している。今の投げは `node.endFrame`(ComboChain の行の値)を渡している。
 
-- 案A: ボスは「奪われた武器」を weak_ptr で覚えておき、600F で `weapon->Use()`。
-- 案B: 600F 待ちをやめ、プレイヤーのステートの Exit で必ず Use() する(今の「途中で抜けても投げる」と同じ)。
+---
 
-> TODO: どちらにするか決める。設計の「使う前に終わったら返す」と、ボスの「待ち続けないように投げる」がここでぶつかる。ボスは投げ、雑魚は返す、にするなら、それは**武器側の違い**(ReturnToOwner を上書きして投げる)にすると、ステートは分岐しないで済む。
+### 4-5. ボスの側(`BossEnemyKingmech`)
 
-### 4-4. 古い道を消す
-`RequestBossPartThrow` / `m_bossPartThrowTarget` / `EnemyBase::ThrowPart` / `BossEnemyKingmech::ThrowPart` / `PlayerStateBossPartThrow` / 手順3-2 で残した古い if。
-`BossPartThrowCamera` は消さない(UseWeaponProfile のカメラとして使う)。
+**参考**: `BossEnemyKingmech.cpp` の `CutGatling`・`OnGatlingExploded`、`OnDamage` の「ガードブレイクの切り上げでガトリングを切り落とす」の if。`KingmechGatling::Cut` の前半と `DebugRemove`。
+
+**足すもの**
+- `BossEnemyKingmech.h`: `std::shared_ptr<StolenWeapon> CreateStolenWeapon() override;`、`void OnStolenWeaponHit() override;`
+- `KingmechGatling.h`: `MATRIX CalcArmMatrix()const;`(腕のガトリングの今の行列)と `void Detach();`(腕から外す)
+
+**`KingmechGatling.cpp` に書くもの**
+- `CalcArmMatrix()`: `MMult(MGetTranslate(kArmOffset), MV1GetFrameLocalWorldMatrix(ボスのモデル, m_bossArmFrame))` を返す(`Cut` の1行目と `CalcSupplyMatrix` の1行目と同じ)
+- `Detach()`: `Attached` でなければ return。`MV1SetMeshVisible(ボスのモデル, m_bossMeshIndex, FALSE)` → `m_phase = Phase::Gone`(`DebugRemove` と同じ。中身を `Detach` にして `DebugRemove` から呼んでもよい)
+
+**`BossEnemyKingmech::CreateStolenWeapon()`**
+1. `m_gatling->GetPhase() != KingmechGatling::Phase::Attached` なら `return nullptr;`
+2. `const MATRIX mat = m_gatling->CalcArmMatrix();`(**外す前**に取る)
+3. `m_gatling->Detach();`
+4. `std::make_shared<KingmechGatlingWeapon>(GetWeakPtr(), m_player, mat)` を返す
+
+**`BossEnemyKingmech::OnStolenWeaponHit()`**: `OnGatlingExploded()` の中身をそのまま移す(`m_isFinisher` なら return、`kGatlingExplodeDamage` を引く、0以下なら `StartFinisher`、`BossPartThrow` なら `OnExploded()`)。
+
+**`OnDamage` の切り上げの所**
+1. 条件 `data.comboIndex == ComboIndex::GuardBreakAttack1 && Attached` はそのまま
+2. `auto weapon = CreateStolenWeapon();` が `nullptr` でなければ:
+   - `CutGatling` の前半(`m_hp` を引く・1残す・`PlayBloodSplash(other)`)
+   - `ChangeState(std::make_shared<BossPartThrow>(GetWeakPtr()))`
+   - `m_player.lock()` して `player->ReceiveStolenWeapon(weapon)`
+   - return
+
+**気をつけること**
+- `GetWeakPtr()` の型が `weak_ptr<EnemyBase>` か確かめる(武器のコンストラクタは `weak_ptr<EnemyBase>`)。
+- include: `.cpp` に `Character/Player/StolenWeapon/KingmechGatlingWeapon.h`。
+
+**なぜ腕の Gone をすぐにするか**: 補給の判定(`NextAfterIdle` などの「Gone なら補給」)は腕の状態だけを見ている。ボスは投げ返されるまで `BossPartThrow` にいるので、すぐ Gone にしても補給は始まらない。
+
+---
+
+### 4-6. 使う前に終わったら(ボスは投げる・雑魚は返す)
+
+**決めたこと(おすすめ。違うなら変える)**: ボスは投げる、雑魚は返す。違いは**武器の側**に持たせる。
+
+**参考**: `PlayerStateBossPartThrow::Exit`(途中で抜けても投げる)、`BossPartThrow::Update`(600F)。
+
+**変えるもの**
+- `StolenWeapon.h`: `void ReturnToOwner();` → `virtual void ReturnToOwner();`
+- `KingmechGatlingWeapon.h`: `void ReturnToOwner() override;`
+- `KingmechGatlingWeapon::ReturnToOwner()`: 返す代わりに `Use()` を呼ぶ(`Use` の中で `Held`・`ToHand` 以外は何もしないので、Detach のときは `ChangePhase(Phase::Held)` してから `Use()` にするかを決める)
+- `PlayerStateWeaponUse::Exit` は今のまま(`ReturnToOwner` を呼ぶだけ)。
+
+**ボスの600F の待ち(`BossPartThrow::Update` の `owner->ThrowPart()`)**
+- 案A: `BossEnemyKingmech` に `std::weak_ptr<StolenWeapon> m_stolenGatling;` を足し、`CreateStolenWeapon` で覚える。600F で `lock()` して `Use()`。
+- 案B: 600F の if を消す。プレイヤーがどこで抜けても `ReturnToOwner`(=投げる)が呼ばれるなら要らない。4-7 が書けていることが条件。
+
+**なぜ武器の側か**: ステートに「ボスならこう」と書くと、手順0の「真ん中は分岐しない」が崩れる。
+
+---
+
+### 4-7. 切り上げの途中で抜けたとき
+
+**参考**: `PlayerStateGuardBreakAttack::Exit` の `player->m_bossPartThrowTarget.reset();` の行。`Player::ChangeState`(Exit を先に呼ぶ)。
+
+**足すもの**
+- `PlayerStateGuardBreakAttack.h`: `bool m_isToWeaponUse = false;`(武器を使うステートへ行くとき true)
+
+**書くもの**
+1. `UpdateUpAttack` の `player->ChangeState(std::make_shared<PlayerStateWeaponUse>(m_owner));` の**前**に `m_isToWeaponUse = true;`
+2. `Exit` で、`!m_isToWeaponUse && player->HasStolenWeapon()` なら武器を返す。`m_stolenWeapon` は Player の private なので、`Player` に `void ReturnStolenWeapon();`(持っていたら `ReturnToOwner()`)を足して呼ぶ。
+
+**なぜ印を立てるか**: Exit の時点では次のステートが何かを知る方法が無い(`ChangeState` は Exit を呼んでから入れ替える)。
+
+---
+
+### 4-8. 古い道を消す
+
+**消すもの**(それぞれ検索して、使っている所も全部)
+- `Player.h` の `RequestBossPartThrow` / `m_bossPartThrowTarget`
+- `EnemyBase.h` の `virtual void ThrowPart()`、`BossEnemyKingmech` の `ThrowPart`
+- `PlayerStateBossPartThrow.h/.cpp`(vcxproj/filters・Player.h の friend・include)
+- `PlayerStateGuardBreakAttack::UpdateUpAttack` の「ボスのパーツを切り落としたら」の if、`Exit` の `m_bossPartThrowTarget.reset()` の行
+- `KingmechGatling` の `Phase::Cut / Hold / Thrown`、`Cut` / `Throw` / `UpdateCut` / `UpdateHold` / `UpdateThrown` / `Explode` / `GetHandPos` / `GetTargetPos`、`m_vel` / `m_spinAngle` / `m_cutPos` / `m_bossTargetFrame`、使わなくなった定数
+- `BossEnemyKingmech` の `CutGatling` / `OnGatlingExploded`
+
+**残すもの**: `BossPartThrowCamera`、`KingmechGatling` の `Draw(const MATRIX&)`(トドメで使う)・`ResetForFinisher`(`KingmechFinisher.cpp`)・`StartSupply`(`KingmechGatlingSupply.cpp`)・`Vanish`。
+
+**気をつけること**: `KingmechGatling::Draw(const MATRIX&)` の中の「Cut・Hold・Thrown なら描く」の条件も直す(Attached はボスのメッシュで描くので、残るのは Supply だけ)。
 
 ### 確かめる
-Kingmech のガードブレイク → 切り上げ → ガトリングが切れて投げ返す → 爆発で300ダメージ → 補給、が前と同じ。600F 投げないときも(F2 の Enemy Debug で Stop AI にして試せる)。
+Kingmech のガードブレイク → 切り上げ → ガトリングが切れて左手へ → 投げ返す → 爆発で300ダメージ → 補給、が前と同じ。600F 投げないときも(F2 の Enemy Debug で Stop AI にして試せる)。切り上げの途中で被弾したとき、ボスが膝をついたまま止まらない。
 
 ---
 
@@ -407,28 +587,31 @@ Kingmech のガードブレイク → 切り上げ → ガトリングが切れ�
 ### 目的
 試作の `GuardBreakStealCamera`(肩越しに見下ろす C3)を `CameraStateName` に登録し、UseWeaponProfile から選べるようにする。
 
-### 5-1. やること
-- `CameraManager.h` の `CameraStateName` に `StolenWeaponCamera`(名前は自由)を足す。
-- `CameraManager.cpp` の `ChangeStateFromScene` の switch に case を足す(`BossPartThrowCamera` の case と同じ形)。
-- `CameraStateBase::Type` は試作で 33 を足してある。名前を変えるならそこも。
+### 5-1. 登録する
 
-### 5-2. 敵の位置をどこから取るか
-試作は `GuardBreakSteal::GetInstance().GetTarget()`(シングルトン)から取っていた。本番ではシングルトンが無い。
+**参考**: `BossPartThrowCamera` で検索して出てくる所全部。
 
-```cpp
-void StolenWeaponCamera::UpdateEnemyPos()
-{
-	//TODO: 敵の位置をどこから取る?
-	//  案1: プレイヤーの武器から(player->m_stolenWeapon の m_owner)
-	//  案2: BossPartThrowCamera と同じように、プレイヤーの向き(GetTargetVec)だけで決める
-	//  案3: カメラに SetTarget(weak_ptr<EnemyBase>) を足し、ステートの Enter で渡す
-}
-```
+**書くもの**
+- `Camera/CameraManager.h` の `enum class CameraStateName`: `BossPartThrowCamera,` の下に `StolenWeaponCamera,`
+- `CameraManager.cpp` の `ChangeStateFromScene` の switch: `case CameraStateName::StolenWeaponCamera:` で `newState = std::make_shared<GuardBreakStealCamera>(shared_from_this());`
+- `CameraManager.cpp` の種類→名前の switch(296行あたり): `case CameraStateBase::Type::GuardBreakStealCamera: return "...";` が無ければ足す
+- `CameraManager.cpp` の231行あたり(`type == CameraStateBase::Type::BossPartThrowCamera ||` の並び): 何の判定か読んで、同じ扱いにするなら足す
+- クラスの名前を `StolenWeaponCamera` に変えるなら、ファイル名・`CameraStateBase::Type`・vcxproj/filters も
 
-> なぜ迷うか: `ChangeStateFromScene(名前)` はカメラを**名前だけで**作るので、引数を渡せない。BossPartThrowCamera は Enter で `GetContext()` からプレイヤーを取り、プレイヤーの向きで角度を決めている。
-> 案1 は今の仕組みのまま書けて、「武器を持っている間だけのカメラ」なので筋も通る。
+### 5-2. 敵の位置をどこから取るか(案1: プレイヤーの武器から)
 
-数値は試作のまま持ってくる(上260・後ろ220・左90・注視点を敵からプレイヤーへ30%)。
+**参考**: `GuardBreakStealCamera.cpp` の `UpdateEnemyPos`(試作はシングルトンから)、`BossPartThrowCamera.cpp` の37〜39行(`m_owner.lock()` → `GetContext()->m_player.lock()`)。
+
+**足すもの**
+- `Player.h`(public): `std::shared_ptr<StolenWeapon> GetStolenWeapon()const { return m_stolenWeapon; }`
+
+**`UpdateEnemyPos()` に書くもの**
+1. `m_owner.lock()` → `GetContext()->m_player.lock()` でプレイヤー
+2. `player->GetStolenWeapon()` → `GetOwner()` で敵(学校で足した `StolenWeapon::GetOwner`)
+3. 敵がいれば `m_enemyPos = enemy->GetRigidBody().GetPos(); m_hasEnemy = true;`、いなければ `m_hasEnemy = false;`
+4. `#include "Battle/GuardBreakSteal.h"` を消して、`Character/Player/StolenWeapon/StolenWeapon.h` と `Character/Enemy/EnemyBase.h` を include
+
+数値は試作のまま(`kUp` 260・`kBack` 220・`kSide` 90・`kTargetToPlayer` 0.3)。
 
 ### 確かめる
 F2 の Camera Check で切り替えられる(敵がいないときはプレイヤーの向きで見る)。
@@ -440,67 +623,99 @@ F2 の Camera Check で切り替えられる(敵がいないときはプレイ�
 ### 目的
 剣兵の剣を奪って投げ、刺さったら即死＋雑魚用の血殺。剣兵は奪われている間、攻撃してこない。
 
-### 6-1. 剣の武器 `SwordmanSwordWeapon`(`StolenWeapon` 派生)
-- モデル: `data/Enemy/Part/Swordman/Sword.mv1`(切り出し済み)。**AsyncData に足して System の `LoadEnemy(Swordman)` で読む**(新しく読むモデルはここに足す決まり)。武器は `MV1DuplicateModel` で複製を持つ。
-- 原点は握り(Sword_joint)、刃は -Z。回すときの中心は `VGet(-6.104f, -0.666f, -30.365f)`。
-- 外れた瞬間の位置・向き: 敵の `mixamorig:Sword_joint` の行列をそのまま使う(`MV1GetFrameLocalWorldMatrix`)。
-  試作は手の位置から始めて向きをいきなり回していた。行列から始めると、敵の手にあった形のまま外れて見える。
-- 持つ: 試作の `CalcWeaponMatrix` の Held(左手、前腕の向きに刃を伸ばす)。
-- 飛ぶ: 試作の Thrown(9Fで胸へ、回しながら)。**回すときは中心で回す**(試作の `kSwordCenter` の所)。
+### 6-1. 剣のモデルを読む
 
+**参考**: `Main/System.cpp` の `kEnemyPartLeftArmModelPath`(定数)と `LoadEnemy` の `case EnemyType::Swordman:`、`Main/System.h` の `EnemyPartLeftArmModel,`。
+
+**書くもの**
+- `System.h` の `enum class AsyncData`: `EnemySwordModel,//剣兵の剣(奪って投げる)`
+- `System.cpp` の先頭: `const std::string kEnemySwordModelPath = "data/Enemy/Part/Swordman/Sword.mv1";`
+- `LoadEnemy` の `case EnemyType::Swordman:` に `LoadStageModel(AsyncData::EnemySwordModel, kEnemySwordModelPath);`
+- `System.cpp` の369行あたり(`MV1DeleteModel(m_asyncHandles[...])` の並び)を見て、消す所が要るか確かめる
+- `SwordmanSwordWeapon` のコンストラクタで `m_modelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemySwordModel));`
+
+**値**: 原点は握り(Sword_joint)、刃は -Z。回す中心は剣の .cpp の `kSwordCenter`(もう書いてある)。
+
+### 6-2. 外れた瞬間の形と、手に持つ形
+
+**参考**: `Battle/GuardBreakSteal.cpp` の `CalcWeaponMatrix`(剣の Held)と `AxisMatrix`、ガトリングの 4-4 の 2.(行列から位置と向きを分ける)。
+
+**足すもの(`SwordmanSwordWeapon.h`)**
+- コンストラクタに `const MATRIX& detachMat`(外れた瞬間の剣の骨の行列)を足す
+- `MATRIX m_detachRot;`(外れた瞬間の向き)
+- `MATRIX CalcHeldMatrix()const;`(左手に持つ行列)
+- `MATRIX AxisMatrix(...)const;`(試作の `GuardBreakSteal::AxisMatrix` をそのまま移す。引数も同じ)
+
+**書くもの**
+1. コンストラクタ: `detachMat` の4行目を `m_pos`、4行目を0にしたものを `m_detachRot`
+2. `CalcHeldMatrix()`: 試作の `if (m_phase == Phase::Held && player)` の中身。`FramePos` は `MV1GetFramePosition(model, MV1SearchFrame(model, 名前))`。試作の `kSwordTipLocal`・`kSwordScale` の値も移す
+3. `Draw()` の else(今は return):
+   - `Detach`・`ToHand`: `m_detachRot` × `MGetTranslate(m_pos)`(最初はこれで動かす。持つ向きへだんだん変えるのは後で)
+   - `Held`: `CalcHeldMatrix()`
+
+### 6-3. 使い方のデータ
+
+**参考**: `PlayerStateGuardBreakSteal.cpp` の先頭(`kThrowAnimSpeed` 0.5・`kThrowFrame` 17.2)、4-4 の 8.。
+
+**書くもの**: `SwordmanSwordWeapon::GetUseProfile` の profile を埋める。空中弱攻撃5のアニメ(4-4 の 8. で決めた形)、`animSpeed` 0.5f、`useFrame` 17.2f、`endFrame` は試作の当たるまでの時間を見て決める(まず 22.0f)、`camera` は `CameraManager::CameraStateName::StolenWeaponCamera`。
+
+### 6-4. 剣兵の仮想関数(`EnemySwordman`)
+
+**参考**: `GuardBreakSteal::SetEnemyWeaponHidden`(剣を隠す)・`HitEnemy`(血殺の数字)、`EnemyBase.cpp` の `OnDamage` の「体力が0になったときの処理」(死なせ方)、`Player::StartSkillKessatsu(const KessatuSetting&, const Vector3&)`(手順1)。
+
+**足すもの(`EnemySwordman.h`)**
 ```cpp
-const UseWeaponProfile& SwordmanSwordWeapon::GetUseProfile()const
-{
-	//TODO: 空中弱攻撃5のアニメ、0.5倍、17.2F で投げる、カメラは手順5のもの
-	//      static const で1回だけ作る(毎回作らない)
-}
+	std::shared_ptr<StolenWeapon> CreateStolenWeapon() override;
+	void OnStolenWeaponHit() override;
+	void OnStolenWeaponReturned() override;
+private:
+	void SetSwordVisible(bool isVisible);//自分の剣を出す・隠す
 ```
 
-### 6-2. 剣兵の仮想関数(`EnemySwordman`)
+**書くもの**
+- `SetSwordVisible`: `MV1SearchFrame(m_modelHandle, "Paladin_J_Nordstrom.001")` に `MV1SetFrameVisible`。**このモデルはフレームの名前と中身がずれている**(`.001` が剣)。
+- `CreateStolenWeapon()`:
+  1. 剣の骨の行列 `MV1GetFrameLocalWorldMatrix(m_modelHandle, MV1SearchFrame(m_modelHandle, "mixamorig:Sword_joint"))` を取る(骨の名前は F2 か `tools/EnemySwordExtract` の出力で確かめる)
+  2. `SetSwordVisible(false)`
+  3. `ChangeState(std::make_shared<EnemyWeaponStolen>(GetWeakPtr()))`(6-5)
+  4. `std::make_shared<SwordmanSwordWeapon>(GetWeakPtr(), m_player, 行列)` を返す
+- `OnStolenWeaponHit()`:
+  1. `m_isLifeZero` などで、もう死んでいたら return
+  2. 血殺: `player->StartSkillKessatsu(setting, 胸の位置)`。`KessatuSetting setting{ .frame = 40, .timeScale = 0.3f, .slowFrame = 30, .isChangeCamera = false };`、胸の位置は `m_rb.m_pos + Vector3(0, 100, 0)`
+  3. 死なせる: 地上なら `m_hp = 0;` → `ChangeState(std::make_shared<EnemyDie>(GetWeakPtr()))`。空中なら `m_isDieOut = true;` で落ちて着地で死ぬ形(`OnDamage` の `isDropHit` の所)。地上かどうかは `OnDamage` の `isFloor` の取り方を見る
+- `OnStolenWeaponReturned()`: `SetSwordVisible(true)` → `ChangeState(NextAfterRecover())`
+- 剣が当たったとき: `SwordmanSwordWeapon::UpdateUsed` の `//owner->OnStolenWeaponHit();` のコメントを外す
 
+**気をつけること**: 血殺は**死なせる前**に出す(試作のコメント「敵を黒く・白い血にするため、当てる前に」)。
+
+### 6-5. 奪われている間のステート `EnemyWeaponStolen`(共通)
+
+**参考**: `Character/Enemy/Kingmech/State/BossPartThrow.cpp`(待つステートの形)、`Character/Enemy/State/Defence/EnemyGuardBreak.cpp`(`KnockDownLoop` のアニメの出し方)。
+
+**作るファイル**: `Character/Enemy/State/Hit/EnemyWeaponStolen.h/.cpp`(`EnemyStateBase` 継承)。vcxproj/filters に登録、`EnemyBase.h` に include と `friend class EnemyWeaponStolen;`。
+
+**足すもの**
 ```cpp
-std::shared_ptr<StolenWeapon> EnemySwordman::CreateStolenWeapon()
-{
-	//TODO: 自分の剣を隠す(MV1SetMeshVisible で Paladin_J_Nordstrom.001 のメッシュ)
-	//      なぜ自分で隠す: 試作は外のシングルトンが friend で敵の中を触っていた。隠す・戻すは敵の仕事
-	//TODO: 剣の武器を作って返す
-}
-
-void EnemySwordman::OnStolenWeaponHit()
-{
-	//TODO: 即死させる
-	//      試作は「下向きに吹き飛ばす攻撃判定」を作っていた(空中だと HP が1残るから)。
-	//      本番は結果を敵が決めるので、ここで直接死なせられる(地上なら EnemyDie、空中なら m_isDieOut を立てて落とす)
-	//TODO: player->StartKessatsu(雑魚用の設定, 胸の位置)
-	//      雑魚用: frame 40 / timeScale 0.3 / slowFrame 30 / isChangeCamera false(試作の K2)
-}
+	void Enter() override;
+	void Update() override;
+	void Exit() override;
+	const char* GetName()const override { return "EnemyWeaponStolen"; }
+private:
+	float m_frame = 0.0f;
 ```
 
-### 6-3. 奪われている間のステート `EnemyWeaponStolen`(共通・まずは見た目A)
+**書くもの**
+- `Enter()`: `owner->m_anim.ChangeAnim(owner->GetAnimName("KnockDownLoop"), true, 0.5f * owner->GetAnimSpeed("KnockDownLoop"));`(見た目A: ガードブレイクのダウンの続き)
+- `Update()`:
+  - `m_frame += タイムスケール × owner->m_ownTimeScale`
+  - 速度を0にしてその場で止まる(`m_rb.m_vel` の XZ を0)
+  - `m_frame >= kMaxFrame`(定数、まず 300)なら `owner->OnStolenWeaponReturned()` の代わりに `owner->ChangeState(owner->NextAfterRecover())`(保険)
+- 攻撃権: 敵が攻撃権を持ったまま来るか、`ChangeState` で返しているかを `EnemyBase::ChangeState` で確かめる
 
-試作では剣兵は奪われた後 Idle に戻り、投げられる前に攻撃してくることがあった。
-
-```cpp
-//武器を奪われて待つ//攻撃・ガード・向き直りをしない
-void EnemyWeaponStolen::Enter()
-{
-	//TODO: アニメ(見た目A: ガードブレイクのダウンの続き。キーは敵のアニメCSVの GuardBreak 系)
-	//TODO: 攻撃権を持っていたら返す(攻撃の流れの外へ移るので ChangeState が返すはず。確かめる)
-}
-
-void EnemyWeaponStolen::Update()
-{
-	//TODO: その場で止まる
-	//TODO: 長すぎたら(武器が戻らない・当たらない)抜ける保険 → NextAfterRecover
-}
-```
-
-- 返されたとき(`ReturnToOwner` から呼ばれる敵の関数): 武器を表示し直して `NextAfterRecover`。
-- `EnemyBase.h` に include と friend、vcxproj/filters に登録。**`GetName()` を必ず実装**(F3 のデバッグ表示)。
-- ボスの `BossPartThrow` もこれにまとめられるが、まずは雑魚だけで作る(ボスは膝をつくアニメ・爆発で立ち上がるがあるので、まとめるのは後で)。
+> ボスの `BossPartThrow` もこれにまとめられるが、まずは雑魚だけで作る。
 
 ### 確かめる
-トレーニングの部屋で剣兵を割って、試作と同じ流れ(切り上げ → 左手に剣 → 投げる → 刺さって血殺)。割った後、剣兵が攻撃してこない。
+トレーニングの部屋で剣兵を割って、試作と同じ流れ(切り上げ → 左手に剣 → 投げる → 刺さって血殺)。割った後、剣兵が攻撃してこない。F3 で剣兵のステートが `EnemyWeaponStolen` になる。
 
 ---
 
@@ -509,28 +724,44 @@ void EnemyWeaponStolen::Update()
 ### 目的
 RPG7 を肩に担いで5発撃ち、当たったら即死＋雑魚用の血殺。
 
-### 7-1. (`BazookaRPG7Weapon`) 弾は `EnemyBazookaMissile` を使い回す
-試作はミサイルのエフェクトを自分で動かしていた(二重の実装)。本番は敵の弾をそのまま使う。
+### 7-1. 弾は `EnemyBazookaMissile` を使い回す
 
-今の `EnemyBazookaMissile` は **陣営が Enemy に固定**(`m_flyCol` の tag、`m_attackCol` の tag、`EnemyBazookaMissileCol::OnCollision` は Player に触れたら爆発)。
+**参考**: `Character/Enemy/Bazooka/EnemyBazookaMissile.cpp`(88行・218行の `.tag = {Collider::Faction::Enemy, ...}`)、`EnemyBazookaMissileCol.cpp` の `OnCollision`、`EnemyBazooka.cpp` の256行(弾を作る所)と `TakeFiredMissiles`、`EnemyManager.cpp` の111行。
 
-```cpp
-//TODO: コンストラクタに「だれの弾か」(Collider::Faction)を足す。標準は Enemy(今の敵の弾は変わらない)
-//TODO: m_flyCol / m_attackCol の tag をその陣営に
-//TODO: EnemyBazookaMissileCol が爆発する相手を「自分と反対の陣営」に
-//      なぜ: プレイヤーが撃った弾がプレイヤーに当たって爆発しないように
-```
+**変えるもの**
+- `EnemyBazookaMissile.h` のコンストラクタの最後に `Collider::Faction faction = Collider::Faction::Enemy` を足し、`Collider::Faction m_faction;` に覚える
+- 88行・218行の `Collider::Faction::Enemy` を `m_faction` に
+- `EnemyBazookaMissileCol` にも陣営を渡し(コンストラクタか setter)、`OnCollision` の `other.GetFaction() == Faction::Player` を「自分と反対の陣営」(`m_faction` が Player なら Enemy)に
+- `CharacterBase::AttackData` に `bool isStolenWeapon = false;//奪った武器の攻撃` を足し、ミサイルの爆発の攻撃データで `m_faction == Player` のとき true
+- `EnemyBase::OnDamage` の最初のほうで `data.isStolenWeapon` なら `OnStolenWeaponHit()` → return
 
-- 撃った弾を誰が更新するか: 敵の弾は `EnemyBazooka::TakeFiredMissiles` で EnemyManager が持つ。奪った武器の弾は **武器が持つ**(武器は弾が全部終わったら Finished)。
-- 当たったら `OnStolenWeaponHit`: 爆発の攻撃判定がプレイヤーの陣営になれば、敵の `OnDamage` に来る。`AttackData` に「奪った武器の弾」と分かる印を足し、`OnDamage` から `OnStolenWeaponHit` を呼ぶ形が素直。
+**`BazookaRPG7Weapon` に足すもの**
+- `std::vector<std::shared_ptr<EnemyBazookaMissile>> m_missiles;`
+- `OnUse()`: 発射位置(試作の `FireBazooka` の `muzzle`)から、ねらう敵の胸へ `std::make_shared<EnemyBazookaMissile>(m_player, muzzle, 胸, Collider::Faction::Player)` を5発
+- `UpdateUsed()`: `m_missiles` を全部 Update、終わったものを消す、空になったら `ChangePhase(Phase::Finished)`。ミサイルの終わりの判定は `EnemyManager.cpp` の111行の先で、敵の弾をどう消しているかを見る
+- `Draw()`: 担いだ RPG7(7-2)と `m_missiles` の Draw
 
-> TODO(決めること): 5発をまわりの敵にも撃つか(試作は割った敵＋近くの2体)。撃つなら血殺は「最初の1発目」で出す(試作と同じ)。
+> 決めること: 5発をまわりの敵にも撃つか(試作は `GuardBreakSteal::PickTargets` で割った敵に3発＋近くの2体に1発ずつ)。撃つなら近くの敵の一覧は `EnemyManager` が要る。血殺は最初の1発目で出す。
 
 ### 7-2. 肩に担ぐ
-試作の `CalcWeaponMatrix` の RPG7 の Held(肩の上 → 手の上の向き、`tools/PlayerAnim` の bazshot と同じ計算)をそのまま `BazookaRPG7Weapon::Draw` へ。
+
+**参考**: `GuardBreakSteal::CalcWeaponMatrix` の「RPG7: +Zが前」から下、`PlayerStateGuardBreakSteal.cpp` の `kBazStartFrame` 4・`kBazAnimSpeed` 0.6・`kBazFireFrame` 14 と42行(`GetAnimName("AirBazookaFire")`)。
+
+**書くもの**
+- `BazookaRPG7Weapon` のコンストラクタで `MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemyBazookaWeaponModel))`
+- `MATRIX CalcHeldMatrix()const;`: 試作の RPG7 の Held(`neck_01`・`spine_03`・`hand_l`・`upperarm_l` の位置から作る)。`AxisMatrix` は剣と同じものが要るので、**基底 `StolenWeapon` に移す**とよい
+- `GetUseProfile`: `animName` は `"AirBazookaFire"`(ComboChain ではなく `player->GetAnimName` の名前。4-4 の 8. で決めた形に合わせる)、`animSpeed` 0.6f、`startFrame` 4.0f、`useFrame` 14.0f、`camera` は `StolenWeaponCamera`
 
 ### 7-3. バズーカ兵の自分の RPG7 を隠す
-試作は `m_gbStealWeaponHidden` を外から立てていた。本番は `EnemyBazooka::CreateStolenWeapon` の中で自分のフラグを立て、`Draw` で見る(同じ見た目、持ち主が自分)。
+
+**参考**: `EnemyBazooka.cpp` の197行 `if (!m_gbStealWeaponHidden) m_weapon->Draw();`。
+
+**書くもの**
+- `EnemyBazooka.h`: `bool m_isWeaponStolen = false;`、`CreateStolenWeapon` / `OnStolenWeaponHit` / `OnStolenWeaponReturned` の override
+- `CreateStolenWeapon()`: `m_isWeaponStolen = true;` → `EnemyWeaponStolen` へ → `BazookaRPG7Weapon` を作って返す(外れた瞬間の行列は `m_weapon` の行列か、右手の骨の行列)
+- `OnStolenWeaponHit()`: 剣兵と同じ(血殺 → 死なせる)。剣兵とまったく同じになるなら、`EnemyBase` に `protected: void DieByStolenWeapon();` を作って両方から呼ぶ
+- `OnStolenWeaponReturned()`: `m_isWeaponStolen = false;` → `NextAfterRecover()`
+- `Draw` の197行: `m_isWeaponStolen` を見る
 
 ### 確かめる
 バズーカ兵を割って5発 → 血殺。**敵のミサイルがプレイヤーに当たる今の動きは変わらない**(陣営の標準が Enemy のまま)。
@@ -539,11 +770,11 @@ RPG7 を肩に担いで5発撃ち、当たったら即死＋雑魚用の血殺�
 
 ## 手順8(片付け): 試作を消す
 
-- `[GBSteal]` で検索して全部消す。試作のファイル6つ:
-  `Battle/GuardBreakSteal.h/.cpp`、`Character/Player/State/Attack/PlayerStateGuardBreakSteal.h/.cpp`、`Camera/CameraState/GuardBreakStealCamera.h/.cpp`(手順5で名前を変えて持ってきたなら、残っている方を確かめる)。
-- 差し込み: EnemyBase(OnUpperHit・`m_gbStealWeaponHidden`・friend)、PlayerStateGuardBreakAttack、Player.h/.cpp、SceneMain、EnemyBazooka::Draw、CameraStateBase.h、Application.cpp(`-gbsteal`)。vcxproj/filters。
-- **残す**: `ComboChain01.csv` のガードブレイクアタック0 のノックバックY 0(敵を打ち上げない、は仕様)。
-- 自動で確かめる仕組み(`GBSTEAL_AUTO`)が欲しければ、別のデバッグ機能として持ってくる。本番のコードには入れない。
+**消すもの**
+1. `[GBSteal]` で検索して全部。試作のファイル: `Battle/GuardBreakSteal.h/.cpp`、`Character/Player/State/Attack/PlayerStateGuardBreakSteal.h/.cpp`(`Camera/CameraState/GuardBreakStealCamera.h/.cpp` は手順5で本番に使っているので残す)。
+2. 差し込み: `EnemyBase.h` の `m_gbStealWeaponHidden`・friend、`EnemyBase::OnDamage` の `OnUpperHit`、`PlayerStateGuardBreakAttack` の `GuardBreakSteal::GetInstance().HasTarget()` の if、`Player.h/.cpp`(friend・落下の除外の `PlayerStateGuardBreakSteal`)、`SceneMain`(Init・Update・Draw・デストラクタ)、`EnemyBazooka::Draw`(7-3 で置き換え済み)、`Application.cpp` の `-gbsteal`、vcxproj/filters。
+3. **残す**: `ComboChain01.csv` のガードブレイクアタック0 のノックバックY 0(敵を打ち上げない、は仕様)。
+4. 自動で確かめる仕組み(`GBSTEAL_AUTO`)が欲しければ、別のデバッグ機能として持ってくる。本番のコードには入れない。
 
 ### 確かめる
 `[GBSteal]` が0件、Debug・Release のビルドが通る、手順4〜7の確かめをもう一度。
@@ -561,9 +792,10 @@ RPG7 を肩に担いで5発撃ち、当たったら即死＋雑魚用の血殺�
 
 | 決めること | 手順 | メモ |
 |---|---|---|
-| 使う前に終わったら返すか投げるか | 3・4 | ボスは投げ(待ち続けないように)、雑魚は返す、なら武器側の上書きで |
+| 使う前に終わったら返すか投げるか | 4-6 | おすすめ: ボスは投げ・雑魚は返す(武器の側の上書きで) |
+| ボスの600F の待ち | 4-6 | 案A 武器を覚えておいて使わせる / 案B 消して「抜けたら投げる」に任せる |
+| アニメの名前を profile にどう持たせるか | 4-4 | 文字列で直接 / `comboIndex` を足してステートで引く |
 | 投げる・撃つは自動かボタンか | 3 | ボタンなら Y、押さなければ時間で自動 |
-| カメラが敵の位置をどこから取るか | 5 | 案1(プレイヤーの武器から)が今の仕組みのまま書ける |
-| 雑魚が奪われている間の見た目 | 6 | まずA(ダウンの続き)。B よろけて見上げる / C 武器を探す |
-| バズーカでまわりを巻き込むか | 7 | |
+| 雑魚が奪われている間の見た目 | 6-5 | まずA(ダウンの続き)。B よろけて見上げる / C 武器を探す |
+| バズーカでまわりを巻き込むか | 7-1 | |
 | 奪えない敵 | 2 | nullptr なら今の打ち上げ→空中コンボのまま |
