@@ -33,6 +33,7 @@ class EnemyStateBase;
 enum class AsyncData : int;
 enum class BloodAmount : int;
 class EnemyBazookaMissile;
+class StolenWeapon;
 
 /// <summary>
 /// 敵の攻撃1つ分のデータ//EnemySwordmanAttack.csvの1行
@@ -256,6 +257,21 @@ public:
 		float GurardGauge = 0.0f;
 		float GuardTimer = 0.0f;
 	};
+	//トレーニングの敵の動き(TrainingManager が設定する)
+	enum class TrainingAi
+	{
+		Normal,//ステージと同じ
+		Stand,//立っているだけ(Idleから動かない)
+		Guard,//ガードし続ける
+		Attack,//その場から動かず、間をあけてランダムな技を出す
+	};
+	//トレーニングの部位破壊
+	enum class TrainingPartBreak
+	{
+		Normal,//ステージと同じ(確率)
+		Always,//ダメージが通れば必ず
+		Never,//しない
+	};
 
 public:
 	EnemyBase(std::weak_ptr<Player> player);
@@ -356,21 +372,7 @@ public:
 	//デバッグ用//trueの間はIdleのままにする//被弾のStateには遷移するが、IdleからChaseなどには遷移しない
 	void SetDebugIdle(bool isDebugIdle);
 
-	//トレーニングの敵の動き(TrainingManager が設定する)
-	enum class TrainingAi
-	{
-		Normal,//ステージと同じ
-		Stand,//立っているだけ(Idleから動かない)
-		Guard,//ガードし続ける
-		Attack,//その場から動かず、間をあけてランダムな技を出す
-	};
-	//トレーニングの部位破壊
-	enum class TrainingPartBreak
-	{
-		Normal,//ステージと同じ(確率)
-		Always,//ダメージが通れば必ず
-		Never,//しない
-	};
+
 	void SetTraining(TrainingAi ai, bool isLockHp, TrainingPartBreak partBreak);
 	//トレーニングの動きを進める(EnemyManager::Update の後に毎フレーム)
 	void UpdateTraining();
@@ -379,6 +381,11 @@ public:
 	virtual bool HasDebugWindow()const { return false; }
 	void DrawDebugWindow();
 	virtual void DrawDebugWindowExtra() {}//敵ごとのデバッグの項目(専用のステートに行くボタンなど)
+
+	//奪える武器//切り上げが当たったときに呼ぶ。奪えない敵は nullptr
+	virtual std::shared_ptr<StolenWeapon> CreateStolenWeapon() { return nullptr; }
+	//奪われた武器が当たった//結果(即死・ダメージ)は敵が決める
+	virtual void OnStolenWeaponHit() {}
 
 
 

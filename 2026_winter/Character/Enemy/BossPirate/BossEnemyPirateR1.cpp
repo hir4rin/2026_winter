@@ -427,7 +427,7 @@ void BossEnemyPirateR1::OnDamage(Collider& other, AttackData& data)
 			isForceHit = true;
 		}
 		//ここから確率
-		else if (Utility::IsHitRate(static_cast<int>(m_status.guardRate)))
+		else if (m_trainingAi != TrainingAi::Stand && Utility::IsHitRate(static_cast<int>(m_status.guardRate)))
 		{
 			//ガードブレイク中・攻撃の後隙中はガードに移行しない
 			if (!std::dynamic_pointer_cast<BossGuardBreak>(m_currentState) &&

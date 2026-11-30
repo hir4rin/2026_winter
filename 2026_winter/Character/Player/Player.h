@@ -48,6 +48,7 @@ class CameraManager;
 class EnemyBase;
 class EnemyManager;
 class LockOnManager;
+class StolenWeapon;
 
 struct ComboNode
 {
@@ -381,7 +382,8 @@ public:
 	//下へ動く攻撃(moveSpeedYがマイナス)のときtrue
 	bool IsDropAttackState()const;
 	
-
+	void ReceiveStolenWeapon(std::shared_ptr<StolenWeapon> weapon);//敵から渡される
+	bool HasStolenWeapon()const;//PlayerStateGuardBreakAttack が見る
 private:
 	/// <summary>
 	/// 状態を変更する関数
@@ -419,6 +421,8 @@ private:
 	std::shared_ptr<Player> GetSharedPtr() {return std::dynamic_pointer_cast<Player>(shared_from_this());}
 
 	std::weak_ptr<Player> GetWeakPtr() {return GetSharedPtr();}
+
+	std::shared_ptr<StolenWeapon> m_stolenWeapon;//奪った武器(1本)
 
 private:
 	//コンボチェーン
@@ -565,6 +569,7 @@ private:
 	friend class PlayerStateChargeAttack;
 	friend class PlayerStateBossPartThrow;
 	friend class PlayerStateBossFinisher;
+	friend class PlayerStateWeaponUse;
 	friend class PlayerStateGuardBreakSteal;//[GBSteal]
 	friend class GuardBreakSteal;//[GBSteal]
 	//武器

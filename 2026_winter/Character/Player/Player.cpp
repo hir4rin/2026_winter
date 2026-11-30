@@ -1,9 +1,11 @@
 ﻿#include "Player.h"
 #include "PlayerState.h"
 #include "Character/Player/State/Attack/PlayerStateGuardBreakSteal.h"//[GBSteal]
+#include "Character/Player/State/Attack/PlayerStateWeaponUse.h"
 #include "Character/Player/State/Locomotion/PlayerStateIdle.h"
 #include "Character/Player/State/Locomotion/PlayerStateMove.h"
 #include "PlayerWeapon.h"
+#include "Character/Player/StolenWeapon/StolenWeapon.h"
 #include "Collision/HitCol.h"
 #include "Collision/AttackCol.h"
 #include "Camera/CameraManager.h"
@@ -408,6 +410,13 @@ void Player::Update(Camera& camera)
 	BloodWingUpdate();
 	m_weapon->Update();//武器の更新
 
+	//奪った武器の更新
+	if (m_stolenWeapon)
+	{
+		m_stolenWeapon->Update();
+		if (m_stolenWeapon->IsFinished()) m_stolenWeapon.reset();
+	}
+
 	//回転処理//座標も行列で更新
 	//UpdateAngle();
 	//UpdateAngleAndPos();
@@ -442,6 +451,11 @@ void Player::Draw()
 
 		m_weapon->Draw(m_swordTrail.IsEmitting());//武器//軌跡を出している間は刀身を光らせる
 	}
+	if (m_stolenWeapon)
+	{
+		m_stolenWeapon->Draw();
+	}
+
 	//刀の軌跡//画面の刀と同じ位置になるよう、描く直前の刀の位置を足す
 	if (m_isTrailSamplePending)
 	{
@@ -469,10 +483,10 @@ void Player::Draw()
 		for (auto& strand : strands) strand.trail.Draw();
 	}
 	//コンボチェーンの描画
-	for (int i = 0; i < m_comboChain.size(); ++i)
-	{
-		//std::string text = std::to_string(i) + ": " + m_comboChain[i].animName;
-	}
+	//for (int i = 0; i < m_comboChain.size(); ++i)
+	//{
+	//	//std::string text = std::to_string(i) + ": " + m_comboChain[i].animName;
+	//}
 #ifdef _DEBUG
 	if (m_currentState)
 	{
@@ -774,6 +788,22 @@ bool Player::IsDropAttackState() const
 	int index = m_comboInfo.currentComboIndex;
 	if (index < 0)return false;
 	return GetComboNode(index).moveSpeedY < 0.0f;
+}
+
+void Player::ReceiveStolenWeapon(std::shared_ptr<StolenWeapon> weapon)
+{
+	//すでに持っていたら敵に返す
+	if (m_stolenWeapon)m_stolenWeapon->ReturnToOwner();
+
+	m_stolenWeapon = weapon;
+
+	
+}
+
+bool Player::HasStolenWeapon() const
+{
+
+	return m_stolenWeapon != nullptr;
 }
 
 void Player::ChangeState(std::shared_ptr<PlayerState> newState)
@@ -1488,7 +1518,8 @@ void Player::ApplyPos()
 
 		//歩いて地面から離れたら落下ステートにする
 	if (IsLeftFloor() && !GetBossFinisherState()
-		&& !std::dynamic_pointer_cast<PlayerStateGuardBreakSteal>(m_currentState))//トドメのムービーは動きが決まっているので落ちない//[GBSteal] 奪う演出も
+		&& !std::dynamic_pointer_cast<PlayerStateGuardBreakSteal>(m_currentState)//トドメのムービーは動きが決まっているので落ちない//[GBSteal] 奪う演出も
+		&& !std::dynamic_pointer_cast<PlayerStateWeaponUse>(m_currentState))//奪った武器を使う間も
 	{
 		//歩いて地面から離れたときだけコヨーテタイムのジャンプを許可する
 		bool canCoyoteJump = std::dynamic_pointer_cast<PlayerStateMove>(m_currentState) != nullptr;

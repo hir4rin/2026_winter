@@ -3,6 +3,7 @@
 #include "Main/Input.h"
 #include "Main/System.h"
 #include "Character/Enemy/EnemyBase.h"
+#include "PlayerStateWeaponUse.h"
 #include "Battle/GuardBreakSteal.h"//[GBSteal]
 #include "PlayerStateGuardBreakSteal.h"//[GBSteal]
 
@@ -144,6 +145,17 @@ void PlayerStateGuardBreakAttack::UpdateUpAttack()
 	auto player = m_owner.lock();
 	if (!player) return;
 
+	//武器を奪った後の挙動
+	if (player->HasStolenWeapon())
+	{
+		if (player->m_anim.GetAnimEndFlag())
+		{
+			player->ChangeState(std::make_shared<PlayerStateWeaponUse>(m_owner));
+			return;
+		}
+		player->m_anim.Update();
+		return;
+	}
 	//ボスのパーツを切り落としたら、切り上げの後は自動で投げ返す
 	if (!player->m_bossPartThrowTarget.expired())
 	{

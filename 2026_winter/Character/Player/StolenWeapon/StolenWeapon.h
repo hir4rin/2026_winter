@@ -37,6 +37,7 @@ public:
 	void Use();//投げる・撃つ//Held / ToHand のときだけ
 	void ReturnToOwner();//使う前に終わったとき//敵に返す
 	bool IsFinished()const { return m_phase == Phase::Finished; }
+	std::shared_ptr<EnemyBase> GetOwner()const { return m_owner.lock(); }//奪われた敵
 	virtual const UseWeaponProfile& GetUseProfile()const = 0;
 
 protected:
