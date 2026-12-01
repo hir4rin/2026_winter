@@ -1958,6 +1958,12 @@
 ---
 
 ## TODO / 次にやること
+- [ ] **奪った武器(StolenWeapon)の「跳ね上がり〜手に来るまで」をボスと雑魚で分ける**(12/02。ユーザーが自分で書く)。今は `StolenWeapon.cpp` の `kDetachFrame`(20F)・`kToHandFrame`(25F)が剣・RPG7・ガトリングで共通
+  - `StolenWeapon.h` の protected に `virtual float GetDetachFrame()const;` / `virtual float GetToHandFrame()const;`。`.cpp` で今の定数を返す(雑魚の値)
+  - `UpdateDetach` の `kDetachFrame` → `GetDetachFrame()`、`UpdateToHand` の `kToHandFrame` → `GetToHandFrame()`
+  - `KingmechGatlingWeapon.h/.cpp` で override し、先頭の無名 namespace に `kBossDetachFrame` / `kBossToHandFrame` を足して返す
+  - 注意: Detach の間に投げのフレーム(`useFrame`)が来ると `Use()` が無視され、`PlayerStateWeaponUse` の `m_isUsed` が true になるので剣が空中に残る(ガトリングは `ReturnToOwner` で投げる)。投げのモーション側(`kThrowAnimSpeed` / `kThrowFrame`)は武器ごとの .cpp で別々に変えられる
+  - 跳ね上がりの高さも分けるなら `GetJumpSpeed()` / `GetGravity()`。`kJumpSpeed` はコンストラクタで使うので、派生のコンストラクタで `m_vel.y` を入れ直す(基底のコンストラクタの中では派生の仮想関数は呼ばれない)
 - [ ] **列車とステージ1の間のステージ**(11/21 の決定: 高架下・操車場 → 地下鉄の駅 → 通り → ビルの屋上 → 飛び降り)。まず Unity のアセットで素材探し
 - [ ] 列車のエンディングの抜けた後の景色(11/21)を、最後のフェーズを倒して・プレイヤーを動かして確認(柱の根元・列車の下の見え方)
 - [ ] ポーズ・リザルトへのトランジション(11/20 の案)からどれにするか決めて作る。モックアップは `../tools/TransitionMock/transition_mock_ng4.html`
