@@ -38,8 +38,17 @@ void PlayerStateWeaponUse::Enter()
 	m_profile = m_weapon.lock()->GetUseProfile();
 	//TODO: アニメ(m_profile.animName / animSpeed / startFrame)
 	
-	player->m_anim.ChangeAnim(m_profile.animName, false, m_profile.animSpeed, m_profile.endFrame, m_profile.startFrame);
-	
+	//comboIndex があれば ComboChain の行のアニメ(CSV で替えたら一緒に替わる)
+	std::string animName = m_profile.animName;
+	float blendFrame = -1.0f;
+	if (m_profile.comboIndex >= 0)
+	{
+		const ComboNode& node = player->m_comboChain[m_profile.comboIndex];
+		animName = node.animName;
+		blendFrame = node.blendFrame;
+	}
+	player->m_anim.ChangeAnimWithModelHandle(player->m_modelHandle, animName, false, m_profile.animSpeed, m_profile.endFrame, m_profile.startFrame, blendFrame);
+
 	//TODO: RootMotionCancel::Down
 	player->m_anim.SetRootMotionEnable(RootMotionCancel::Down);
 	//TODO: カメラを m_profile.camera へ
@@ -87,6 +96,7 @@ void PlayerStateWeaponUse::Update()
 	 
 	//TODO: m_anim.Update()
 	player->m_anim.Update();
+
 }
 
 void PlayerStateWeaponUse::Exit()

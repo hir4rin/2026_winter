@@ -31,4 +31,5 @@ private:
 	Phase m_phase = Phase::Skill0;
 	AttackType m_nextAttackType = AttackType::None;//予約された攻撃
 	float m_endTimer = 0.0f;//アニメ終了後の経過
+	bool m_isToWeaponUse = false;//奪った武器を使うステートへ行く
 };

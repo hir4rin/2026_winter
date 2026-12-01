@@ -53,7 +53,7 @@ void BossPartThrow::Update()
 	//プレイヤーが投げられなかったとき(被弾などで)
 	if (m_frame >= kMaxWaitFrame)
 	{
-		owner->ThrowPart();
+		owner->ThrowStolenGatling();
 	}
 }
 

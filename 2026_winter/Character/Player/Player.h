@@ -33,7 +33,6 @@
 #include "Character/Player/State/Attack/PlayerStateGuardBreakAttack.h"//以下同文
 #include "Character/Player/State/Attack/PlayerStateCharge.h"//以下同文
 #include "Character/Player/State/Attack/PlayerStateChargeAttack.h"//以下同文
-#include "Character/Player/State/Attack/PlayerStateBossPartThrow.h"//以下同文
 #include "Character/Player/State/Attack/PlayerStateBossFinisher.h"//以下同文
 #include "DataLoader/AnimData.h"
 #include "Render/CharacterLook.h"
@@ -327,8 +326,6 @@ public:
 	void RequestGuardBreakChance(std::shared_ptr<EnemyBase> target) { m_guardBreakChanceTarget = target; }
 	std::shared_ptr<PlayerStateGuardBreakChance> GetGuardBreakChanceState()const { return std::dynamic_pointer_cast<PlayerStateGuardBreakChance>(m_currentState); }
 	bool IsGuardBreakAttacking()const { return std::dynamic_pointer_cast<PlayerStateGuardBreakAttack>(m_currentState) != nullptr; }
-	//ボスのパーツを切り落とした通知//切り上げの後にPlayerStateBossPartThrowへ
-	void RequestBossPartThrow(std::shared_ptr<EnemyBase> target) { m_bossPartThrowTarget = target; }
 	//ボスのトドメのムービーの通知//次のUpdateでPlayerStateBossFinisherへ
 	void RequestBossFinisher(std::shared_ptr<EnemyBase> target) { m_bossFinisherTarget = target; }
 	std::shared_ptr<PlayerStateBossFinisher> GetBossFinisherState()const { return std::dynamic_pointer_cast<PlayerStateBossFinisher>(m_currentState); }
@@ -384,12 +381,13 @@ public:
 	
 	void ReceiveStolenWeapon(std::shared_ptr<StolenWeapon> weapon);//敵から渡される
 	bool HasStolenWeapon()const;//PlayerStateGuardBreakAttack が見る
+	void ReturnStolenWeapon();//使う前に終わったとき//持っていれば ReturnToOwner
 private:
 	/// <summary>
 	/// 状態を変更する関数
 	/// </summary>
 	/// <param name="newState"></param>
-	void ChangeState(std::shared_ptr<PlayerState> newState);//状態遷移の関数//
+	void ChangeState(std::shared_ptr<PlayerState> newState);//状態遷移の関数////
 
 	void InitializeComboChain();//CSVからコンボデータの読み込みをする
 	void UpdateAngle();//回転処理
@@ -523,7 +521,6 @@ private:
 	bool m_isPartBrokenKilling = false;//確殺演出中かどうか//trueの間はロックオンマネージャーが確殺対象を更新しない
 	float m_attackRiseScale = 1.0f;//攻撃の上昇の倍率
 	std::weak_ptr<EnemyBase> m_guardBreakChanceTarget;//ブレイクした敵
-	std::weak_ptr<EnemyBase> m_bossPartThrowTarget;//パーツを切り落としたボス
 	std::weak_ptr<EnemyBase> m_bossFinisherTarget;//トドメのムービーのボス
 
 	//壁走り、壁キック用
@@ -567,7 +564,6 @@ private:
 	friend class PlayerStateGuardBreakAttack;
 	friend class PlayerStateCharge;
 	friend class PlayerStateChargeAttack;
-	friend class PlayerStateBossPartThrow;
 	friend class PlayerStateBossFinisher;
 	friend class PlayerStateWeaponUse;
 	friend class PlayerStateGuardBreakSteal;//[GBSteal]

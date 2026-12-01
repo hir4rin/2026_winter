@@ -64,6 +64,13 @@ void EnemyHitLargeHit::Update()
 	{
 		if (owner->IsFloor())
 		{
+			//死亡予定ならDie
+			if (owner->m_isDieOut)
+			{
+				owner->m_isDead = true;
+				owner->ChangeState(std::make_shared<EnemyDie>(owner));
+				return;
+			}
 			owner->ChangeState(owner->NextAfterRecover());
 		}
 		else

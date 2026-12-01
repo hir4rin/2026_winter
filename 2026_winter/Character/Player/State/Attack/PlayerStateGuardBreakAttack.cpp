@@ -70,7 +70,8 @@ void PlayerStateGuardBreakAttack::Exit()
 		player->m_comboInfo.currentComboIndex = ComboIndex::None;
 		player->m_comboInfo.isHit = false;
 		player->m_isCameraFocusOverride = false;
-		player->m_bossPartThrowTarget.reset();//投げに行かずに抜けたとき用(投げのステートは作るときに受け取っている)
+		//切り上げの途中で抜けたら(被弾など)、奪った武器を返す
+		if (!m_isToWeaponUse)player->ReturnStolenWeapon();
 	}
 
 	//TODO: 専用カメラ・演出の終了
@@ -150,18 +151,8 @@ void PlayerStateGuardBreakAttack::UpdateUpAttack()
 	{
 		if (player->m_anim.GetAnimEndFlag())
 		{
+			m_isToWeaponUse = true;//Exit で武器を返さない
 			player->ChangeState(std::make_shared<PlayerStateWeaponUse>(m_owner));
-			return;
-		}
-		player->m_anim.Update();
-		return;
-	}
-	//ボスのパーツを切り落としたら、切り上げの後は自動で投げ返す
-	if (!player->m_bossPartThrowTarget.expired())
-	{
-		if (player->m_anim.GetAnimEndFlag())
-		{
-			player->ChangeState(std::make_shared<PlayerStateBossPartThrow>(m_owner));
 			return;
 		}
 		player->m_anim.Update();

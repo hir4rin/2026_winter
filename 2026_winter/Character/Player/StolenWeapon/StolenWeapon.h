@@ -4,7 +4,8 @@
 
 struct UseWeaponProfile
 {
-	std::string animName;//プレイヤーのアニメ(ComboChain の行から取るなら comboIndex でもよい)
+	int comboIndex = -1;//アニメを ComboChain のこの行から取る(-1なら animName)
+	std::string animName;//プレイヤーのアニメ
 	float animSpeed = 1.0f;
 	float startFrame = 0.0f;//アニメを始めるフレーム(RPG7 は 4F から)
 	float useFrame = 0.0f;//Use() を呼ぶフレーム
@@ -35,7 +36,7 @@ public:
 	virtual void Draw() = 0;
 
 	void Use();//投げる・撃つ//Held / ToHand のときだけ
-	void ReturnToOwner();//使う前に終わったとき//敵に返す
+	virtual void ReturnToOwner();//使う前に終わったとき//敵に返す//ボスのガトリングは投げる
 	bool IsFinished()const { return m_phase == Phase::Finished; }
 	std::shared_ptr<EnemyBase> GetOwner()const { return m_owner.lock(); }//奪われた敵
 	virtual const UseWeaponProfile& GetUseProfile()const = 0;

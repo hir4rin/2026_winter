@@ -42,6 +42,13 @@ void EnemyAirFall::Update()
 	//着地したら立ち直った後の行動へ(初期はIdle)
 	if (owner->IsFloor())
 	{
+		//死亡予定ならDie
+		if (owner->m_isDieOut)
+		{
+			owner->m_isDead = true;
+			owner->ChangeState(std::make_shared<EnemyDie>(owner));
+			return;
+		}
 		owner->ChangeState(owner->NextAfterRecover());
 	}
 }

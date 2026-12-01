@@ -3159,3 +3159,22 @@
 - Debug x64 のビルドは通った。**ゲームでの確認はまだ**。今は `m_pos` の最初の位置が無いので、武器はワールドの原点から跳ねる(4-4・6-3 の各武器のコンストラクタで入れると直る)。
 - **次は手順4-4(`KingmechGatlingWeapon`)から**。最初はコンストラクタ: `AsyncData::KingmechGatlingModel` を `MV1DuplicateModel` して `m_modelHandle`、切れた瞬間の行列(`KingmechGatling` の `cutMat`)の4行目を `m_pos`、平行移動を0にした `cutMat` を `m_baseRot`、ボスの `spine_03` のフレームを探す。そのあと `UpdateHeld`(回す)・`OnUse`・`UpdateUsed`・`GetUseProfile`・`Draw`。
 - コミットはまだ。
+
+### 2026-12-01 奪える武器(本番)手順4 ボスのガトリングを新しい仕組みに移した(Claude が書いた)
+- 時間が無いので手順4はClaudeが書き、ユーザーが読んで理解する形にした。
+- `UseWeaponProfile::comboIndex`(-1なら animName)。`PlayerStateWeaponUse::Enter` は comboIndex があれば ComboChain の行の animName・blendFrame を使い、`ChangeAnimWithModelHandle(player->m_modelHandle, ...)` で流す(前の投げと同じ)。
+- `StolenWeapon::ReturnToOwner` を virtual にした。
+- `KingmechGatlingWeapon`: コンストラクタで `cutMat` から `m_pos` と `m_baseRot`、ボスの `spine_03`。Detach・ToHand は基底を呼んでから回す(0.25)、Held 0.5、Used 0.7。`UpdateUsed` はボスへまっすぐ飛び、225以内か90Fで爆発 → `OnStolenWeaponHit`。`GetUseProfile` は空中弱5(comboIndex)・0.3倍・17.2Fで投げ・22Fで落下・`BossPartThrowCamera`。**`ReturnToOwner` は返さずに投げる**(Detach なら Held にしてから `Use()`)。
+- `KingmechGatling`(ボスの部品): Phase は Attached / Gone / Supply だけにした。`CalcArmMatrix`(腕の行列)・`Detach`(メッシュを消して Gone)を足し、Cut / Throw / UpdateCut / UpdateHold / UpdateThrown / Explode / GetHandPos / GetTargetPos とメンバーを消した。`DebugRemove` は `Detach` を呼ぶだけ。
+- `BossEnemyKingmech`: `CreateStolenWeapon`(Attached でなければ nullptr、外す前に行列を取る、`m_stolenGatling` に覚える)、`OnStolenWeaponHit`(前の OnGatlingExploded)、`ThrowStolenGatling`(BossPartThrow の600Fの待ちから。武器があれば `ReturnToOwner`=投げる、無ければ立ち上がる)。`OnDamage` の切り上げは `CreateStolenWeapon` → ダメージ・血・BossPartThrow・`player->ReceiveStolenWeapon`。`CutGatling` / `OnGatlingExploded` / `ThrowPart` は消した。
+- 4-7: `PlayerStateGuardBreakAttack::m_isToWeaponUse`(WeaponUse へ行く直前に true)。Exit で false なら `Player::ReturnStolenWeapon()`(足した)。
+- 4-8: `PlayerStateBossPartThrow.h/.cpp`(vcxproj/filters・Player.h の include/friend)、`Player::RequestBossPartThrow` / `m_bossPartThrowTarget`、`EnemyBase::ThrowPart`、GuardBreakAttack のボスの投げの分岐を消した。
+- 確認: Debug x64 のビルドは通った。一時コード(`GBSTEAL_AUTO=boss` でトレーニングに Kingmech を出す)で、切り上げで腕から切れる → 左手で回る → 投げる → 爆発で300ダメージ → 立ち上がる、を画面とログで確認した(一時コードは消した)。**600F 投げないとき・切り上げの途中で被弾したときはまだ試していない。実際に操作しての確認もまだ**。
+- 気になる所(まだ直していない): 投げた後もボスに当たるまでは `HasStolenWeapon()` が true(Player は Finished になってから手放す)。その間に別の敵でガードブレイク→切り上げをすると、飛んでいる武器のまま WeaponUse に入る。
+- **ユーザーが読んで理解したのは 4-4 まで**(12/01)。次は 4-5〜4-8 のコード(BossEnemyKingmech・KingmechGatling・BossPartThrow・PlayerStateGuardBreakAttack・Player)を読む。図解のページは https://claude.ai/artifact/BboKV5oE4ynNWR9U5gfCUP 。読み終わったら手順5(雑魚用のカメラを登録する)へ。
+
+### 2026-12-01 空中で m_isDieOut になった敵が着地で死ななかった件
+- 原因: `m_isDieOut` を見て `EnemyDie` に移るのは `EnemyHitDrop` の着地だけだった。打ち上げ(HitAir → AirStay → AirFall)や空中の横の攻撃(HitGround → AirStay → AirFall)で HP0 になると、着地で `NextAfterRecover`(Idle)に戻り、HP1・被弾しない敵として残っていた。
+- `EnemyAirFall` / `EnemyHitGround` / `EnemyHitLargeHit` の着地(床にいるとき `NextAfterRecover` へ行く所)で、`m_isDieOut` なら `m_isDead = true` → `EnemyDie`(HitDrop と同じ)。
+- `EnemyBase::OnDamage` の早期 return から `m_isDieOut` を外した(空中コンボを続けられるように)。叩きつけ・キリモミはやられ判定を切るので、それ以降は当たらない。ボス(R0 / R1 / Kingmech)の OnDamage の同じ return はそのまま。
+- Debug x64 のビルドは通った。**ゲームでの確認はまだ**。

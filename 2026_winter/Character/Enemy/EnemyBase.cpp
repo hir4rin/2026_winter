@@ -293,8 +293,9 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 
 	//処刑済み(確殺・暗殺中)なら被弾しない(演出中のStateが上書きされないようにする)
 	if (m_isExecuted)return;
-	//死亡済み・死亡吹っ飛び中も被弾しない//ガードより先に見ないと、死体がガードのStateに入ってしまう
-	if (m_isLifeZero || m_isDead || m_isDieOut)return;
+	//死亡済みは被弾しない//ガードより先に見ないと、死体がガードのStateに入ってしまう
+	//m_isDieOut(着地で死ぬ予定)は空中コンボを続けられるように被弾する
+	if (m_isLifeZero || m_isDead)return;
 
 	//[GBSteal] ガードブレイクの切り上げが当たったら武器を奪う(剣・バズーカの敵だけ。ボスは各自の OnDamage)
 	if (data.comboIndex == ComboIndex::GuardBreakAttack1) GuardBreakSteal::GetInstance().OnUpperHit(GetSharedPtr());
@@ -473,7 +474,7 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 			//空中・打ち上げ中は死なない(空中コンボを続けられるように、体力を1残す)
 			m_hp = 1;
 			//もし、スキル技以上なら着地したとき死亡
-			//m_isDieOut = true;
+			m_isDieOut = true;
 		}
 	}
 

@@ -779,7 +779,10 @@ void Player::ChangeResultMove()
 
 bool Player::IsAttackState() const
 {
-	return std::dynamic_pointer_cast<PlayerStateAttack>(m_currentState) != nullptr;
+
+
+	return std::dynamic_pointer_cast<PlayerStateAttack>(m_currentState) != nullptr ||
+			std::dynamic_pointer_cast<PlayerStateSkillAttack>(m_currentState) != nullptr;
 }
 
 bool Player::IsDropAttackState() const
@@ -804,6 +807,11 @@ bool Player::HasStolenWeapon() const
 {
 
 	return m_stolenWeapon != nullptr;
+}
+
+void Player::ReturnStolenWeapon()
+{
+	if (m_stolenWeapon)m_stolenWeapon->ReturnToOwner();
 }
 
 void Player::ChangeState(std::shared_ptr<PlayerState> newState)
