@@ -572,12 +572,13 @@ void SceneMain::NormalDraw()
 	FrameProfiler::GetInstance().Mark("Draw:Enemy");
 
 	m_player->Draw();
+	//奪った武器はエフェクトより前に描く(後だとEffekseerの描画の状態が残ってテクスチャが白くなる)
+	GuardBreakSteal::GetInstance().Draw();//[GBSteal]
 	FrameProfiler::GetInstance().Mark("Draw:Player");
 
 	//DxLibのカメラ設定をEffekseerに反映してからエフェクトを描画する
 	Effekseer_Sync3DSetting();
 	DrawEffekseer3D();
-	GuardBreakSteal::GetInstance().Draw();//[GBSteal]
 	FrameProfiler::GetInstance().Mark("Draw:Effect");
 	//[TEMP_TRAIL] 確認用
 	{

@@ -88,7 +88,7 @@ public:
 		PlayerStartMovieTurnCamera = 30,
 		UltChargeCamera = 31,
 		LookingNextCamera = 32,
-		GuardBreakStealCamera = 33,//[GBSteal] 試作
+		GuardBreakCamera = 33,//ガードブレイクで奪った武器を使う間(雑魚)
 
 		
 

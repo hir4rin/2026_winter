@@ -3178,3 +3178,27 @@
 - `EnemyAirFall` / `EnemyHitGround` / `EnemyHitLargeHit` の着地(床にいるとき `NextAfterRecover` へ行く所)で、`m_isDieOut` なら `m_isDead = true` → `EnemyDie`(HitDrop と同じ)。
 - `EnemyBase::OnDamage` の早期 return から `m_isDieOut` を外した(空中コンボを続けられるように)。叩きつけ・キリモミはやられ判定を切るので、それ以降は当たらない。ボス(R0 / R1 / Kingmech)の OnDamage の同じ return はそのまま。
 - Debug x64 のビルドは通った。**ゲームでの確認はまだ**。
+### 2026-12-01 奪ったバズーカ(ミサイル)が白くなる件
+- 原因(見込み): `GuardBreakSteal::Draw` を `DrawEffekseer3D` の後に `MV1DrawModel` で描いていたので、ミサイル・爆発のエフェクトが出ている間は Effekseer の描画の状態が残り、テクスチャが白くなることがあった。
+- `SceneMain::NormalDraw` でプレイヤーの直後(エフェクトより前)に描くようにし、描き方を敵が持っているときと同じ `ModelShaderManager::DrawModel` にした。
+- Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**。
+
+### 2026-12-01 奪える武器(本番)手順5 雑魚用のカメラを登録した(Claude が書いた)
+- `CameraStateName::GuardBreakCamera` を足した(最初は StolenWeaponCamera にしたが、ユーザーの希望で改名)(`BossPartThrowCamera` の下)。`ChangeStateFromScene` で `GuardBreakCamera`(肩越しに見下ろす C3)を作る。試作の `GuardBreakStealCamera` をクラス名・ファイル名・`Type`(33)とも `GuardBreakCamera` に改名し、`[GBSteal] 試作` の印を外した(**手順8で試作と一緒に消さない**)。
+- `CameraManager.cpp`: Type→名前の switch に `GuardBreakCamera`、`IsFovOffsetCamera` に足した(ボス戦の視野角 +20° が消えないように。`BossPartThrowCamera` と同じ扱い)。
+- 敵の位置は**プレイヤーの武器から取る**(案1): `Player::GetStolenWeapon()` を足し、`GuardBreakCamera::UpdateEnemyPos` で `GetStolenWeapon()->GetOwner()`。`Battle/GuardBreakSteal.h` の include は消した。
+  - 見失ったら最後の位置のまま(ノートは「いなければ false」だったが、カメラが急に回るので変えた)。最初から武器が無ければプレイヤーの向きで見る。
+  - **試作(`PlayerStateGuardBreakSteal`)は武器を Player に持たせていないので、このカメラは敵を見なくなった**(プレイヤーの向きで見る)。試作は手順8で消す。
+- Debug・Release x64 のビルドは通った。**まだどの武器の `GetUseProfile` からも使っていない**(剣兵 手順6 で `camera = GuardBreakCamera` にする)。ゲームでの確認はまだ。
+- 次は手順6(剣兵)。ユーザーは手順5のコードを読む。
+
+### 2026-12-01 奪える武器(本番)手順6 剣兵(Claude が書いた)
+- 剣のモデル: `AsyncData::EnemySwordModel`(`data/Enemy/Part/Swordman/Sword.mv1`)。`System::LoadEnemy` の Swordman で読む(ステージのモデルなので `ReleaseStage` で消える。Terminate にも足した)。
+- 基底 `StolenWeapon` に `AxisMatrix`(試作の `GuardBreakSteal::AxisMatrix` を三項演算子なしで)・`SafeNorm`・`GetPlayerFramePos` を足した。**ノートは剣のクラスに置く形だったが、手順7の RPG7 でも使うので先に基底へ移した**。
+- `SwordmanSwordWeapon`: コンストラクタに `detachMat`(外れた瞬間の `mixamorig:Sword_joint` の行列)。Detach / ToHand はその向きのまま、Held は左手(前腕の向き＋上へ0.6)、Used は今までの投げ。描き方は `ModelShaderManager::DrawModel`(血殺中は黒)。
+  `GetUseProfile`: 空中弱攻撃5(`comboIndex`)、速さ0.5、使う17.2F、終わり22F、カメラ `GuardBreakCamera`。刺さったら `owner->OnStolenWeaponHit()`(コメントを外した)。
+- `EnemySwordman`: `CreateStolenWeapon`(剣の骨の行列を取る → 剣を隠す(`Paladin_J_Nordstrom.001`)→ `EnemyWeaponStolen` へ)、`OnStolenWeaponHit`(血殺 40F・スロー0.3を30F・カメラはそのまま → HP0。地上なら `EnemyDie`、空中なら `m_isDieOut` で `EnemyHitDrop`(下へ14)、やられ判定を切る)、`OnStolenWeaponReturned`(剣を出す → `NextAfterRecover`)。
+- `Character/Enemy/State/Hit/EnemyWeaponStolen`(新規、vcxproj/filters・EnemyBase.h の include/friend): `KnockDownLoop` をループ(0.5倍)、その場で止まる、300F で `NextAfterRecover`(保険)。
+- 入口: `EnemyBase::OnDamage` の最初のほう(`[GBSteal]` の前)で、`GuardBreakAttack1` が当たり `CreateStolenWeapon()` が武器を返したら、ダメージ(HP1は残す)・血しぶき → `player->ReceiveStolenWeapon` → return。**剣兵はここで return するので試作(`GuardBreakSteal::OnUpperHit`)には行かない**。バズーカ兵はまだ試作のまま。
+- Debug・Release x64 のビルドは通った。**ゲームでの確認はまだ**(トレーニングで剣兵を割る → 左手に剣 → 投げて刺さって血殺、剣兵のステートが EnemyWeaponStolen、Held の剣の向き、外れた瞬間の剣の位置)。
+- 次は手順7(バズーカ兵)。ユーザーは手順6のコードを読む。

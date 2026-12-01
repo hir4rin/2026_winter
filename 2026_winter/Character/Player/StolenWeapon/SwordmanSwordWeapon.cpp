@@ -1,5 +1,8 @@
 ﻿#include "SwordmanSwordWeapon.h"
 #include "Character/Enemy/EnemyBase.h"
+#include "Character/Player/Player.h"
+#include "Main/System.h"
+#include "Render/ModelShaderManager.h"
 
 namespace
 {
@@ -9,11 +12,29 @@ namespace
 
 	const VECTOR kSwordCenter = VGet(-6.104f, -0.666f, -30.365f);//剣の真ん中(回す中心)
 	const VECTOR kBladeDir = VGet(0.0f, 0.0f, -1.0f);//モデルの刃の向き
+	constexpr float kSwordScale = 1.0f;
+
+	//左手に持つ形
+	const char* kElbowFrameName = "lowerarm_l";
+	constexpr float kHeldRaise = 0.6f;//前腕の向きより上へ
+
+	//投げのモーション(空中弱攻撃5)
+	constexpr float kThrowAnimSpeed = 0.5f;//ボスは0.3//雑魚は落ちるのが早いので速めに
+	constexpr float kThrowFrame = 17.2f;
+	constexpr float kThrowEndFrame = 22.0f;
 }
 
-SwordmanSwordWeapon::SwordmanSwordWeapon(std::weak_ptr<EnemyBase> owner, std::weak_ptr<Player> player) :
+SwordmanSwordWeapon::SwordmanSwordWeapon(std::weak_ptr<EnemyBase> owner, std::weak_ptr<Player> player, const MATRIX& detachMat) :
 	StolenWeapon(owner, player)
 {
+	m_modelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemySwordModel));
+
+	//外れた瞬間の位置から始める//向きは移動を抜いて覚える
+	m_pos = Vector3(detachMat.m[3][0], detachMat.m[3][1], detachMat.m[3][2]);
+	m_detachRot = detachMat;
+	m_detachRot.m[3][0] = 0.0f;
+	m_detachRot.m[3][1] = 0.0f;
+	m_detachRot.m[3][2] = 0.0f;
 }
 
 SwordmanSwordWeapon::~SwordmanSwordWeapon()
@@ -29,17 +50,32 @@ void SwordmanSwordWeapon::Draw()
 	{
 		MV1SetMatrix(m_modelHandle, CalcThrownMatrix());
 	}
+	else if (m_phase == Phase::Held)
+	{
+		MV1SetMatrix(m_modelHandle, CalcHeldMatrix());
+	}
 	else
 	{
-		//TODO: Detach / ToHand / Held の行列(手に持つ形)
-		return;
+		//Detach / ToHand は外れた瞬間の向きのまま
+		MV1SetMatrix(m_modelHandle, MMult(m_detachRot, MGetTranslate(m_pos.ToDxLibVector())));
 	}
-	MV1DrawModel(m_modelHandle);
+	//敵が持っているときと同じ描き方(血殺中は黒)
+	ModelShaderManager::GetInstance().DrawModel(m_modelHandle);
 }
 
 const UseWeaponProfile& SwordmanSwordWeapon::GetUseProfile() const
 {
-	static const UseWeaponProfile profile = {};
+	static const UseWeaponProfile profile = []
+		{
+			UseWeaponProfile p;
+			p.comboIndex = ComboIndex::AirAttack5;
+			p.animSpeed = kThrowAnimSpeed;
+			p.startFrame = 0.0f;
+			p.useFrame = kThrowFrame;
+			p.endFrame = kThrowEndFrame;
+			p.camera = CameraManager::CameraStateName::GuardBreakCamera;
+			return p;
+		}();
 	return profile;
 }
 
@@ -74,7 +110,7 @@ void SwordmanSwordWeapon::UpdateUsed()
 	if (rate >= 1.0f)
 	{
 		ChangePhase(Phase::Finished);
-		//owner->OnStolenWeaponHit();
+		owner->OnStolenWeaponHit();
 	}
 }
 
@@ -113,4 +149,21 @@ MATRIX SwordmanSwordWeapon::CalcThrownMatrix() const
 
 
 	return ans;
+}
+
+MATRIX SwordmanSwordWeapon::CalcHeldMatrix() const
+{
+	//左手: 前腕の向きに刃を伸ばす
+	const Vector3 hand = GetHandPos();
+	const Vector3 elbow = GetPlayerFramePos(kElbowFrameName);
+	const Vector3 fore = SafeNorm(hand - elbow, Vector3(0, 0, 1));
+	const Vector3 dir = SafeNorm(fore + Vector3(0, kHeldRaise, 0), fore);
+
+	//真上・真下を向いたとき用
+	Vector3 up = Vector3(0, 1, 0);
+	if (fabsf(dir.y) >= 0.9f)
+	{
+		up = Vector3(1, 0, 0);
+	}
+	return AxisMatrix(kBladeDir, VGet(0, 1, 0), hand, dir, up, kSwordScale);
 }

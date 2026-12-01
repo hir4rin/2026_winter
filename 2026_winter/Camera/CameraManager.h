@@ -42,6 +42,7 @@ public:
 		AirAssasinCameraStart,
 		BattleSmoothCamera,
 		BossPartThrowCamera,
+		GuardBreakCamera,//ガードブレイクで奪った武器を使う間(雑魚)
 		BossFinisherCamera,
 		EndingCamera,
 		TitleCamera,

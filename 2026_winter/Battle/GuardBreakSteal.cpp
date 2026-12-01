@@ -10,6 +10,7 @@
 #include "Collision/FixedAttackCol.h"
 #include "Collision/SphereShape.h"
 #include "Render/EffectManager.h"
+#include "Render/ModelShaderManager.h"
 #include "EffekseerForDXLib.h"
 #include "Main/System.h"
 #include "Battle/BattleManager.h"
@@ -386,7 +387,7 @@ void GuardBreakSteal::Draw()
 		if (h >= 0)
 		{
 			MV1SetMatrix(h, CalcWeaponMatrix());
-			MV1DrawModel(h);
+			ModelShaderManager::GetInstance().DrawModel(h);//敵が持っているときと同じ描き方
 		}
 		//投げた剣の光の尾
 		if (m_phase == Phase::Thrown)

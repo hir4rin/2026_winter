@@ -260,7 +260,7 @@
     <ClCompile Include="Character\Player\StolenWeapon\BazookaRPG7Weapon.cpp" />
     <ClCompile Include="Character\Player\State\Attack\PlayerStateGuardBreakSteal.cpp" />
     <ClCompile Include="Battle\GuardBreakSteal.cpp" />
-    <ClCompile Include="Camera\CameraState\GuardBreakStealCamera.cpp" />
+    <ClCompile Include="Camera\CameraState\GuardBreakCamera.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\State\BossArmDetached.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\State\BossArmReturn.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\Part\BossArm.cpp" />
@@ -281,6 +281,7 @@
     <ClCompile Include="Character\Enemy\State\Locomotion\EnemyPatrol.cpp" />
     <ClCompile Include="Character\Enemy\State\Hit\EnemyKnockBack.cpp" />
     <ClCompile Include="Character\Enemy\State\Hit\EnemyKnockDown.cpp" />
+    <ClCompile Include="Character\Enemy\State\Hit\EnemyWeaponStolen.cpp" />
     <ClCompile Include="Character\Enemy\State\Hit\EnemyAirStay.cpp" />
     <ClCompile Include="Character\Enemy\State\Hit\EnemyAirFall.cpp" />
     <ClCompile Include="Character\Enemy\State\Hit\EnemyHitDrop.cpp" />
@@ -499,7 +500,7 @@
     <ClInclude Include="Character\Player\StolenWeapon\BazookaRPG7Weapon.h" />
     <ClInclude Include="Character\Player\State\Attack\PlayerStateGuardBreakSteal.h" />
     <ClInclude Include="Battle\GuardBreakSteal.h" />
-    <ClInclude Include="Camera\CameraState\GuardBreakStealCamera.h" />
+    <ClInclude Include="Camera\CameraState\GuardBreakCamera.h" />
     <ClInclude Include="Character\Enemy\BossPirate\State\BossArmDetached.h" />
     <ClInclude Include="Character\Enemy\BossPirate\State\BossArmReturn.h" />
     <ClInclude Include="Character\Enemy\BossPirate\Part\BossArm.h" />
@@ -520,6 +521,7 @@
     <ClInclude Include="Character\Enemy\State\Locomotion\EnemyPatrol.h" />
     <ClInclude Include="Character\Enemy\State\Hit\EnemyKnockBack.h" />
     <ClInclude Include="Character\Enemy\State\Hit\EnemyKnockDown.h" />
+    <ClInclude Include="Character\Enemy\State\Hit\EnemyWeaponStolen.h" />
     <ClInclude Include="Character\Enemy\State\Hit\EnemyAirStay.h" />
     <ClInclude Include="Character\Enemy\State\Hit\EnemyAirFall.h" />
     <ClInclude Include="Character\Enemy\State\Hit\EnemyHitDrop.h" />

@@ -297,6 +297,23 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 	//m_isDieOut(着地で死ぬ予定)は空中コンボを続けられるように被弾する
 	if (m_isLifeZero || m_isDead)return;
 
+	//ガードブレイクの切り上げが当たったら武器を奪う(奪えない敵は nullptr)
+	if (data.comboIndex == ComboIndex::GuardBreakAttack1)
+	{
+		if (auto weapon = CreateStolenWeapon())
+		{
+			//刺さるまでは死なない
+			m_hp -= static_cast<int>(data.attackPower);
+			if (m_hp <= 0)
+			{
+				m_hp = 1;
+			}
+			PlayBloodSplash(other);
+			player->ReceiveStolenWeapon(weapon);
+			return;
+		}
+	}
+
 	//[GBSteal] ガードブレイクの切り上げが当たったら武器を奪う(剣・バズーカの敵だけ。ボスは各自の OnDamage)
 	if (data.comboIndex == ComboIndex::GuardBreakAttack1) GuardBreakSteal::GetInstance().OnUpperHit(GetSharedPtr());
 

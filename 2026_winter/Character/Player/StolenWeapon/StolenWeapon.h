@@ -50,6 +50,11 @@ protected:
 	virtual void UpdateDetach();//跳ね上がり//Detachの間
 
 	Vector3 GetHandPos()const;//プレイヤーの左手の位置
+	Vector3 GetPlayerFramePos(const char* name)const;//プレイヤーの骨の位置
+
+	//モデルの(軸, 上)をワールドの(dir, up)に合わせた行列//剣とRPG7で使う
+	MATRIX AxisMatrix(const VECTOR& localAxis, const VECTOR& localUp, const Vector3& pos, const Vector3& dir, const Vector3& up, float scale)const;
+	Vector3 SafeNorm(const Vector3& v, const Vector3& def)const;//長さ0なら def
 
 
 	void ChangePhase(Phase next);//状態を変えて経過を0に戻す

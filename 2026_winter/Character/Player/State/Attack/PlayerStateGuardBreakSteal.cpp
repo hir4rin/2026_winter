@@ -5,7 +5,7 @@
 #include "Battle/GuardBreakSteal.h"
 #include "Camera/CameraManager.h"
 #include "Camera/CameraState/CameraStateBase.h"
-#include "Camera/CameraState/GuardBreakStealCamera.h"
+#include "Camera/CameraState/GuardBreakCamera.h"
 #include "Main/System.h"
 
 namespace
@@ -51,7 +51,7 @@ void PlayerStateGuardBreakSteal::Enter()
 	player->m_anim.SetRootMotionEnable(RootMotionCancel::Down);//空中で止まったまま
 	if (auto cameraManager = player->m_cameraManager.lock())
 	{
-		cameraManager->ChangeState(std::make_shared<GuardBreakStealCamera>(player->m_cameraManager));//雑魚用のカメラ(モックの C3)
+		cameraManager->ChangeState(std::make_shared<GuardBreakCamera>(player->m_cameraManager));//雑魚用のカメラ(モックの C3)
 	}
 }
 
@@ -101,7 +101,7 @@ void PlayerStateGuardBreakSteal::Exit()
 	if (!cameraManager) return;
 	//血殺のカメラなど、別の演出カメラに変わっていたら触らない
 	auto camera = cameraManager->GetActiveCamera();
-	if (camera && camera->GetCameraType() == CameraStateBase::Type::GuardBreakStealCamera)
+	if (camera && camera->GetCameraType() == CameraStateBase::Type::GuardBreakCamera)
 	{
 		cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PlayerCaemra);
 	}

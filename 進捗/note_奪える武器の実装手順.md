@@ -585,22 +585,22 @@ Kingmech のガードブレイク → 切り上げ → ガトリングが切れ�
 ## 手順5(土台): 雑魚用のカメラを登録する
 
 ### 目的
-試作の `GuardBreakStealCamera`(肩越しに見下ろす C3)を `CameraStateName` に登録し、UseWeaponProfile から選べるようにする。
+試作の `GuardBreakCamera`(肩越しに見下ろす C3)を `CameraStateName` に登録し、UseWeaponProfile から選べるようにする。
 
 ### 5-1. 登録する
 
 **参考**: `BossPartThrowCamera` で検索して出てくる所全部。
 
 **書くもの**
-- `Camera/CameraManager.h` の `enum class CameraStateName`: `BossPartThrowCamera,` の下に `StolenWeaponCamera,`
-- `CameraManager.cpp` の `ChangeStateFromScene` の switch: `case CameraStateName::StolenWeaponCamera:` で `newState = std::make_shared<GuardBreakStealCamera>(shared_from_this());`
-- `CameraManager.cpp` の種類→名前の switch(296行あたり): `case CameraStateBase::Type::GuardBreakStealCamera: return "...";` が無ければ足す
+- `Camera/CameraManager.h` の `enum class CameraStateName`: `BossPartThrowCamera,` の下に `GuardBreakCamera,`
+- `CameraManager.cpp` の `ChangeStateFromScene` の switch: `case CameraStateName::GuardBreakCamera:` で `newState = std::make_shared<GuardBreakCamera>(shared_from_this());`
+- `CameraManager.cpp` の種類→名前の switch(296行あたり): `case CameraStateBase::Type::GuardBreakCamera: return "...";` が無ければ足す
 - `CameraManager.cpp` の231行あたり(`type == CameraStateBase::Type::BossPartThrowCamera ||` の並び): 何の判定か読んで、同じ扱いにするなら足す
-- クラスの名前を `StolenWeaponCamera` に変えるなら、ファイル名・`CameraStateBase::Type`・vcxproj/filters も
+- 12/01: 呼び出しの名前・クラス・ファイル・`Type` を全部 `GuardBreakCamera` にした(試作の GuardBreakStealCamera から改名)
 
 ### 5-2. 敵の位置をどこから取るか(案1: プレイヤーの武器から)
 
-**参考**: `GuardBreakStealCamera.cpp` の `UpdateEnemyPos`(試作はシングルトンから)、`BossPartThrowCamera.cpp` の37〜39行(`m_owner.lock()` → `GetContext()->m_player.lock()`)。
+**参考**: `GuardBreakCamera.cpp` の `UpdateEnemyPos`(試作はシングルトンから)、`BossPartThrowCamera.cpp` の37〜39行(`m_owner.lock()` → `GetContext()->m_player.lock()`)。
 
 **足すもの**
 - `Player.h`(public): `std::shared_ptr<StolenWeapon> GetStolenWeapon()const { return m_stolenWeapon; }`
@@ -657,7 +657,7 @@ F2 の Camera Check で切り替えられる(敵がいないときはプレイ�
 
 **参考**: `PlayerStateGuardBreakSteal.cpp` の先頭(`kThrowAnimSpeed` 0.5・`kThrowFrame` 17.2)、4-4 の 8.。
 
-**書くもの**: `SwordmanSwordWeapon::GetUseProfile` の profile を埋める。空中弱攻撃5のアニメ(4-4 の 8. で決めた形)、`animSpeed` 0.5f、`useFrame` 17.2f、`endFrame` は試作の当たるまでの時間を見て決める(まず 22.0f)、`camera` は `CameraManager::CameraStateName::StolenWeaponCamera`。
+**書くもの**: `SwordmanSwordWeapon::GetUseProfile` の profile を埋める。空中弱攻撃5のアニメ(4-4 の 8. で決めた形)、`animSpeed` 0.5f、`useFrame` 17.2f、`endFrame` は試作の当たるまでの時間を見て決める(まず 22.0f)、`camera` は `CameraManager::CameraStateName::GuardBreakCamera`。
 
 ### 6-4. 剣兵の仮想関数(`EnemySwordman`)
 
@@ -750,7 +750,7 @@ RPG7 を肩に担いで5発撃ち、当たったら即死＋雑魚用の血殺�
 **書くもの**
 - `BazookaRPG7Weapon` のコンストラクタで `MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::EnemyBazookaWeaponModel))`
 - `MATRIX CalcHeldMatrix()const;`: 試作の RPG7 の Held(`neck_01`・`spine_03`・`hand_l`・`upperarm_l` の位置から作る)。`AxisMatrix` は剣と同じものが要るので、**基底 `StolenWeapon` に移す**とよい
-- `GetUseProfile`: `animName` は `"AirBazookaFire"`(ComboChain ではなく `player->GetAnimName` の名前。4-4 の 8. で決めた形に合わせる)、`animSpeed` 0.6f、`startFrame` 4.0f、`useFrame` 14.0f、`camera` は `StolenWeaponCamera`
+- `GetUseProfile`: `animName` は `"AirBazookaFire"`(ComboChain ではなく `player->GetAnimName` の名前。4-4 の 8. で決めた形に合わせる)、`animSpeed` 0.6f、`startFrame` 4.0f、`useFrame` 14.0f、`camera` は `GuardBreakCamera`
 
 ### 7-3. バズーカ兵の自分の RPG7 を隠す
 
@@ -771,7 +771,7 @@ RPG7 を肩に担いで5発撃ち、当たったら即死＋雑魚用の血殺�
 ## 手順8(片付け): 試作を消す
 
 **消すもの**
-1. `[GBSteal]` で検索して全部。試作のファイル: `Battle/GuardBreakSteal.h/.cpp`、`Character/Player/State/Attack/PlayerStateGuardBreakSteal.h/.cpp`(`Camera/CameraState/GuardBreakStealCamera.h/.cpp` は手順5で本番に使っているので残す)。
+1. `[GBSteal]` で検索して全部。試作のファイル: `Battle/GuardBreakSteal.h/.cpp`、`Character/Player/State/Attack/PlayerStateGuardBreakSteal.h/.cpp`(`Camera/CameraState/GuardBreakCamera.h/.cpp` は手順5で本番に使っているので残す)。
 2. 差し込み: `EnemyBase.h` の `m_gbStealWeaponHidden`・friend、`EnemyBase::OnDamage` の `OnUpperHit`、`PlayerStateGuardBreakAttack` の `GuardBreakSteal::GetInstance().HasTarget()` の if、`Player.h/.cpp`(friend・落下の除外の `PlayerStateGuardBreakSteal`)、`SceneMain`(Init・Update・Draw・デストラクタ)、`EnemyBazooka::Draw`(7-3 で置き換え済み)、`Application.cpp` の `-gbsteal`、vcxproj/filters。
 3. **残す**: `ComboChain01.csv` のガードブレイクアタック0 のノックバックY 0(敵を打ち上げない、は仕様)。
 4. 自動で確かめる仕組み(`GBSTEAL_AUTO`)が欲しければ、別のデバッグ機能として持ってくる。本番のコードには入れない。

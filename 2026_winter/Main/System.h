@@ -33,6 +33,7 @@ enum class AsyncData : int
 	EnemyHitEffectUlt,
 	EnemyPartLeftArmModel,//部位破壊で落ちる左腕
 	EnemyPartHeadModel,//部位破壊で落ちる頭(ヘルメット)
+	EnemySwordModel,//剣兵の剣(奪って投げる)
 	EnemyGunnerModel,
 	EnemyGunnerWeaponModel,//ガンナーの銃
 	EnemyGunnerPartLeftArmModel,//ガンナーの部位破壊で落ちる左腕(盾なし)

@@ -33,6 +33,7 @@ namespace
 
 	//部位破壊で落ちるパーツのモデル//原点はそれぞれのボーンの付け根
 	const std::string kEnemyPartLeftArmModelPath = "data/Enemy/Part/Swordman/LeftArm.mv1";
+	const std::string kEnemySwordModelPath = "data/Enemy/Part/Swordman/Sword.mv1";//奪って投げる剣
 	const std::string kEnemyPartHeadModelPath = "data/Enemy/Part/Swordman/Head.mv1";
 
 	//ステージのモデル
@@ -275,6 +276,7 @@ void System::LoadEnemy(EnemyType type)
 		LoadStageModel(AsyncData::EnemyModel, kEnemyModelpath);
 		LoadStageModel(AsyncData::EnemyPartLeftArmModel, kEnemyPartLeftArmModelPath);
 		LoadStageModel(AsyncData::EnemyPartHeadModel, kEnemyPartHeadModelPath);
+		LoadStageModel(AsyncData::EnemySwordModel, kEnemySwordModelPath);
 		break;
 	case EnemyType::Gunner:
 		LoadStageModel(AsyncData::EnemyGunnerModel, kEnemyGunnerModelPath);
@@ -353,6 +355,7 @@ void System::Terminate()
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyPartLeftArmModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyPartHeadModel]);
+	MV1DeleteModel(m_asyncHandles[AsyncData::EnemySwordModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyGunnerModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyGunnerWeaponModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::EnemyGunnerPartLeftArmModel]);

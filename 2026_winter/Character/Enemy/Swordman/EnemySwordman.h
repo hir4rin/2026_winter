@@ -21,7 +21,13 @@ public:
     void OnHeadBreak()override;
     void OnPartBreak()override;//攻撃で部位破壊したら左腕を落とす
     void SetOpacity(float rate)override;//本体に加えて、切り離したパーツの不透明度も設定する
+
+    //奪える武器(剣)
+    std::shared_ptr<StolenWeapon> CreateStolenWeapon() override;
+    void OnStolenWeaponHit() override;//投げ返された剣が刺さった//即死
+    void OnStolenWeaponReturned() override;
 private:
+    void SetSwordVisible(bool isVisible);//自分の剣を出す・隠す
     void SetUpBreakLeftArm();
     void SetUpBreakHead();
     

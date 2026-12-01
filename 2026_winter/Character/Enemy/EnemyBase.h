@@ -13,6 +13,7 @@
 #include "Character/Enemy/State/Locomotion/EnemyPatrol.h"
 #include "State/Hit/EnemyKnockBack.h"
 #include "State/Hit/EnemyKnockDown.h"
+#include "State/Hit/EnemyWeaponStolen.h"
 #include "Character/Enemy/State/Hit/EnemyAirStay.h"
 #include "Character/Enemy/State/Hit/EnemyAirFall.h"
 #include "State/Hit/EnemyHitDrop.h"
@@ -569,6 +570,7 @@ protected:
 	friend class EnemyParry;
 	friend class EnemyKnockBack;
 	friend class EnemyKnockDown;
+	friend class EnemyWeaponStolen;
 	friend class EnemyAirStay;
 	friend class EnemyAirFall;
 	friend class EnemyHitDrop;

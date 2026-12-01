@@ -381,6 +381,7 @@ public:
 	
 	void ReceiveStolenWeapon(std::shared_ptr<StolenWeapon> weapon);//敵から渡される
 	bool HasStolenWeapon()const;//PlayerStateGuardBreakAttack が見る
+	std::shared_ptr<StolenWeapon> GetStolenWeapon()const { return m_stolenWeapon; }//カメラが奪った敵を見るのに使う
 	void ReturnStolenWeapon();//使う前に終わったとき//持っていれば ReturnToOwner
 private:
 	/// <summary>

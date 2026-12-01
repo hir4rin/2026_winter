@@ -10,6 +10,8 @@
 #include "Character/Enemy/State/Locomotion/EnemyPatrol.h"
 #include "Main/Input.h"
 #include "Render/ModelShaderManager.h"
+#include "Character/Player/Player.h"
+#include "Character/Player/StolenWeapon/SwordmanSwordWeapon.h"
 
 namespace
 {
@@ -22,6 +24,16 @@ namespace
 	constexpr float kPartJumpUpSpeed = 15.0f;//切り離した瞬間の上向きの速度
 	constexpr float kPartJumpSideSpeed = 6.0f;//切り離した瞬間の横方向(敵の右側)の速度
 
+	//奪われる剣
+	const char* kSwordJointName = "mixamorig:Sword_joint";//剣の骨
+	const char* kSwordMeshFrameName = "Paladin_J_Nordstrom.001";//剣のメッシュ
+
+	//奪われた剣が刺さったときの血殺(雑魚用)
+	constexpr int kStolenKessatsuFrame = 40;//赤い画面の長さ
+	constexpr float kStolenKessatsuTimeScale = 0.3f;
+	constexpr int kStolenKessatsuSlowFrame = 30;//スローの長さ
+	const Vector3 kChestOffset = Vector3(0.0f, 100.0f, 0.0f);//胸の高さ
+	const Vector3 kStolenDropVel = Vector3(0.0f, -14.0f, 0.0f);//空中で刺さったら下へ
 }
 
 
@@ -242,6 +254,72 @@ void EnemySwordman::SetOpacity(float rate)
 	EnemyBase::SetOpacity(rate);
 	MV1SetOpacityRate(m_leftArmModelHandle, rate);
 	MV1SetOpacityRate(m_headModelHandle, rate);
+}
+
+std::shared_ptr<StolenWeapon> EnemySwordman::CreateStolenWeapon()
+{
+	//外す前に剣の骨の行列を取る
+	const int swordFrame = MV1SearchFrame(m_modelHandle, kSwordJointName);
+	if (swordFrame < 0)return nullptr;
+	const MATRIX mat = MV1GetFrameLocalWorldMatrix(m_modelHandle, swordFrame);
+
+	SetSwordVisible(false);
+	ChangeState(std::make_shared<EnemyWeaponStolen>(GetWeakPtr()));
+	return std::make_shared<SwordmanSwordWeapon>(GetWeakPtr(), m_player, mat);
+}
+
+void EnemySwordman::OnStolenWeaponHit()
+{
+	if (m_isLifeZero || m_isDead || m_isDieOut)return;
+	auto player = m_player.lock();
+	if (!player)return;
+
+	//血殺は死なせる前に出す(敵を黒く・白い血にするため)
+	const KessatuSetting setting{
+		.frame = kStolenKessatsuFrame,
+		.timeScale = kStolenKessatsuTimeScale,
+		.slowFrame = kStolenKessatsuSlowFrame,
+		.isChangeCamera = false,
+	};
+	player->StartSkillKessatsu(setting, m_rb.m_pos + kChestOffset);
+
+	m_hp = 0;
+	if (m_hitCol) m_hitCol->SetIsActive(false);
+	if (IsFloor())
+	{
+		//地上ならその場で死ぬ
+		ChangeState(std::make_shared<EnemyDie>(GetWeakPtr()));
+	}
+	else
+	{
+		//空中なら落ちて着地で死ぬ
+		m_isDieOut = true;
+		HitInfo info = {
+			.knockBackVel = kStolenDropVel,
+		};
+		ChangeState(std::make_shared<EnemyHitDrop>(GetWeakPtr(), info));
+	}
+}
+
+void EnemySwordman::OnStolenWeaponReturned()
+{
+	SetSwordVisible(true);
+	ChangeState(NextAfterRecover());
+}
+
+void EnemySwordman::SetSwordVisible(bool isVisible)
+{
+	//Enemy.mv1 はフレームの名前と中身がずれている(.001 が剣)
+	const int frame = MV1SearchFrame(m_modelHandle, kSwordMeshFrameName);
+	if (frame < 0)return;
+	if (isVisible)
+	{
+		MV1SetFrameVisible(m_modelHandle, frame, TRUE);
+	}
+	else
+	{
+		MV1SetFrameVisible(m_modelHandle, frame, FALSE);
+	}
 }
 
 void EnemySwordman::SetUpBreakLeftArm()

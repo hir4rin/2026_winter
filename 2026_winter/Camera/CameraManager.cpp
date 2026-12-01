@@ -19,6 +19,7 @@
 #include "CameraState/PartBroken/PartBrokenBCameraStart.h"
 #include "CameraState/BattleSmoothCamera.h"
 #include "CameraState/BossPartThrowCamera.h"
+#include "CameraState/GuardBreakCamera.h"
 #include "CameraState/UltChargeCamera.h"
 #include "CameraState/BossFinisherCamera.h"
 #include "CameraState/EndingCamera.h"
@@ -229,6 +230,7 @@ bool CameraManager::IsFovOffsetCamera() const
 		type == CameraStateBase::Type::LockOnCamera ||
 		type == CameraStateBase::Type::BattleSmoothCamera ||
 		type == CameraStateBase::Type::BossPartThrowCamera ||
+		type == CameraStateBase::Type::GuardBreakCamera ||
 		type == CameraStateBase::Type::LookingNextCamera;
 }
 CameraManager::CheckSwitch& CameraManager::Switch()
@@ -294,6 +296,7 @@ const char* CameraManager::GetCameraTypeName(int type)
 	case CameraStateBase::Type::AirAssasinCameraStart: return "AirAssasinCameraStart";
 	case CameraStateBase::Type::BattleSmoothCamera: return "BattleSmoothCamera";
 	case CameraStateBase::Type::BossPartThrowCamera: return "BossPartThrowCamera";
+	case CameraStateBase::Type::GuardBreakCamera: return "GuardBreakCamera";
 	case CameraStateBase::Type::BossFinisherCamera: return "BossFinisherCamera";
 	case CameraStateBase::Type::EndingCamera: return "EndingCamera";
 	case CameraStateBase::Type::TitleCamera: return "TitleCamera";
@@ -730,6 +733,9 @@ void CameraManager::ChangeStateFromScene(CameraStateName stateName)
 		break;
 	case CameraStateName::BossPartThrowCamera:
 		newState = std::make_shared<BossPartThrowCamera>(shared_from_this());
+		break;
+	case CameraStateName::GuardBreakCamera:
+		newState = std::make_shared<GuardBreakCamera>(shared_from_this());
 		break;
 	case CameraStateName::BossFinisherCamera:
 		newState = std::make_shared<BossFinisherCamera>(shared_from_this());
