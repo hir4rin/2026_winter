@@ -17,6 +17,10 @@ namespace
 	constexpr int kImageY = 140;
 	constexpr int kImageW = 640;
 	constexpr int kImageH = 360;
+	//2つ並べるときの1つの大きさ(16:9)と間
+	constexpr int kPairImageW = 540;
+	constexpr int kPairImageH = 304;
+	constexpr int kPairImageGap = 40;
 	constexpr int kTitleY = 90;
 	constexpr int kTextY = 530;
 	constexpr int kPageNumY = 600;
@@ -33,12 +37,19 @@ TutorialScene::TutorialScene(SceneController& controller, const std::string& id)
 	for (const auto& data : DataManager::GetInstance().GetTutorialPages(id))
 	{
 		Page page;
-		page.handle = LoadGraph((kTutorialDir + data.file).c_str());
+		for (int i = 0; i < static_cast<int>(data.files.size()); i++)
+		{
+			Media media;
+			media.handle = LoadGraph((kTutorialDir + data.files[i]).c_str());
+			media.isMovie = (data.types[i] == "Movie");
+			page.media.push_back(media);
+		}
 		page.title = data.title;
 		page.text = data.text;
 		m_pages.push_back(page);
 	}
 	assert(!m_pages.empty() && "Tutorial.csvにそのidがありません");
+	ChangePage(0);
 
 	m_updateFunc = static_cast<UpdateFunc_t>(&TutorialScene::FadeInUpdate);
 	m_drawFunc = static_cast<DrawFunc_t>(&TutorialScene::FadeInDraw);
@@ -48,7 +59,10 @@ TutorialScene::~TutorialScene()
 {
 	for (auto& page : m_pages)
 	{
-		DeleteGraph(page.handle);
+		for (auto& media : page.media)
+		{
+			DeleteGraph(media.handle);
+		}
 	}
 }
 
@@ -76,13 +90,13 @@ void TutorialScene::NormalUpdate()
 
 	if (input.IsTriggered("Left") && m_pageIndex > 0)
 	{
-		--m_pageIndex;
+		ChangePage(m_pageIndex - 1);
 	}
 	if (input.IsTriggered("A") || input.IsTriggered("Right"))
 	{
 		if (m_pageIndex + 1 < static_cast<int>(m_pages.size()))
 		{
-			++m_pageIndex;
+			ChangePage(m_pageIndex + 1);
 		}
 		else
 		{
@@ -100,6 +114,28 @@ void TutorialScene::StartFadeOut()
 	m_fadeFrame = 0;
 	m_updateFunc = static_cast<UpdateFunc_t>(&TutorialScene::FadeOutUpdate);
 	m_drawFunc = static_cast<DrawFunc_t>(&TutorialScene::FadeOutDraw);
+}
+
+void TutorialScene::ChangePage(int next)
+{
+	//前の動画を止める
+	for (const auto& media : m_pages[m_pageIndex].media)
+	{
+		if (media.isMovie)
+		{
+			PauseMovieToGraph(media.handle);
+		}
+	}
+	m_pageIndex = next;
+	//動画は頭からループ
+	for (const auto& media : m_pages[m_pageIndex].media)
+	{
+		if (media.isMovie)
+		{
+			SeekMovieToGraph(media.handle, 0);
+			PlayMovieToGraph(media.handle, DX_PLAYTYPE_LOOP);
+		}
+	}
 }
 
 void TutorialScene::FadeOutUpdate()
@@ -142,11 +178,34 @@ void TutorialScene::DrawContent(float alpha)
 	const bool isLast = (m_pageIndex + 1 == static_cast<int>(m_pages.size()));
 
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * alpha));
+	DrawMedia(page);
 	DrawString(kImageX, kTitleY, page.title.c_str(), white);
-	DrawExtendGraph(kImageX, kImageY, kImageX + kImageW, kImageY + kImageH, page.handle, TRUE);
 	DrawString(kImageX, kTextY, page.text.c_str(), white);
 	DrawFormatString(kImageX, kPageNumY, white, "%d / %d", m_pageIndex + 1, static_cast<int>(m_pages.size()));
 	DrawString(Game::GetScreenWidth() - kGuideOffsetX, Game::GetScreenHeight() - kGuideOffsetY,
 		isLast ? "A/B:閉じる  ←:前へ" : "A/→:次へ  ←:前へ  B:閉じる", white);
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
+}
+
+void TutorialScene::DrawMedia(const Page& page)
+{
+	//1つなら真ん中に大きく
+	if (page.media.size() < 2)
+	{
+		if (!page.media.empty())
+		{
+			DrawExtendGraph(kImageX, kImageY, kImageX + kImageW, kImageY + kImageH, page.media[0].handle, TRUE);
+		}
+		return;
+	}
+
+	//2つなら間をあけて横に並べる
+	const int totalW = kPairImageW * 2 + kPairImageGap;
+	const int left = (Game::kScreenWidth - totalW) / 2;
+	const int y = kImageY + (kImageH - kPairImageH) / 2;
+	for (int i = 0; i < 2; i++)
+	{
+		const int x = left + (kPairImageW + kPairImageGap) * i;
+		DrawExtendGraph(x, y, x + kPairImageW, y + kPairImageH, page.media[i].handle, TRUE);
+	}
 }

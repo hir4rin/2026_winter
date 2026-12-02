@@ -1,5 +1,6 @@
 #id,page,type,file,title,text
-#id:チュートリアルの名前(遷移表のeventParamと同じ) page:0から順番 type:Image/Movie file:data/Tutorial/からのパス text:説明(,は使えない)
+#id:チュートリアルの名前(遷移表のeventParamと同じ) page:0から順番 type:Image/Movie file:data/Tutorial/からのパス(type・fileは;で2つまで並べられる) text:説明(,は使えない)
 Move,0,Image,move_0.png,移動,左スティックで移動します。
-Move,1,Image,move_1.png,ダッシュ,移動中にRBを押し続けるとダッシュします。
-Attack,0,Image,attack_0.png,攻撃,Xで弱攻撃、Yで強攻撃を出します。
+Move,1,Movie,test_movie.mp4,ダッシュ,移動中にRBを押し続けるとダッシュします。
+Attack,0,Movie;Movie,attack_weak.mp4;attack_heavy.mp4,攻撃,Xで弱攻撃、Yで強攻撃。続けて押すと連続で斬ります。
+Attack,1,Movie,attack_charge.mp4,ため攻撃,Yを長押しして力をため、離すと強力な一撃を放ちます。

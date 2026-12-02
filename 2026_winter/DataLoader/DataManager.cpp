@@ -127,6 +127,7 @@ namespace
         TutorialText,
         TutorialColumnNum
     };
+    constexpr int kTutorialMediaMax = 2;//1ページに出せる画像・動画の数
 }
 
 void DataManager::LoadAll()
@@ -389,10 +390,18 @@ void DataManager::LoadTutorial()
         page.id = tokens[TutorialId];
         //page
         page.page = std::stoi(tokens[TutorialPage]);
-        //type
-        page.type = tokens[TutorialType];
-        //file
-        page.file = tokens[TutorialFile];
+        //type・file(;で2つまで)
+        page.types = Split(tokens[TutorialType], ';');
+        page.files = Split(tokens[TutorialFile], ';');
+        if (page.files.size() > kTutorialMediaMax)
+        {
+            page.files.resize(kTutorialMediaMax);
+        }
+        //typeが足りなければ1つ目と同じにする
+        while (page.types.size() < page.files.size())
+        {
+            page.types.push_back(page.types.front());
+        }
         //タイトル文字
         page.title = tokens[TutorialTitle];
         //text

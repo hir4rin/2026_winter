@@ -3251,3 +3251,23 @@
 - `ComboChain01.csv` のガードブレイクアタック0 のノックバックY 0 は仕様なので残した。
 - **自動テスト(`GBSTEAL_AUTO` / `GBSTEAL_SHOT` / `-gbsteal`)も一緒に無くなった**。欲しければ別のデバッグ機能として作り直す。
 - `[GBSteal]` の検索は0件。Debug・Release(x64)のビルドは通った。**手順4〜7の確かめ(ゲームでの操作)はまだ**。
+
+### 2026-12-02 チュートリアルの動画のページ(TutorialScene)
+- `Tutorial.csv` の type が `Movie` の行は動画として流す。`Page::isMovie`、`ChangePage(next)`(前のページの動画を `PauseMovieToGraph`、新しいページが動画なら `SeekMovieToGraph(0)` → `PlayMovieToGraph(DX_PLAYTYPE_LOOP)`)。最初のページはコンストラクタの最後で `ChangePage(0)`。読み込みは画像と同じ `LoadGraph`、描画は `DrawExtendGraph`、解放は `DeleteGraph` のまま。
+- テスト用の4秒の動画 `data/Tutorial/test_movie.mp4` / `test_movie.ogv`(ffmpeg の testsrc2、640x360・音なし)。`Move` の2ページ目を `test_movie.mp4` にしてある(本番の動画ができたら差し替える)。
+- 確認: Debug・Release のビルドは通った。一時コードで Move の2ページ目を開いて撮り、mp4 が流れて4秒で頭に戻ることを確認した(このPC)。ogv・ページを行き来したときの頭出し・ほかのPCでの mp4 は未確認。mp4 が映らないPCがあれば ogv にする。
+
+### 2026-12-02 チュートリアルの攻撃の動画(切り抜き)
+- ユーザーの録画 `Videos/画面録画/画面録画 2026-12-02 214816.mp4`(1282x752・30fps。ウィンドウの枠込みで、ゲームは `crop=1280:720:1:31`)から4本を切り抜いた。640x360・H.264・音なし(`ffmpeg -ss 開始 -to 終わり -an -vf "crop=1280:720:1:31,scale=640:360:flags=lanczos,format=yuv420p" -c:v libx264 -crf 20`)。
+  - `attack_weak.mp4` 1.5〜4.5秒(弱4段) / `attack_heavy.mp4` 9.85〜12.0秒(強3段) / `attack_charge.mp4` 32.2〜35.2秒(ため→2段の斬撃) / `attack_rise.mp4` 12.6〜14.4秒(X→Y の切り上げ)。
+  - 押した時刻は左下のボタン表示の光り方で割り出した(X の板は白く・Y の板は赤く光る)。
+- `Tutorial.csv` の `Attack` を画像1枚 → この動画4ページにした(`attack_0.png` は使わなくなった)。→ 同じ日に2ページに変えた(下の欄)
+- (同じ日に Attack を最初のチュートリアルにした。下の欄)
+
+### 2026-12-02 チュートリアルの1ページに画像・動画を2つ出す
+- `Tutorial.csv` の type・file を `;` で2つまで並べられる(例 `Movie;Movie,attack_weak.mp4;attack_heavy.mp4`)。3つ目からは読まない。type が足りなければ1つ目と同じ。
+  - `TutorialPageData::types / files`(vector)。`DataManager::LoadTutorial` で `Split(';')`(`kTutorialMediaMax` 2)。
+  - `TutorialScene::Page::media`(`Media` = handle・isMovie)。`ChangePage` は全部の動画を止める・頭から流す。`DrawMedia`: 1つなら今まで通り 640x360、2つなら 540x304 を間40で画面の真ん中に横並び(`kPairImage〜`)。見出し・説明・ページ数は今まで通り x=320(左へ寄せると後ろのHUDと重なった)。
+- `Attack` は2ページ: 1枚目 弱攻撃＋強攻撃の動画2つ、2枚目 ため攻撃。切り上げの動画(`attack_rise.mp4`)は今は使っていない。
+- **最初のチュートリアルを Attack にした**(`PhaseStage004.csv`(列車ステージ)の Start の eventParam を Move → Attack)。Move はどこからも出ない。
+- 確認: Debug・Release のビルドは通った。一時コードで列車ステージ(`-bench -stage=2`)で開いて撮り、2つ並びで両方流れること、ページを行き来して頭から流れ直すことを確認した(一時コードは消した)。実際に操作しての確認はまだ。
