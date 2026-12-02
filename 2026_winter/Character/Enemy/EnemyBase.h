@@ -299,7 +299,6 @@ public:
 	void EndGuardRim()const;
 	//ガードブレイク(EnemyGuardBreak の Enter で呼ぶ)//紫の閃光とガラス片を出し、ガードの光を止める
 	void StartGuardBreakEffect();
-	bool m_gbStealWeaponHidden = false;//[GBSteal] 武器を奪われて手に無い(試作)
 	bool GetIsExecuted()const { return m_isExecuted; }//確殺・暗殺が始まったかどうか//trueなら確殺・暗殺の対象にしない
 	bool GetIsPlayerFound()const { return m_isPlayerFound; }//プレイヤーを発見したかどうか//trueなら暗殺の対象にしない
 	void SetIsPlayerFound(bool isPlayerFound) { m_isPlayerFound = isPlayerFound; }
@@ -383,8 +382,8 @@ public:
 
 	//奪える武器//切り上げが当たったときに呼ぶ。奪えない敵は nullptr
 	virtual std::shared_ptr<StolenWeapon> CreateStolenWeapon() { return nullptr; }
-	//奪われた武器が当たった//結果(即死・ダメージ)は敵が決める
-	virtual void OnStolenWeaponHit() {}
+	//奪われた武器が当たった//結果(即死・ダメージ)は敵が決める//標準は雑魚なら即死・ボスは何もしない
+	virtual void OnStolenWeaponHit();
 
 	//奪われた武器が戻ってきたとき
 	virtual void OnStolenWeaponReturned(){}
@@ -395,6 +394,8 @@ public:
 	std::weak_ptr<EnemyBase> GetWeakPtr() { return GetSharedPtr(); }
 protected:
 	void ApplyPos()override;//座標の適用//
+
+	void DieByStolenWeapon();//奪った武器で死ぬ//血殺 → 地上はその場で・空中は落ちて着地で
 
 	//ここでやりたいこと
 	//・プレイヤーを追いかける
@@ -484,7 +485,6 @@ private:
 	void UpdateDebugLoopAttack();//Idleに戻ったら選んだ攻撃をもう一度出す
 
 protected:
-	friend class GuardBreakSteal;//[GBSteal]
 	std::shared_ptr<EnemyStateBase> m_currentState;
 	std::shared_ptr<EnemyStateBase> m_prevState;
 

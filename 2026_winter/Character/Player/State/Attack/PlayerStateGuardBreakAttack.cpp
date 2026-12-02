@@ -4,8 +4,6 @@
 #include "Main/System.h"
 #include "Character/Enemy/EnemyBase.h"
 #include "PlayerStateWeaponUse.h"
-#include "Battle/GuardBreakSteal.h"//[GBSteal]
-#include "PlayerStateGuardBreakSteal.h"//[GBSteal]
 
 namespace
 {
@@ -153,17 +151,6 @@ void PlayerStateGuardBreakAttack::UpdateUpAttack()
 		{
 			m_isToWeaponUse = true;//Exit で武器を返さない
 			player->ChangeState(std::make_shared<PlayerStateWeaponUse>(m_owner));
-			return;
-		}
-		player->m_anim.Update();
-		return;
-	}
-	//[GBSteal] 雑魚の武器を奪ったら、切り上げの後は自動で投げる・撃つ(ボスの投げ返しと同じ流れ)
-	if (GuardBreakSteal::GetInstance().HasTarget())
-	{
-		if (player->m_anim.GetAnimEndFlag())
-		{
-			player->ChangeState(std::make_shared<PlayerStateGuardBreakSteal>(m_owner));
 			return;
 		}
 		player->m_anim.Update();

@@ -1,6 +1,7 @@
 ﻿#include "EnemyGuard.h"
 #include "Main/System.h"
 #include "../../EnemyBase.h"
+#include "Character/Player/Player.h"//ComboIndex
 #include <format>
 
 
@@ -72,18 +73,37 @@ std::string EnemyGuard::GetDebugInfo() const
 		owner->m_guardInfo.GurardGauge, owner->m_status.parryGauge, owner->m_guardInfo.GuardTimer, owner->m_status.guardTime);
 }
 
-void EnemyGuard::OnGuardHit()
+GuardHitResult EnemyGuard::OnGuardHit()
 {
 	//アニメーションを変更する処理//これが終わった後また戻さないといけない
 	auto owner = m_owner.lock();
-	if (!owner)return;
+	if (!owner)return GuardHitResult::Blocked;
 
-	//強攻撃を喰らったらガードブレイク
-	if (owner->m_attackData.attackType == AttackType::heavyAttack)
+	const auto& data = owner->m_attackData;
+	const bool isSkillLight = data.attackType == AttackType::SkillLightAttack;
+
+	//溜め攻撃・スキル強の打ち上げ・スキル弱の各段の最後の一撃でガードブレイク
+	const bool isBreak = data.attackType == AttackType::ChargeAttack ||
+		data.comboIndex == ComboIndex::SkillAttack0 ||
+		(isSkillLight && data.isLastHit);
+	if (isBreak)
 	{
 		owner->m_guardInfo.GurardGauge = 0.0f;//一旦ここ(毎回リセットしたくなったらExitでする
 		owner->ChangeState(CreateGuardBreakState());
-		return;
+		return GuardHitResult::Blocked;
+	}
+
+	//スキル弱の途中の当たりはダメージだけ入れてガードのまま
+	if (isSkillLight)
+	{
+		owner->m_anim.ChangeAnim(owner->GetAnimName("BlockHit"), true, 0.5f * owner->GetAnimSpeed("BlockHit"));
+		return GuardHitResult::DamageOnly;
+	}
+
+	//スキル強・必殺技はガードを無視する
+	if (data.attackType == AttackType::SkillHeavyAttack || data.attackType == AttackType::UltAttack)
+	{
+		return GuardHitResult::Damage;
 	}
 
 
@@ -95,11 +115,11 @@ void EnemyGuard::OnGuardHit()
 	{
 		owner->m_guardInfo.GurardGauge = 0.0f;//一旦ここ(毎回リセットしたくなったらExitでする
 		owner->ChangeState(std::make_shared<EnemyParry>(owner));
-		return;
+		return GuardHitResult::Blocked;
 	}
 
 	owner->m_anim.ChangeAnim(owner->GetAnimName("BlockHit"), true, 0.5f * owner->GetAnimSpeed("BlockHit"));
-
+	return GuardHitResult::Blocked;
 }
 
 std::shared_ptr<EnemyStateBase> EnemyGuard::CreateGuardBreakState()

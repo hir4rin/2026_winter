@@ -3,6 +3,13 @@
 #include "Character/Enemy/EnemyBase.h"
 #include "Camera/CameraManager.h"
 #include "Camera/CameraState/CameraStateBase.h"
+#include "Main/System.h"
+#include "Battle/BattleManager.h"
+
+namespace
+{
+	constexpr int kTimeout = 150;//当たらなかったとき(実フレーム)
+}
 
 PlayerStateWeaponUse::PlayerStateWeaponUse(std::weak_ptr<Player> player) :
 	PlayerState(player)
@@ -39,9 +46,14 @@ void PlayerStateWeaponUse::Enter()
 	//TODO: アニメ(m_profile.animName / animSpeed / startFrame)
 	
 	//comboIndex があれば ComboChain の行のアニメ(CSV で替えたら一緒に替わる)
-	std::string animName = m_profile.animName;
-	float blendFrame = -1.0f;
-	if (m_profile.comboIndex >= 0)
+	//無ければアニメCSVの key(RPG7 の AirBazookaFire など)
+	std::string animName;
+	float blendFrame = m_profile.blendFrame;
+	if (m_profile.comboIndex < 0)
+	{
+		animName = player->GetAnimName(m_profile.animName);
+	}
+	else
 	{
 		const ComboNode& node = player->m_comboChain[m_profile.comboIndex];
 		animName = node.animName;
@@ -88,7 +100,25 @@ void PlayerStateWeaponUse::Update()
 		m_isUsed = true;
 	}
 	//TODO: m_profile.endFrame を越えたら Fall
-	if (player->m_anim.GetNowAnimFrame() >= m_profile.endFrame)
+	++m_realFrame;
+	bool isEnd = player->m_anim.GetNowAnimFrame() >= m_profile.endFrame;
+	if (m_profile.afterKillFrame >= 0)
+	{
+		//血殺が始まったら、終わるまで演出のカメラのまま待つ
+		if (m_isUsed && m_afterKill < 0 && System::GetInstance().GetBattleMgr()->GetIsUltimating()) m_afterKill = 0;
+		if (m_afterKill >= 0)
+		{
+			++m_afterKill;
+			isEnd = m_afterKill >= m_profile.afterKillFrame;
+		}
+		else
+		{
+			//まだ飛んでいる間は待つ
+			isEnd = isEnd && (!weapon || weapon->IsFinished());
+		}
+		if (m_realFrame >= kTimeout) isEnd = true;
+	}
+	if (isEnd)
 	{
 		player->ChangeState(std::make_shared<PlayerStateFall>(player));
 		return;

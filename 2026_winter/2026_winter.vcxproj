@@ -258,8 +258,6 @@
     <ClCompile Include="Character\Player\StolenWeapon\SwordmanSwordWeapon.cpp" />
     <ClCompile Include="Character\Player\StolenWeapon\KingmechGatlingWeapon.cpp" />
     <ClCompile Include="Character\Player\StolenWeapon\BazookaRPG7Weapon.cpp" />
-    <ClCompile Include="Character\Player\State\Attack\PlayerStateGuardBreakSteal.cpp" />
-    <ClCompile Include="Battle\GuardBreakSteal.cpp" />
     <ClCompile Include="Camera\CameraState\GuardBreakCamera.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\State\BossArmDetached.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\State\BossArmReturn.cpp" />
@@ -498,8 +496,6 @@
     <ClInclude Include="Character\Player\StolenWeapon\SwordmanSwordWeapon.h" />
     <ClInclude Include="Character\Player\StolenWeapon\KingmechGatlingWeapon.h" />
     <ClInclude Include="Character\Player\StolenWeapon\BazookaRPG7Weapon.h" />
-    <ClInclude Include="Character\Player\State\Attack\PlayerStateGuardBreakSteal.h" />
-    <ClInclude Include="Battle\GuardBreakSteal.h" />
     <ClInclude Include="Camera\CameraState\GuardBreakCamera.h" />
     <ClInclude Include="Character\Enemy\BossPirate\State\BossArmDetached.h" />
     <ClInclude Include="Character\Enemy\BossPirate\State\BossArmReturn.h" />

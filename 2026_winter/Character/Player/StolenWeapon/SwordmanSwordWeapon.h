@@ -13,6 +13,8 @@ public:
 	const UseWeaponProfile& GetUseProfile() const override;
 
 protected:
+	void UpdateDetach() override;
+	void UpdateToHand() override;
 	void OnUse() override;
 	void UpdateUsed() override;
 

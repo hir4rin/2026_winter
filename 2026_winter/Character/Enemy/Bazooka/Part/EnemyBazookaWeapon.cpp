@@ -90,3 +90,9 @@ Vector3 EnemyBazookaWeapon::GetMuzzlePos() const
 	if (m_modelHandle < 0 || m_muzzleFrame < 0)return Vector3();
 	return Vector3::FromDxLibVector(MV1GetFramePosition(m_modelHandle, m_muzzleFrame));
 }
+
+MATRIX EnemyBazookaWeapon::GetMatrix() const
+{
+	if (m_modelHandle < 0)return MGetIdent();
+	return MV1GetMatrix(m_modelHandle);
+}

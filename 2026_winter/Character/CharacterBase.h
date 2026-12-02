@@ -59,6 +59,7 @@ public:
 		int comboIndex = -1;//コンボの段数
 		bool isCameraShake = false;//当たったときにカメラを揺らすか
 		ShakePower shakePower = ShakePower::Low;//揺れの強さ
+		bool isStolenWeapon = false;//奪った武器の攻撃//当たった敵は OnStolenWeaponHit
 	};
 
 	//被ダメ情報

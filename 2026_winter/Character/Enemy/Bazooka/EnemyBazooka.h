@@ -27,6 +27,10 @@ public:
     bool UseAttackCol()const override;//ミサイルの攻撃のときは近接の判定を出さない
     void OnAttackFire()override;//ミサイルの攻撃のときだけ撃つ
     std::vector<std::shared_ptr<EnemyBazookaMissile>> TakeFiredMissiles()override;
+
+    //奪える武器(RPG7)//当たったときは EnemyBase::OnStolenWeaponHit(即死)のまま
+    std::shared_ptr<StolenWeapon> CreateStolenWeapon() override;
+    void OnStolenWeaponReturned() override;
 private:
     void SetUpBreakLeftArm();
     void SetUpBreakHead();
@@ -37,6 +41,7 @@ private:
     int m_headModelHandle = -1;//部位破壊で落ちる頭(ヘルメット)のモデル
     bool m_isBreakLeftArm = false;//左腕を部位破壊したか
     bool m_isBreakHead = false;//頭を部位破壊したか
+    bool m_isWeaponStolen = false;//RPG7を奪われているか(描かない)
 
     bool m_wasReloadPressed = false;//前のフレームにF8を押していたか//デバッグ用の攻撃データ読み込み直しを押した瞬間だけ行うため
 

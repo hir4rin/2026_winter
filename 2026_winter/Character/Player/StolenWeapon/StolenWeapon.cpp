@@ -103,6 +103,20 @@ void StolenWeapon::UpdateDetach()
 		ChangePhase(Phase::ToHand);
 	}
 }
+void StolenWeapon::UpdateSpin(float speed)
+{
+	m_spinAngle += speed * System::GetInstance().GetTimeScale();
+}
+
+MATRIX StolenWeapon::CalcSpinMatrix(const MATRIX& baseRot, const VECTOR& axis, const VECTOR& center) const
+{
+	MATRIX mat = MGetTranslate(VScale(center, -1.0f));
+	mat = MMult(mat, MGetRotAxis(axis, m_spinAngle));
+	mat = MMult(mat, MGetTranslate(center));
+	mat = MMult(mat, baseRot);
+	return MMult(mat, MGetTranslate(m_pos.ToDxLibVector()));
+}
+
 Vector3 StolenWeapon::GetHandPos()const
 {
 	return GetPlayerFramePos(kHandFrameName);

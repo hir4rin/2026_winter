@@ -32,9 +32,11 @@ namespace
 	constexpr float kExplodePower = 30.0f;//爆発の攻撃力
 }
 
-EnemyBazookaMissile::EnemyBazookaMissile(std::weak_ptr<CharacterBase> owner, const Vector3& startPos, const Vector3& targetPos)
+EnemyBazookaMissile::EnemyBazookaMissile(std::weak_ptr<CharacterBase> owner, const Vector3& startPos, const Vector3& targetPos,
+	Collider::Faction faction)
 {
 	m_owner = owner;
+	m_faction = faction;
 	m_startPos = startPos;
 	m_targetPos = targetPos;
 	m_pos = startPos;
@@ -72,10 +74,14 @@ EnemyBazookaMissile::~EnemyBazookaMissile()
 
 void EnemyBazookaMissile::Init()
 {
-	m_warningEffect = EffectManager::GetInstance().Play(AsyncData::KingmechMissileWarningEffect, m_targetPos, 0.0f, kEffectScale);
+	//予告の円は敵が撃つときだけ(プレイヤーをよけさせるための物)
+	if (m_faction == Collider::Faction::Enemy)
+	{
+		m_warningEffect = EffectManager::GetInstance().Play(AsyncData::KingmechMissileWarningEffect, m_targetPos, 0.0f, kEffectScale);
 
-	//ミサイル着弾までの割合に調整
-	SetSpeedPlayingEffekseer3DEffect(m_warningEffect, kWarningTime / (m_distance / kSpeed));
+		//ミサイル着弾までの割合に調整
+		SetSpeedPlayingEffekseer3DEffect(m_warningEffect, kWarningTime / (m_distance / kSpeed));
+	}
 
 	//弾のエフェクト
 	m_flyEffect = EffectManager::GetInstance().Play(AsyncData::EnemyBazookaMissileEffect, m_pos, 0.0f, kEffectScale);
@@ -85,7 +91,7 @@ void EnemyBazookaMissile::Init()
 	m_flyCol = std::make_shared<EnemyBazookaMissileCol>();
 	m_flyCol->ColInit({ .pos = m_pos, .offset = Vector3(0,0,0),
 		.shape = std::make_unique<SphereShape>(kFlyColRadius),
-		.tag = {Collider::Faction::Enemy, Collider::ColRole::None},
+		.tag = {m_faction, Collider::ColRole::None},
 		.isActive = true, .isTrigger = true });
 	m_flyCol->SetPos(m_pos);
 }
@@ -182,7 +188,7 @@ void EnemyBazookaMissile::Explode(const Vector3& pos)
 	m_timer = 0.0f;
 	m_pos = pos;
 	//予告の円を止める
-	StopEffekseer3DEffect(m_warningEffect);
+	if (m_warningEffect >= 0)StopEffekseer3DEffect(m_warningEffect);
 	m_warningEffect = -1;
 
 	//弾を消す//煙は消えるまで残す
@@ -209,13 +215,14 @@ void EnemyBazookaMissile::CreateExplodeCol()
 		.kAttackColOffset = 0.0f,
 		.isKirimomi = true
 	};
+	data.isStolenWeapon = m_faction == Collider::Faction::Player;
 
 	m_attackCol = std::make_shared<FixedAttackCol>(m_owner, data, m_pos);
 	m_attackCol->ColInit({
 		.pos = m_pos,
 		.offset = Vector3(0, 0, 0),
 		.shape = std::make_unique<SphereShape>(kExplodeRadius),
-		.tag = { Collider::Faction::Enemy, Collider::ColRole::Attack },
+		.tag = { m_faction, Collider::ColRole::Attack },
 		.isActive = true,
 		.isTrigger = true,
 		.lifeTime = kExplodeTime

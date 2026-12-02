@@ -190,7 +190,9 @@ void EnemyGunner::Update()
 
 void EnemyGunner::Draw()
 {
+	EndGuardRim();//武器はガードの光をかけない
 	m_weapon->Draw();//武器
+	BeginGuardRim();
 	ModelShaderManager::GetInstance().DrawModel(m_modelHandle);//血殺中は黒く描く
 	//部位破壊したパーツの描画
 	if (m_isBreakLeftArm) m_leftArmPart->Draw();

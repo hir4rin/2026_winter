@@ -33,7 +33,12 @@ void EnemyGuardBreak::Enter()
 	//プレイヤーに通知
 	if (auto player = owner->m_player.lock())
 	{
-		player->RequestGuardBreakChance(owner);
+		//もし必殺技中ならこれをしない
+		if (!player->GetIsUltimating())
+		{
+			player->RequestGuardBreakChance(owner);
+
+		}
 	}
 }
 

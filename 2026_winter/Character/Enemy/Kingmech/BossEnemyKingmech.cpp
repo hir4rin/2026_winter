@@ -731,26 +731,17 @@ void BossEnemyKingmech::OnDamage(Collider& other, AttackData& data)
 		}
 	}
 
-	//ガード中なら
-	if (std::dynamic_pointer_cast<EnemyGuard>(m_currentState))
+	//ガード中なら//弾く・割る・ダメージだけ・そのままダメージをガードのステートが決める
+	bool isGuardDamageOnly = false;
+	if (auto guard = std::dynamic_pointer_cast<EnemyGuard>(m_currentState))
 	{
-		//もし、スキル攻撃や必殺技が当たったらそのままダメージ処理へ進む
-		if (data.attackType == AttackType::SkillHeavyAttack || data.attackType == AttackType::SkillLightAttack || data.attackType == AttackType::UltAttack)
-		{
-			//そのままダメージ処理
-		}
-		//それらと違うなら
-		else
-		{
-			auto currentState = std::dynamic_pointer_cast<EnemyGuard>(m_currentState);
-			//ガードしているときにHit
-			currentState->OnGuardHit();
-			return;
-		}
+		const GuardHitResult result = guard->OnGuardHit();
+		if (result == GuardHitResult::Blocked)return;
+		isGuardDamageOnly = result == GuardHitResult::DamageOnly;
 	}
 
-	//被弾したら、ここから数段は確定ヒット
-	if (!isForceHit && m_forceHitCount <= 0)
+	//被弾したら、ここから数段は確定ヒット//ガードのままの当たりでは入れない
+	if (!isGuardDamageOnly && !isForceHit && m_forceHitCount <= 0)
 	{
 		m_forceHitCount = m_status.forceHitCount;
 	}
@@ -790,6 +781,9 @@ void BossEnemyKingmech::OnDamage(Collider& other, AttackData& data)
 		StartFinisher();
 		return;
 	}
+
+	//ガードのままの当たりはステートを変えない
+	if (isGuardDamageOnly)return;
 
 	//ガードブレイク中ならヒットステートじゃなくてガードステートのまま
 	//ガードブレイク攻撃の時はしっかり移行させる

@@ -42,7 +42,6 @@
 #include "Camera/CameraState/PlayerStartMovieCamera/PlayerStartMovieCutCamera.h"
 #include "Camera/CameraState/PlayerStartMovieCamera/PlayerStartMovieLandCamera.h"
 #include "imgui.h"
-#include "Battle/GuardBreakSteal.h"//[GBSteal]
 
 namespace
 {
@@ -104,7 +103,6 @@ SceneMain::SceneMain(SceneController& controller, StageType stageType, std::opti
 
 SceneMain::~SceneMain()
 {
-	GuardBreakSteal::GetInstance().Terminate();//[GBSteal]
 	//プレイヤー・ステージのコライダーをマネージャーから外してからモデルを解放する
 	CollisionManager::GetInstance().Terminate();
 	//ステージのモデルを消す前に血の準備を片付ける
@@ -245,7 +243,6 @@ void SceneMain::Init()
 	//インゲーム用のUIを生成する(プレイヤーなどを参照するUIがあるので最後に行う)
 	m_uiManager = std::make_unique<UIManager>();
 	m_uiManager->InGameInit(m_cameraManager, m_player, m_enemyManager);
-	GuardBreakSteal::GetInstance().Init(m_player, m_enemyManager);//[GBSteal]
 }
 
 void SceneMain::Update()
@@ -355,7 +352,6 @@ void SceneMain::NormalUpdate()
 	m_player->Update(*m_camera);
 	FrameProfiler::GetInstance().Mark("Upd:Player");
 	m_enemyManager->Update();
-	GuardBreakSteal::GetInstance().Update();//[GBSteal]
 	if (m_training) m_training->Update();
 	m_phaseManager->Update();
 	m_checkpointManager->Update();
@@ -573,7 +569,6 @@ void SceneMain::NormalDraw()
 
 	m_player->Draw();
 	//奪った武器はエフェクトより前に描く(後だとEffekseerの描画の状態が残ってテクスチャが白くなる)
-	GuardBreakSteal::GetInstance().Draw();//[GBSteal]
 	FrameProfiler::GetInstance().Mark("Draw:Player");
 
 	//DxLibのカメラ設定をEffekseerに反映してからエフェクトを描画する

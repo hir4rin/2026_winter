@@ -20,5 +20,7 @@ private:
 	std::weak_ptr<StolenWeapon> m_weapon;//持ち主はプレイヤー
 	UseWeaponProfile m_profile;//Enter で武器から写す
 	bool m_isUsed = false;//Use() を呼んだか
+	int m_afterKill = -1;//血殺が始まってからの実フレーム(-1は始まっていない)
+	int m_realFrame = 0;//入ってからの実フレーム(当たらなかったとき用)
 	CameraStateBase::Type m_cameraType = CameraStateBase::Type::None;
 };

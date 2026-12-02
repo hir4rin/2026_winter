@@ -50,10 +50,8 @@ void KingmechGatlingWeapon::Draw()
 	if (m_modelHandle < 0)return;
 	if (m_phase == Phase::Finished)return;
 
-	//回転 → 切れた瞬間の向き → 位置
-	MATRIX mat = MMult(MGetRotAxis(kSpinAxis, m_spinAngle), m_baseRot);
-	mat = MMult(mat, MGetTranslate(m_pos.ToDxLibVector()));
-	MV1SetMatrix(m_modelHandle, mat);
+	//回転 → 切れた瞬間の向き → 位置//原点がガトリングの真ん中
+	MV1SetMatrix(m_modelHandle, CalcSpinMatrix(m_baseRot, kSpinAxis, VGet(0.0f, 0.0f, 0.0f)));
 	ModelShaderManager::GetInstance().DrawModel(m_modelHandle);
 }
 
@@ -83,18 +81,18 @@ void KingmechGatlingWeapon::ReturnToOwner()
 void KingmechGatlingWeapon::UpdateDetach()
 {
 	StolenWeapon::UpdateDetach();
-	AddSpin(kCutSpinSpeed);
+	UpdateSpin(kCutSpinSpeed);
 }
 
 void KingmechGatlingWeapon::UpdateToHand()
 {
 	StolenWeapon::UpdateToHand();
-	AddSpin(kCutSpinSpeed);
+	UpdateSpin(kCutSpinSpeed);
 }
 
 void KingmechGatlingWeapon::UpdateHeld()
 {
-	AddSpin(kHoldSpinSpeed);
+	UpdateSpin(kHoldSpinSpeed);
 }
 
 void KingmechGatlingWeapon::OnUse()
@@ -110,7 +108,7 @@ void KingmechGatlingWeapon::UpdateUsed()
 		ChangePhase(Phase::Finished);
 		return;
 	}
-	AddSpin(kThrowSpinSpeed);
+	UpdateSpin(kThrowSpinSpeed);
 
 	//ボスへまっすぐ(動いても追いかける)
 	const Vector3 toTarget = GetTargetPos() - m_pos;
@@ -122,11 +120,6 @@ void KingmechGatlingWeapon::UpdateUsed()
 		return;
 	}
 	m_pos += toTarget.Normalize() * (kThrowSpeed * System::GetInstance().GetTimeScale());
-}
-
-void KingmechGatlingWeapon::AddSpin(float speed)
-{
-	m_spinAngle += speed * System::GetInstance().GetTimeScale();
 }
 
 Vector3 KingmechGatlingWeapon::GetTargetPos()const

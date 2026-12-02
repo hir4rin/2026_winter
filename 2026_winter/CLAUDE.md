@@ -3208,3 +3208,46 @@
 - 入口: `EnemyBase::OnDamage` の最初のほう(`[GBSteal]` の前)で、`GuardBreakAttack1` が当たり `CreateStolenWeapon()` が武器を返したら、ダメージ(HP1は残す)・血しぶき → `player->ReceiveStolenWeapon` → return。**剣兵はここで return するので試作(`GuardBreakSteal::OnUpperHit`)には行かない**。バズーカ兵はまだ試作のまま。
 - Debug・Release x64 のビルドは通った。**ゲームでの確認はまだ**(トレーニングで剣兵を割る → 左手に剣 → 投げて刺さって血殺、剣兵のステートが EnemyWeaponStolen、Held の剣の向き、外れた瞬間の剣の位置)。
 - 次は手順7(バズーカ兵)。ユーザーは手順6のコードを読む。
+
+### 2026-12-02 奪える武器(本番)手順7 バズーカ兵(Claude が書いた)
+- 弾は `EnemyBazookaMissile` を使い回す。コンストラクタの最後に `Collider::Faction faction`(省略で Enemy)。Player のときは: 地面の予告の円を出さない、飛んでいる判定・爆発の判定の陣営が Player、爆発の `AttackData::isStolenWeapon = true`(足した)。敵の弾の動きは今まで通り。
+- `EnemyBazookaMissileCol::OnCollision`: 自分の陣営が Player なら、敵・ボスのやられ判定(Hit)に触れたら爆発。
+- `EnemyBase::OnDamage`: 切り上げの奪う処理のすぐ後で、`data.isStolenWeapon` なら `OnStolenWeaponHit()` → return。
+- **`EnemyBase::OnStolenWeaponHit` の標準を「雑魚なら `DieByStolenWeapon()`、ボスは何もしない」にした**(ノートは各敵の override。剣兵と同じ中身になったのでまとめた)。`DieByStolenWeapon`(protected): 血殺(40F・スロー0.3を30F・カメラそのまま。もう血殺中なら出し直さない)→ HP0・やられ判定を切る → 地上は `EnemyDie`、空中は `m_isDieOut` で `EnemyHitDrop`(下へ14)。2回目からは何もしない(RPG7 は何発も当たる)。定数は EnemyBase.cpp 先頭の `kStolen〜`。**剣兵の `OnStolenWeaponHit` の override と定数は消した**(同じ動き)。ガンナーなど奪えない雑魚も、爆発に巻き込まれたら即死する。
+- `BazookaRPG7Weapon`: コンストラクタに `detachMat`(敵の RPG7 の今の行列。`EnemyBazookaWeapon::GetMatrix` を足した)。Detach / ToHand は外れた向きのまま、Held は左肩に担ぐ(試作の形)。`OnUse` で発射口(`VGet(0,9,70)`)から奪った敵の胸へ5発(少しずつずらす)。まわりの敵は爆発の範囲(190)・飛んでいる判定に触れたら巻き込まれる(試作の PickTargets のような狙い分けはしていない)。`UpdateUsed` で弾を回し、全部終わって40F たったら Finished。撃ってから40F(アニメの終わり)は肩に担いだまま描く。
+- `GetUseProfile`: `animName = "AirBazookaFire"`(アニメCSVの key)、0.6倍、4Fから、14Fで撃つ、38Fで落下、ブレンド6、カメラ `GuardBreakCamera`。`UseWeaponProfile` に `blendFrame` を足し、`PlayerStateWeaponUse` は comboIndex が -1 なら `player->GetAnimName(animName)` で流す。
+- `EnemyBazooka`: `m_isWeaponStolen`(Draw で RPG7 を描かない)、`CreateStolenWeapon`(行列を取る → 隠す → `EnemyWeaponStolen`)、`OnStolenWeaponReturned`(出す → `NextAfterRecover`)。**バズーカ兵も EnemyBase::OnDamage で return するので、試作(`GuardBreakSteal::OnUpperHit`)には行かなくなった**。
+- 確認: Debug x64 のビルドは通った。`GBSTEAL_AUTO=baz` の自動テストで、切り上げで RPG7 が外れる → 左肩に担ぐ → 撃つ → 血殺 → バズーカ兵が `EnemyDie` を画面とログで確認した。**まわりの剣兵が巻き込まれたか、切り上げの途中で被弾したとき・実際の操作はまだ見ていない**。
+- 次は手順8(試作を消す)。
+
+### 2026-12-02 剣のガードブレイクの血殺でカメラが上に傾く件
+- 原因: 新しい `PlayerStateWeaponUse` はアニメの `endFrame`(剣は22F)で落下に移る。剣は約9Fで刺さるので、血殺が始まって実フレームで約2F後にステートが終わり、カメラが `PlayerFollowCamera` に戻っていた。`PlayerFollowCamera::Enter` は縦の角度を π/10 に戻すので、見下ろしていたカメラが血殺の最中に起き上がって見えた(試作 `PlayerStateGuardBreakSteal` は血殺から実フレーム45Fは待っていた)。
+- `UseWeaponProfile::afterKillFrame`(-1 なら今まで通り endFrame で落ちる)。0以上なら、使った後に血殺(`GetIsUltimating`)が始まってから実フレームでその数だけ待って落ちる。血殺が始まる前は、endFrame を過ぎても武器が飛んでいる間は待つ。当たらなかったときは入ってから実フレーム150F(`kTimeout`)で落ちる。
+- 剣だけ 45(試作と同じ)。RPG7・ガトリングは -1 のまま。
+- Debug(x64)でビルドは通った。**ゲームでの確認はまだ**。
+- (追記)**バズーカでまわりの敵も狙うようにした**(ユーザーの案)。
+  - `StolenWeapon` に `std::weak_ptr<EnemyManager> m_enemyManager` と `Init(enemyManager)`。武器を作るのは敵で、敵は EnemyManager を持っていないので、**`Player::ReceiveStolenWeapon` で `Init(m_enemyManager)` を呼ぶ**(コンストラクタでは渡さない)。
+  - `BazookaRPG7Weapon::PickTargets`: [0]=奪った敵、その後に奪った敵から1500以内の敵を近い順に3体まで(死んでいる・処刑中・ボスは除く)。1体に1発ずつ撃ち、5発に足りない分は奪った敵へ(狙うのは最大4体なのでいつも5発)。値は .cpp 先頭の `kNeighborRange` / `kNeighborNum` / `kMissileNum`(最低の数)。
+  - 自動テスト(`GBSTEAL_AUTO=baz`、バズーカ兵の左右に剣兵2体)で、3体とも倒れるのを画面で確認した。剣は1体だけのまま(巻き込みは後で決める。案は刺さった所で衝撃波)。
+
+### 2026-12-02 奪った武器を手に取るまで回す(UpdateSpin)
+- `StolenWeapon` に `UpdateSpin(速さ)`(`m_spinAngle` を 速さ×タイムスケール 進める)と `CalcSpinMatrix(向き, 軸, 中心)`(中心で回す → 向き → `m_pos`。軸・中心はモデルの空間)。Kingmech の `AddSpin` / `m_spinAngle` はこれに置き換えた(動きは同じ)。
+- 剣・RPG7 も `UpdateDetach` / `UpdateToHand` で回す(前は外れた瞬間の向きのまま動いていた)。軸はどちらもモデルの X(縦に回る)。剣は 0.4/F・中心 `kSwordCenter`、RPG7 は 0.3/F・中心 `kRPG7Center`(RPG7.x の頂点の範囲の真ん中 0,1.1,-13.6)。
+- 手に取った瞬間(Held)は今まで通り持つ形へ一気に切り替わる。
+- Debug x64 のビルドは通った(出力は scratchpad)。**ゲームでの確認はまだ**(回る向き・速さ、手に取る瞬間の切り替わり)。
+
+### 2026-12-02 ガードブレイクを溜め攻撃・スキルで割るようにした(A案)
+- 強攻撃ではもう割れない(弱攻撃と同じくゲージ → 満タンで弾く)。割れるのは: 溜め攻撃の2発目(`AttackType::ChargeAttack` = 8、`ComboChain01.csv` のチャージ攻撃2の attackType を 8 に)・スキル強の Skill0(`comboIndex == SkillAttack0`)・スキル弱の各段の最後の一撃(`SkillLightAttack && isLastHit`。1段目なら22F)。
+- `EnemyGuard::OnGuardHit` が `GuardHitResult`(Blocked = ここで終わる / DamageOnly = ダメージだけでガードのまま / Damage = 今まで通り)を返す。スキル弱の途中の当たりは DamageOnly(BlockHit のアニメ、確定ヒットは入れない)、スキル強(Skill0 以外)・必殺技は Damage。
+- OnDamage(EnemyBase・海賊R0・R1・Kingmech): ガード中は必ず OnGuardHit を呼び、Blocked なら return、DamageOnly なら HP・血・死ぬ処理まで通してステートの切り替えの前で return。
+- `Player::UpdateGuardBreakChance`: 溜め攻撃・スキル攻撃のステート中でもチャンスに入る(スキルは途中で止まる)。
+- (変更)溜め攻撃は**1発目で割る**: `ComboChain01.csv` のチャージ攻撃1・2とも attackType 8。1発目が強攻撃(攻撃力100)のままだと parryGauge 100 に1回で届いて弾かれていた。
+- 割った一撃にはダメージが入らない。ガード中の敵にはスキル弱の1段目(22F)でほぼ割れる。ガードの時間切れ(guardTime)は DamageOnly でも戻していない。
+- Debug x64 のビルドは通った。**ゲームでの確認はまだ**。
+
+### 2026-12-02 奪える武器(本番)手順8 試作を消した(Claude が書いた)
+- 消したファイル: `Battle/GuardBreakSteal.h/.cpp`、`Character/Player/State/Attack/PlayerStateGuardBreakSteal.h/.cpp`(vcxproj/filters からも)。`Camera/CameraState/GuardBreakCamera` は本番で使うので残した。
+- 消した差し込み: `EnemyBase.cpp` の include と `OnUpperHit`、`EnemyBase.h` の `m_gbStealWeaponHidden`・friend、`PlayerStateGuardBreakAttack.cpp` の include と「試作の武器を奪っていたら PlayerStateGuardBreakSteal へ」の if、`Player.h` の friend 2つ、`Player.cpp` の include と落下の除外の `PlayerStateGuardBreakSteal`、`SceneMain.cpp`(include・Init・Update・Draw・デストラクタ)、`EnemyBazooka::Draw` の `m_gbStealWeaponHidden`、`Application.cpp` の `-gbsteal`。
+- `ComboChain01.csv` のガードブレイクアタック0 のノックバックY 0 は仕様なので残した。
+- **自動テスト(`GBSTEAL_AUTO` / `GBSTEAL_SHOT` / `-gbsteal`)も一緒に無くなった**。欲しければ別のデバッグ機能として作り直す。
+- `[GBSteal]` の検索は0件。Debug・Release(x64)のビルドは通った。**手順4〜7の確かめ(ゲームでの操作)はまだ**。

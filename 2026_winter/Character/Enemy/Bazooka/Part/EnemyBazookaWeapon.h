@@ -17,6 +17,7 @@ public:
 
 	void SetOpacity(float rate);//本体と一緒に消えるように不透明度を設定する
 	Vector3 GetMuzzlePos()const;//弾頭の先のワールド座標//ミサイルの発射位置
+	MATRIX GetMatrix()const;//今の行列//奪われた瞬間の位置・向き
 
 private:
 	std::weak_ptr<EnemyBazooka> m_owner;//持ち主のバズーカ兵

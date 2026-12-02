@@ -567,8 +567,6 @@ private:
 	friend class PlayerStateChargeAttack;
 	friend class PlayerStateBossFinisher;
 	friend class PlayerStateWeaponUse;
-	friend class PlayerStateGuardBreakSteal;//[GBSteal]
-	friend class GuardBreakSteal;//[GBSteal]
 	//武器
 	friend class PlayerWeapon;
 

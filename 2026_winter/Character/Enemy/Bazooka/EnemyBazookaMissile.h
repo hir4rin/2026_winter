@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include "Math/Vector3.h"
+#include "Collision/Collider.h"
 #include <memory>
 
 class CharacterBase;
@@ -18,7 +19,9 @@ public:
 		Finished,//終わり//一覧から消してもらう
 	};
 
-	EnemyBazookaMissile(std::weak_ptr<CharacterBase> owner, const Vector3& startPos, const Vector3& targetPos);
+	//faction: Player なら奪ったRPG7の弾(敵に当たる・予告の円は出さない)
+	EnemyBazookaMissile(std::weak_ptr<CharacterBase> owner, const Vector3& startPos, const Vector3& targetPos,
+		Collider::Faction faction = Collider::Faction::Enemy);
 	~EnemyBazookaMissile();
 
 	void Init();
@@ -33,7 +36,8 @@ private:
 	void CreateExplodeCol();//爆発の攻撃判定を出す
 
 private:
-	std::weak_ptr<CharacterBase> m_owner;//撃った敵//攻撃判定の持ち主
+	std::weak_ptr<CharacterBase> m_owner;//撃った人//攻撃判定の持ち主
+	Collider::Faction m_faction = Collider::Faction::Enemy;//撃った側の陣営
 	std::shared_ptr<EnemyBazookaMissileCol> m_flyCol;//飛んでいる間の判定//触れたら爆発
 	std::shared_ptr<FixedAttackCol> m_attackCol;//爆発の攻撃判定//CollisionManagerはweak_ptrで持つのでここで持つ
 	Phase m_phase = Phase::Fly;

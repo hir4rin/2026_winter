@@ -9,6 +9,8 @@ namespace
 	const Vector3 kChestOffset = Vector3(0.0f, 100.0f, 0.0f);//敵の胸の高さ
 	constexpr float kThrowTime = 9.0f;//届くまで(試作と同じ)
 	constexpr float kSpinSpeed = 1.1f;//1Fに回す角度(ラジアン)
+	constexpr float kDetachSpinSpeed = 0.4f;//跳ね上がり・手へ寄る間
+	const VECTOR kDetachSpinAxis = VGet(1.0f, 0.0f, 0.0f);//縦に回す(モデルの空間)
 
 	const VECTOR kSwordCenter = VGet(-6.104f, -0.666f, -30.365f);//剣の真ん中(回す中心)
 	const VECTOR kBladeDir = VGet(0.0f, 0.0f, -1.0f);//モデルの刃の向き
@@ -22,6 +24,7 @@ namespace
 	constexpr float kThrowAnimSpeed = 0.5f;//ボスは0.3//雑魚は落ちるのが早いので速めに
 	constexpr float kThrowFrame = 17.2f;
 	constexpr float kThrowEndFrame = 22.0f;
+	constexpr int kAfterKillFrame = 45;//血殺から落ちるまで(試作と同じ)
 }
 
 SwordmanSwordWeapon::SwordmanSwordWeapon(std::weak_ptr<EnemyBase> owner, std::weak_ptr<Player> player, const MATRIX& detachMat) :
@@ -56,8 +59,8 @@ void SwordmanSwordWeapon::Draw()
 	}
 	else
 	{
-		//Detach / ToHand は外れた瞬間の向きのまま
-		MV1SetMatrix(m_modelHandle, MMult(m_detachRot, MGetTranslate(m_pos.ToDxLibVector())));
+		//Detach / ToHand は外れた瞬間の向きで、剣の真ん中を中心に回す
+		MV1SetMatrix(m_modelHandle, CalcSpinMatrix(m_detachRot, kDetachSpinAxis, kSwordCenter));
 	}
 	//敵が持っているときと同じ描き方(血殺中は黒)
 	ModelShaderManager::GetInstance().DrawModel(m_modelHandle);
@@ -73,10 +76,23 @@ const UseWeaponProfile& SwordmanSwordWeapon::GetUseProfile() const
 			p.startFrame = 0.0f;
 			p.useFrame = kThrowFrame;
 			p.endFrame = kThrowEndFrame;
+			p.afterKillFrame = kAfterKillFrame;
 			p.camera = CameraManager::CameraStateName::GuardBreakCamera;
 			return p;
 		}();
 	return profile;
+}
+
+void SwordmanSwordWeapon::UpdateDetach()
+{
+	StolenWeapon::UpdateDetach();
+	UpdateSpin(kDetachSpinSpeed);
+}
+
+void SwordmanSwordWeapon::UpdateToHand()
+{
+	StolenWeapon::UpdateToHand();
+	UpdateSpin(kDetachSpinSpeed);
 }
 
 void SwordmanSwordWeapon::OnUse()

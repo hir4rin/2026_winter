@@ -24,7 +24,7 @@ public:
 
     //奪える武器(剣)
     std::shared_ptr<StolenWeapon> CreateStolenWeapon() override;
-    void OnStolenWeaponHit() override;//投げ返された剣が刺さった//即死
+    //刺さったときは EnemyBase::OnStolenWeaponHit(即死)のまま
     void OnStolenWeaponReturned() override;
 private:
     void SetSwordVisible(bool isVisible);//自分の剣を出す・隠す

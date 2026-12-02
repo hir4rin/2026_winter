@@ -1,6 +1,5 @@
 ﻿#include "Player.h"
 #include "PlayerState.h"
-#include "Character/Player/State/Attack/PlayerStateGuardBreakSteal.h"//[GBSteal]
 #include "Character/Player/State/Attack/PlayerStateWeaponUse.h"
 #include "Character/Player/State/Locomotion/PlayerStateIdle.h"
 #include "Character/Player/State/Locomotion/PlayerStateMove.h"
@@ -799,8 +798,7 @@ void Player::ReceiveStolenWeapon(std::shared_ptr<StolenWeapon> weapon)
 	if (m_stolenWeapon)m_stolenWeapon->ReturnToOwner();
 
 	m_stolenWeapon = weapon;
-
-	
+	if (m_stolenWeapon)m_stolenWeapon->Init(m_enemyManager);
 }
 
 bool Player::HasStolenWeapon() const
@@ -1525,8 +1523,7 @@ void Player::ApplyPos()
 	//}
 
 		//歩いて地面から離れたら落下ステートにする
-	if (IsLeftFloor() && !GetBossFinisherState()
-		&& !std::dynamic_pointer_cast<PlayerStateGuardBreakSteal>(m_currentState)//トドメのムービーは動きが決まっているので落ちない//[GBSteal] 奪う演出も
+	if (IsLeftFloor() && !GetBossFinisherState()//トドメのムービーは動きが決まっているので落ちない
 		&& !std::dynamic_pointer_cast<PlayerStateWeaponUse>(m_currentState))//奪った武器を使う間も
 	{
 		//歩いて地面から離れたときだけコヨーテタイムのジャンプを許可する
@@ -1651,8 +1648,11 @@ void Player::UpdateGuardBreakChance()
 {
 	if (m_guardBreakChanceTarget.expired())return;
 
-	//地上の通常攻撃中だけ
-	bool canChance = std::dynamic_pointer_cast<PlayerStateAttack>(m_currentState) && IsFloor();
+	//地上の通常攻撃・溜め攻撃・スキル攻撃中だけ
+	const bool isAttackState = std::dynamic_pointer_cast<PlayerStateAttack>(m_currentState) ||
+		std::dynamic_pointer_cast<PlayerStateChargeAttack>(m_currentState) ||
+		std::dynamic_pointer_cast<PlayerStateSkillAttack>(m_currentState);
+	bool canChance = isAttackState && IsFloor();
 	if (canChance)
 	{
 		ChangeState(std::make_shared<PlayerStateGuardBreakChance>(GetWeakPtr()));
