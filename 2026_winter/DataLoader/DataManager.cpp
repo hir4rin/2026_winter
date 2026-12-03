@@ -125,7 +125,8 @@ namespace
         TutorialFile,
         TutorialTitle,
         TutorialText,
-        TutorialColumnNum
+        TutorialColumnNum,
+        TutorialCaption = TutorialColumnNum//省略できる列
     };
     constexpr int kTutorialMediaMax = 2;//1ページに出せる画像・動画の数
 }
@@ -406,6 +407,11 @@ void DataManager::LoadTutorial()
         page.title = tokens[TutorialTitle];
         //text
         page.text = tokens[TutorialText];
+        //見出し(省略可)
+        if (tokens.size() > TutorialCaption && !tokens[TutorialCaption].empty())
+        {
+            page.captions = Split(tokens[TutorialCaption], ';');
+        }
 
         m_tutorialPages.push_back(page);
 

@@ -1,6 +1,21 @@
-#id,page,type,file,title,text
-#id:チュートリアルの名前(遷移表のeventParamと同じ) page:0から順番 type:Image/Movie file:data/Tutorial/からのパス(type・fileは;で2つまで並べられる) text:説明(,は使えない)
+#id,page,type,file,title,text,caption
+#id:チュートリアルの名前(遷移表のeventParamと同じ) page:0から順番 type:Image/Movie file:data/Tutorial/からのパス(type・fileは;で2つまで並べられる) text:説明(,は使えない) caption:2つ並べるときの動画ごとの見出し(;区切り・省略可)
 Move,0,Image,move_0.png,移動,左スティックで移動します。
 Move,1,Movie,test_movie.mp4,ダッシュ,移動中にRBを押し続けるとダッシュします。
-Attack,0,Movie;Movie,attack_weak.mp4;attack_heavy.mp4,攻撃,Xで弱攻撃、Yで強攻撃。続けて押すと連続で斬ります。
+Attack,0,Movie;Movie,attack_weak.mp4;attack_heavy.mp4,攻撃,Xで弱攻撃、Yで強攻撃。続けて押すと連続で斬ります。,弱攻撃;強攻撃
 Attack,1,Movie,attack_charge.mp4,ため攻撃,Yを長押しして力をため、離すと強力な一撃を放ちます。
+AirAttack,0,Movie,attack_rise.mp4,切り上げ攻撃,Xを3回押したあとYで、回転しながら敵を空中へ斬り上げます。
+AirAttack,1,Movie;Movie,attack_air_weak.mp4;attack_air_heavy.mp4,空中攻撃,空中でXを押すと弱攻撃、Yを押すと地面へ斬り下ろす強攻撃を出します。,空中 弱攻撃;空中 強攻撃
+WallKick,0,Movie,wallkick.mp4,壁キック,向かい合う壁の間でジャンプし、壁に当たったらAで蹴ります。左右の壁を交互に蹴って上へ登れます。
+WallRun,0,Movie,wallrun.mp4,壁走り,水色の枠の壁に向かってジャンプすると壁を走ります。進む方向へスティックを倒し続けます。
+Assassin,0,Movie,assassin.mp4,暗殺,気づかれていない敵の背後に近づくと暗殺のマークが出ます。Yで一撃で倒せます。
+PartBreak,0,Movie,partbreak.mp4,部位破壊,敵に攻撃を当て続けると腕などの部位が斬り落とせます。部位を失った敵は弱ります。
+PartBreak,1,Movie,partbreak_kill.mp4,確殺,部位を失った敵の近くで赤い×のマークが出たらYを押すと、とどめを刺せます。
+Skill,0,Movie;Movie,skill_weak.mp4;skill_heavy.mp4,スキル,LBを押しながらXかYでスキルを出します。HPの下のスキルゲージを使います。,弱スキル;強スキル
+Skill,1,Movie,guard.mp4,敵のガード,敵は弱攻撃をガードすることがあります。ガード中の敵は体のふちが白く光ります。
+Skill,2,Movie,guardbreak.mp4,ガードブレイク,ガード中の敵にため攻撃を当てるとガードが崩れます。崩れたらすぐYで敵の武器を奪って倒します。
+Ult,0,Movie,ult.mp4,必殺技,必殺技ゲージがたまったらLTで発動します。発動中にスキルで倒すと血殺になります。
+Ult,1,Movie,ult_finish.mp4,真血殺,必殺技の発動中にもう一度LTを押すと、専用の必殺技「真血殺」を放ちます。
+Ult,2,Movie;Movie,hud_gauge.mp4;hud_button.mp4,画面の見かた,左上はHP・スキル・必殺技のゲージ。左下はスキルのボタンで、LBを押すとスキルに切り替わります。,ゲージ;スキルのボタン
+LockOn,0,Movie,lockon.mp4,ロックオン,R3で近くの敵をロックオンします。ロック中に右スティックで相手を切り替え、もう一度R3で外します。
+LookNext,0,Movie,looknext.mp4,次の目的地,RTを押している間は次の目的地の方を向き、赤い紋で場所を示します。紋の場所はチェックポイントです。

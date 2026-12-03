@@ -1,6 +1,9 @@
 #from,condition,param,to,event,eventParam,eventDelay,condition:Start:AllDead:KillCount:Timer:EnterArea
-0,Start,,1,None,,
-1,AllDead,T1,2,None,,
-2,AllDead,T2,3,None,,
-3,AllDead,T3,4,None,,
-4,EnterArea,Area_Goal,-1,GameClear,,
+0,Start,,1,Tutorial,LookNext,30
+1,EnterArea,Area_Kick,2,Tutorial,WallKick,10
+2,EnterArea,Area_Run,3,Tutorial,WallRun,10
+3,EnterArea,Area_Assassin,4,Tutorial,Assassin,10
+4,AllDead,T1,5,None,,
+5,AllDead,T2,6,None,,
+6,AllDead,T3,7,None,,
+7,EnterArea,Area_Goal,-1,GameClear,,

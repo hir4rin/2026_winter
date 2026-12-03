@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>チュートリアル画面モック</title>
+<style>
+  :root { --bg:#0b060c; --fg:#f2dde0; --red:#e62d46; --dim:#9a6a72; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:"游ゴシック","Yu Gothic",sans-serif; }
+  .wrap { max-width:1280px; margin:0 auto; padding:16px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  p.note { margin:0 0 12px; color:var(--dim); font-size:13px; line-height:1.6; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .tabs button, .ctrl button { background:#1a0d12; color:var(--fg); border:1px solid #5a2430; padding:6px 12px; cursor:pointer; font-size:13px; }
+  .tabs button.on { background:var(--red); border-color:var(--red); color:#fff; }
+  canvas { width:100%; height:auto; display:block; background:#000; outline:1px solid #3a1820; }
+  .ctrl { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; align-items:center; font-size:13px; color:var(--dim); }
+  .desc { font-size:13px; line-height:1.7; color:#d8c0c4; background:#140a0e; border-left:3px solid var(--red); padding:8px 12px; }
+  video { display:none; }
+  body.shot .wrap > :not(canvas) { display:none; }
+  body.shot .wrap { padding:0; max-width:none; }
+  body.shot canvas { outline:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>チュートリアル画面のデザイン案(ポーズ・ステージセレクトの MenuUI と同じ素材)</h1>
+  <p class="note">← → / A(Enter)でページ送り、B(Esc)で閉じる演出、1〜4 で案の切り替え、T でチュートリアル(攻撃 / 空中攻撃)の切り替え。動画は <code>2026_winter/data/Tutorial/</code> の mp4 をそのまま流しています。説明文の X・Y・RB などはボタンの画像に置き換えています。</p>
+  <div class="tabs" id="tabs"></div>
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div class="ctrl">
+    <button id="tut">チュートリアル: 攻撃</button>
+    <button id="prev">← 前へ</button>
+    <button id="next">次へ →</button>
+    <button id="replay">開く演出をもう一度</button>
+    <button id="close">閉じる演出</button>
+    <button id="slow">1/4の速さ: オフ</button>
+  </div>
+  <div class="desc" id="desc"></div>
+</div>
+<script>
+const W = 1280, H = 720;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+const SRC = /*SRC*/{}/*SRC*/;
+const img = {};
+const MOVIE_DIR = '../../2026_winter/data/Tutorial/';
+
+const RED = [230, 45, 70];
+const BG = [14, 8, 16];
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const FONT = '"游明朝","Yu Mincho",serif';
+const C_BRIGHT = 'rgb(255,236,238)', C_TEXT = 'rgb(220,150,160)', C_HEAD = 'rgb(255,215,220)';
+
+// Tutorial.csv と同じ中身
+const TUTORIALS = [
+  { id: 'Attack', name: '攻撃', pages: [
+    { title: '攻撃', media: ['attack_weak.mp4', 'attack_heavy.mp4'], cap: ['弱攻撃', '強攻撃'], text: 'Xで弱攻撃、Yで強攻撃。続けて押すと連続で斬ります。' },
+    { title: 'ため攻撃', media: ['attack_charge.mp4'], cap: ['ため攻撃'], text: 'Yを長押しして力をため、離すと強力な一撃を放ちます。' },
+  ]},
+  { id: 'AirAttack', name: '空中攻撃', pages: [
+    { title: '切り上げ攻撃', media: ['attack_rise.mp4'], cap: ['切り上げ攻撃'], text: 'Xを3回押したあとYで、回転しながら敵を空中へ斬り上げます。' },
+    { title: '空中攻撃', media: ['attack_air_weak.mp4', 'attack_air_heavy.mp4'], cap: ['空中 弱攻撃', '空中 強攻撃'], text: '空中でXを押すと弱攻撃、Yを押すと地面へ斬り下ろす強攻撃を出します。' },
+  ]},
+];
+
+const VARIANTS = [
+  { key: 'T1', label: 'T1 全面・目次つき(セレクトと同じ)',
+    desc: 'ステージセレクトと同じ全面の画面。左の一覧に、このチュートリアルのページ(攻撃・ため攻撃…)を並べて今のページに選択帯。右のパネルに動画と説明。ページが多くても今どこかが分かる。ゲーム画面は見えない。' },
+  { key: 'T2', label: 'T2 中央の一枚(赤黒に透かす)',
+    desc: '後ろのゲームを白黒＋赤で暗く透かし(ポーズの B 案)、真ん中に枠を1枚。見出しの帯にチュートリアル名とページ数、中に動画、下に説明とページの菱形。今の配置(真ん中に動画・下に文字)に一番近く、置き換えやすい。' },
+  { key: 'T3', label: 'T3 左に説明・右に動画(ポーズの C 案と同じ形)',
+    desc: '決まったポーズ画面(C)と同じ左のパネルに、見出し・説明・ページの菱形・ボタン説明。右側はゲームを暗くした上に動画を大きく。ポーズと見た目がそろう。' },
+  { key: 'T4', label: 'T4 動画を大きく・下に字幕の帯',
+    desc: '動画を画面いっぱいに近く大きく出し、説明は下の帯(選択帯と同じ赤いグラデーション)に字幕のように出す。見出しは上のタイトルの線。動画で見せるのを一番優先した形。' },
+];
+
+let variant = 0;
+let tut = 0;
+let page = 0;
+let frame = 0;
+let openFrame = 0;
+let pageFrame = 99;
+let pageDir = 1;
+let closeFrame = -1;
+let slow = false;
+
+// ---- 色を掛けた画像(SetDrawBright 相当) ----
+const tintCache = new Map();
+function tinted(name, c) {
+  const k = name + c.join(',');
+  if (tintCache.has(k)) return tintCache.get(k);
+  const src = img[name];
+  const oc = document.createElement('canvas');
+  oc.width = src.width; oc.height = src.height;
+  const o = oc.getContext('2d');
+  o.drawImage(src, 0, 0);
+  o.globalCompositeOperation = 'multiply';
+  o.fillStyle = rgb(c);
+  o.fillRect(0, 0, oc.width, oc.height);
+  o.globalCompositeOperation = 'destination-in';
+  o.drawImage(src, 0, 0);
+  tintCache.set(k, oc);
+  return oc;
+}
+
+function drawTiled(name, x1, y1, x2, y2, tile, u, v, c, a, op = 'source-over') {
+  const t = tinted(name, c);
+  const p = ctx.createPattern(t, 'repeat');
+  const s = tile / t.width;
+  p.setTransform(new DOMMatrix().translate(x1 - u * tile, y1 - v * tile).scale(s));
+  ctx.save();
+  ctx.globalCompositeOperation = op;
+  ctx.globalAlpha *= a / 255;
+  ctx.fillStyle = p;
+  ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+  ctx.restore();
+}
+
+function drawFrame(x1, y1, x2, y2, c = RED, fill = 0) {
+  if (fill > 0) {
+    ctx.fillStyle = rgb([8, 3, 8], fill);
+    ctx.fillRect(x1 + 4, y1 + 4, x2 - x1 - 8, y2 - y1 - 8);
+  }
+  const t = tinted('frame', c);
+  const C = 16, S = 48;
+  const xs = [x1, x1 + C, x2 - C, x2], ys = [y1, y1 + C, y2 - C, y2];
+  const sp = [0, C, S - C], sl = [C, S - 2 * C, C];
+  for (let iy = 0; iy < 3; iy++) for (let ix = 0; ix < 3; ix++) {
+    if (ix === 1 && iy === 1) continue;
+    ctx.drawImage(t, sp[ix], sp[iy], sl[ix], sl[iy], xs[ix], ys[iy], xs[ix + 1] - xs[ix], ys[iy + 1] - ys[iy]);
+  }
+}
+
+function text(str, x, y, size, color, space = 0, align = 'left') {
+  ctx.font = `bold ${size}px ${FONT}`;
+  ctx.letterSpacing = space + 'px';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = align;
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+  ctx.letterSpacing = '0px';
+  ctx.textAlign = 'left';
+}
+function textW(str, size, space = 0) {
+  ctx.font = `bold ${size}px ${FONT}`;
+  ctx.letterSpacing = space + 'px';
+  const w = ctx.measureText(str).width;
+  ctx.letterSpacing = '0px';
+  return w;
+}
+
+// ボタンの画像は透明な余白を切り取って使う(X・Y は余白が大きい)
+const btnImg = {};
+function cropButtons() {
+  for (const k of Object.keys(img)) {
+    if (!k.startsWith('btn')) continue;
+    const s = img[k], c = document.createElement('canvas');
+    c.width = s.width; c.height = s.height;
+    const o = c.getContext('2d'); o.drawImage(s, 0, 0);
+    const d = o.getImageData(0, 0, c.width, c.height).data;
+    let x1 = c.width, y1 = c.height, x2 = -1, y2 = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] > 16) { x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x); y2 = Math.max(y2, y); }
+    }
+    if (x2 < 0) { btnImg[k.slice(3)] = s; continue; }
+    const r = document.createElement('canvas');
+    r.width = x2 - x1 + 1; r.height = y2 - y1 + 1;
+    r.getContext('2d').drawImage(s, x1, y1, r.width, r.height, 0, 0, r.width, r.height);
+    btnImg[k.slice(3)] = r;
+  }
+}
+
+// 説明文: X・Y・A・B・RB・LB をボタンの画像にして折り返す。align: 'left' / 'center'
+const BTN_RE = /^(RB|LB|RT|LT|X|Y|A|B)/;
+function tokens(str) {
+  const out = [];
+  for (let i = 0; i < str.length;) {
+    const m = str.slice(i).match(BTN_RE);
+    if (m) { out.push({ btn: m[1] }); i += m[1].length; }
+    else { out.push({ ch: str[i] }); i++; }
+  }
+  return out;
+}
+function richText(str, x, y, maxW, lh, size, color, align = 'left') {
+  const isz = size * 1.3;
+  const tw = (t) => {
+    if (!t.btn) return textW(t.ch, size, 1);
+    const im = btnImg[t.btn];
+    return (im ? isz * im.width / im.height : isz) + 6;
+  };
+  const lines = [];
+  let cur = [], w = 0;
+  for (const t of tokens(str)) {
+    const tw1 = tw(t);
+    if (w + tw1 > maxW && cur.length) { lines.push([cur, w]); cur = []; w = 0; }
+    cur.push(t); w += tw1;
+  }
+  if (cur.length) lines.push([cur, w]);
+  lines.forEach(([ts, lw], n) => {
+    let cx = align === 'center' ? x - lw / 2 : x;
+    const ly = y + lh * n;
+    for (const t of ts) {
+      if (t.btn) {
+        const im = btnImg[t.btn];
+        const bw = im ? isz * im.width / im.height : isz;
+        if (im) ctx.drawImage(im, cx + 3, ly + (size - isz) / 2 + 1, bw, isz);
+        else text(t.btn, cx, ly, size, C_BRIGHT, 1);
+        cx += bw + 6;
+      } else {
+        text(t.ch, cx, ly, size, color, 1);
+        cx += tw(t);
+      }
+    }
+  });
+  return lines.length;
+}
+
+// ---- 背景 ----
+function drawGame(redTint, dark) {
+  ctx.save();
+  ctx.filter = redTint ? 'grayscale(1) contrast(1.2) brightness(0.9)' : 'none';
+  ctx.drawImage(img.game, 0, 0, W, H);
+  ctx.restore();
+  if (redTint) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = rgb(RED);
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+  ctx.fillStyle = `rgba(0,0,0,${dark})`;
+  ctx.fillRect(0, 0, W, H);
+}
+function drawMenuBg(opaque, gridA, rainA) {
+  if (opaque) { ctx.fillStyle = rgb(BG); ctx.fillRect(0, 0, W, H); }
+  drawTiled('grid', 0, 0, W, H, 64, 0, 0, RED, gridA, 'lighter');
+  drawTiled('rain', 0, 0, W, H, 256, 0, -frame * 0.004, RED, rainA, 'lighter');
+  ctx.save();
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.drawImage(img.vignette, 0, 0, W, H);
+  ctx.restore();
+}
+
+function drawTitle(title, x1 = 70, x2 = 1210, cx = W / 2) {
+  const y = 40;
+  ctx.drawImage(tinted('lineFade', RED), x1, y - 2, x2 - x1, 4);
+  ctx.strokeStyle = rgb(RED); ctx.lineWidth = 1.2;
+  for (const x of [x1, x2]) { ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.stroke(); }
+  const d = 5;
+  ctx.fillStyle = rgb(RED);
+  ctx.beginPath(); ctx.moveTo(cx, y - d * 1.6); ctx.lineTo(cx + d, y); ctx.lineTo(cx, y + d * 1.6); ctx.lineTo(cx - d, y); ctx.fill();
+  text(title, cx, 50, 22, rgb(RED), 6, 'center');
+}
+
+// 見出しの帯(四角い網の印＋赤い帯)
+function headerBand(x1, y1, x2, label, right) {
+  const hy1 = y1 + 8, hy2 = y1 + 34, ix1 = x1 + 8, ix2 = x1 + 34;
+  ctx.strokeStyle = rgb(RED); ctx.lineWidth = 1;
+  ctx.strokeRect(ix1 + 0.5, hy1 + 0.5, ix2 - ix1, hy2 - hy1);
+  const cell = (ix2 - ix1) / 4;
+  ctx.fillStyle = rgb(RED);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    if ((i * 3 + j * 5) % 3 === 0) continue;
+    ctx.fillRect(ix1 + cell * i + 2, hy1 + cell * j + 2, cell - 3, cell - 3);
+  }
+  ctx.fillStyle = 'rgb(205,40,62)';
+  ctx.fillRect(x1 + 39, hy1, x2 - 8 - (x1 + 39), hy2 - hy1);
+  text(label, x1 + 53, hy1 + 4, 17, C_HEAD, 1);
+  if (right) text(right, x2 - 20, hy1 + 4, 17, C_HEAD, 2, 'right');
+}
+
+function headerLine(label, x1, y, x2) {
+  text(label, x1, y, 17, rgb(RED), 1);
+  const w = textW(label, 17) + 8;
+  ctx.strokeStyle = rgb(RED); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x1 + w, y + 10.5); ctx.lineTo(x2, y + 10.5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x2, y + 10.5, 3.5, 0, Math.PI * 2); ctx.stroke();
+}
+
+function drawSelectBar(x, y, w, h, sf) {
+  const t = Math.min(1, sf / 10);
+  const ease = 1 - Math.pow(1 - t, 3);
+  const bw = w * ease;
+  const flicker = (sf < 4 && sf % 2 === 1) ? 0.4 : 1;
+  const pulse = 0.5 + 0.5 * Math.sin(frame * 0.08);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha *= (35 + 30 * pulse) * flicker / 255;
+  ctx.drawImage(tinted('glow', [RED[0], RED[1] >> 1, RED[2] >> 1]), x - 10, y - 8, bw + 20, h + 16);
+  ctx.restore();
+  if (bw > 1) {
+    ctx.save();
+    ctx.globalAlpha *= 220 * flicker / 255;
+    ctx.translate(x + bw, y); ctx.scale(-1, 1);
+    ctx.drawImage(tinted('selectBase', RED), 0, 0, bw, h);
+    ctx.restore();
+    drawTiled('halftone', x, y, x + bw, y + h, 6, 0, 0, [40, 0, 10], 90);
+  }
+  ctx.save();
+  ctx.globalAlpha *= flicker;
+  ctx.fillStyle = 'rgb(255,90,110)';
+  ctx.fillRect(x, y, 3, h);
+  ctx.restore();
+}
+
+// ページの菱形(今のページは大きく赤く光る)
+function pageDiamonds(cx, y, n, cur) {
+  const gap = 26;
+  const x0 = cx - gap * (n - 1) / 2;
+  for (let i = 0; i < n; i++) {
+    const x = x0 + gap * i, on = i === cur, d = on ? 7 : 5;
+    ctx.beginPath(); ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath();
+    if (on) {
+      ctx.save(); ctx.shadowColor = rgb(RED); ctx.shadowBlur = 10 + 4 * Math.sin(frame * 0.1);
+      ctx.fillStyle = 'rgb(255,90,110)'; ctx.fill(); ctx.restore();
+    } else { ctx.strokeStyle = rgb(RED, 0.8); ctx.lineWidth = 1.2; ctx.stroke(); }
+  }
+}
+
+// 左右の送りの矢印(行ける方だけ、ゆっくり揺れる)
+function pageArrows(x1, x2, cy, canPrev, canNext) {
+  const o = 3 * Math.sin(frame * 0.12);
+  const tri = (x, dir) => {
+    ctx.beginPath(); ctx.moveTo(x, cy - 14); ctx.lineTo(x + 12 * dir, cy); ctx.lineTo(x, cy + 14); ctx.closePath();
+    ctx.fillStyle = rgb(RED); ctx.fill();
+  };
+  if (canPrev) tri(x1 - o, -1);
+  if (canNext) tri(x2 + o, 1);
+}
+
+// ---- 動画 ----
+const videos = {};
+function videoOf(file) {
+  if (!videos[file]) {
+    const v = document.createElement('video');
+    v.src = MOVIE_DIR + file; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+    document.body.appendChild(v);
+    videos[file] = v;
+  }
+  return videos[file];
+}
+function startPageMovies() {
+  const files = TUTORIALS[tut].pages[page].media;
+  for (const [f, v] of Object.entries(videos)) if (!files.includes(f)) v.pause();
+  for (const f of files) { const v = videoOf(f); v.currentTime = 0; v.play().catch(() => {}); }
+}
+
+// 16:9 の動画を1つか2つ、枠の中に収めて描く。cap: 下に小さく名前
+function drawMedia(x1, y1, x2, y2, pg, showCap) {
+  const n = pg.media.length;
+  const gap = n > 1 ? 24 : 0;
+  const capH = showCap && n > 1 ? 30 : 0;
+  const aw = x2 - x1, ah = y2 - y1 - capH;
+  let w = (aw - gap) / n, h = w * 9 / 16;
+  if (h > ah) { h = ah; w = h * 16 / 9; }
+  const total = w * n + gap;
+  const left = x1 + (aw - total) / 2, top = y1 + (ah - h) / 2;
+  pg.media.forEach((f, i) => {
+    const x = left + (w + gap) * i, y = top;
+    const v = videoOf(f);
+    ctx.fillStyle = '#050205'; ctx.fillRect(x, y, w, h);
+    if (v.readyState >= 2) ctx.drawImage(v, x, y, w, h);
+    else text('映像', x + w / 2, y + h / 2 - 10, 18, C_TEXT, 2, 'center');
+    // 細い枠と角の鉤
+    ctx.strokeStyle = rgb(RED, 0.55); ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+    ctx.strokeStyle = rgb(RED); ctx.lineWidth = 2;
+    const k = 14;
+    for (const [cx, cy, sx, sy] of [[x - 4, y - 4, 1, 1], [x + w + 4, y - 4, -1, 1], [x - 4, y + h + 4, 1, -1], [x + w + 4, y + h + 4, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(cx + k * sx, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + k * sy); ctx.stroke();
+    }
+    if (capH) {
+      ctx.drawImage(tinted('bracket', RED), x - 2, y + h + 8, 8, 22);
+      text(pg.cap[i], x + 12, y + h + 10, 17, C_BRIGHT, 2);
+    }
+  });
+  return { top, bottom: top + h + capH };
+}
+
+function drawGuide(cx, lx1, lx2, isLast, bgFill) {
+  const y = 676;
+  if (lx2 > lx1) ctx.drawImage(tinted('lineFade', RED), lx1, y - 1, lx2 - lx1, 3);
+  const items = isLast
+    ? [['btnA', '閉じる'], [null, '← 前へ']]
+    : [['btnA', '次へ'], [null, '← → ページ'], ['btnB', '閉じる']];
+  let total = 0;
+  const ws = items.map(([b, s]) => { const w = (b ? 30 : 0) + textW(s, 17, 1) + 26; total += w; return w; });
+  let x = cx - total / 2;
+  if (bgFill) { ctx.fillStyle = bgFill; ctx.fillRect(x - 12, y - 14, total + 12, 28); }
+  items.forEach(([b, s], i) => {
+    if (b) { ctx.drawImage(img[b], x, y - 12, 24, 24); }
+    text(s, x + (b ? 30 : 0), y - 10, 17, rgb(RED), 1);
+    x += ws[i];
+  });
+}
+
+// ---- 演出 ----
+function openState(delay) {
+  const f = openFrame - delay;
+  const t = Math.max(0, Math.min(1, f / 10));
+  const ease = 1 - Math.pow(1 - t, 3);
+  const flick = (f >= 0 && f < 5 && f % 2 === 1) ? 0.35 : 1;
+  let a = ease * flick, dx = (1 - ease) * -24;
+  if (closeFrame >= 0) {   // 閉じる: 10F で右へ抜けながら消える
+    const c = Math.min(1, closeFrame / 10);
+    a *= 1 - c; dx += c * c * 30;
+  }
+  return { a, dx };
+}
+function withOpen(delay, fn, dir = 1) {
+  const s = openState(delay);
+  if (s.a <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = s.a;
+  ctx.translate(s.dx * dir, 0);
+  fn();
+  ctx.restore();
+}
+// ページを替えたとき: 送った向きから 8F で入る＋ちらつき
+function withPage(fn) {
+  const t = Math.min(1, pageFrame / 8);
+  const ease = 1 - Math.pow(1 - t, 3);
+  const flick = (pageFrame < 4 && pageFrame % 2 === 1) ? 0.4 : 1;
+  ctx.save();
+  ctx.globalAlpha *= ease * flick;
+  ctx.translate((1 - ease) * 40 * pageDir, 0);
+  fn();
+  ctx.restore();
+}
+function bgAlpha() {
+  let a = Math.min(1, openFrame / 6);
+  if (closeFrame >= 0) a *= 1 - Math.min(1, (closeFrame - 4) / 10);
+  return Math.max(0, a);
+}
+
+// ---- 案ごとの描画 ----
+function draw() {
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.clearRect(0, 0, W, H);
+  const v = VARIANTS[variant].key;
+  const T = TUTORIALS[tut], pg = T.pages[page], n = T.pages.length;
+  const isLast = page === n - 1;
+  const pageStr = `${page + 1} / ${n}`;
+  const bgIn = bgAlpha();
+
+  drawGame(false, 0);
+
+  if (v === 'T1') {
+    ctx.save(); ctx.globalAlpha = bgIn; drawMenuBg(true, 14, 170); ctx.restore();
+    withOpen(0, () => drawTitle('チュートリアル'), 0);
+    withOpen(2, () => {
+      const x1 = 57, y1 = 117, x2 = 377, y2 = 623;
+      drawFrame(x1, y1, x2, y2, RED, 0);
+      headerBand(x1, y1, x2, T.name);
+      T.pages.forEach((p, i) => {
+        const y = y1 + 55 + 44 * i;
+        if (i === page) drawSelectBar(x1 + 9, y, x2 - 5 - (x1 + 9), 36, pageFrame);
+        else { ctx.save(); ctx.globalAlpha *= 200 / 255; ctx.drawImage(tinted('bracket', RED), x1 + 7, y, 12, 36); ctx.restore(); }
+        text(p.title, x1 + 35, y + 6, 22, i === page ? C_BRIGHT : rgb(RED), 3);
+      });
+      text(pageStr, x2 - 18, y2 - 36, 20, rgb(RED), 3, 'right');
+    });
+    withOpen(4, () => {
+      const x1 = 410, y1 = 117, x2 = 1222, y2 = 623;
+      drawFrame(x1, y1, x2, y2, RED, 0);
+      headerLine('映像', x1 + 16, y1 + 10, x2 - 16);
+      withPage(() => {
+        drawMedia(x1 + 40, y1 + 44, x2 - 40, y1 + 404, pg, true);
+        ctx.drawImage(tinted('lineFade', RED), x1 + 16, y1 + 420, x2 - x1 - 32, 3);
+        text(pg.title, x1 + 24, y1 + 432, 22, C_BRIGHT, 3);
+        richText(pg.text, x1 + 24, y1 + 466, x2 - x1 - 56, 30, 17, C_TEXT);
+      });
+      pageArrows(x1 + 22, x2 - 22, y1 + 224, page > 0, !isLast);
+    }, -1);
+    withOpen(6, () => drawGuide(W / 2, 380, 900, isLast, rgb(BG)), 0);
+
+  } else if (v === 'T2') {
+    ctx.save(); ctx.globalAlpha = bgIn; drawGame(true, 0.45); drawMenuBg(false, 10, 110); ctx.restore();
+    withOpen(2, () => {
+      const x1 = 150, y1 = 52, x2 = 1130, y2 = 648;
+      drawFrame(x1, y1, x2, y2, RED, 0.78);
+      headerBand(x1, y1, x2, 'チュートリアル  ―  ' + T.name, pageStr);
+      withPage(() => {
+        drawMedia(x1 + 60, y1 + 58, x2 - 60, y1 + 440, pg, true);
+        text(pg.title, W / 2, y1 + 456, 22, C_BRIGHT, 4, 'center');
+        ctx.drawImage(tinted('lineFade', RED), W / 2 - 200, y1 + 488, 400, 2);
+        richText(pg.text, W / 2, y1 + 502, 760, 30, 17, C_TEXT, 'center');
+      });
+      pageArrows(x1 + 26, x2 - 26, y1 + 250, page > 0, !isLast);
+      pageDiamonds(W / 2, y2 - 22, n, page);
+    });
+    withOpen(6, () => drawGuide(W / 2, 0, 0, isLast, 'rgba(10,4,8,0.85)'), 0);
+
+  } else if (v === 'T3') {
+    ctx.save(); ctx.globalAlpha = bgIn;
+    const g = ctx.createLinearGradient(0, 0, W, 0);
+    g.addColorStop(0, 'rgba(10,4,8,0.92)'); g.addColorStop(0.36, 'rgba(10,4,8,0.85)'); g.addColorStop(0.5, 'rgba(10,4,8,0.62)'); g.addColorStop(1, 'rgba(10,4,8,0.7)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    drawTiled('rain', 0, 0, 440, H, 256, 0, -frame * 0.004, RED, 110, 'lighter');
+    drawTiled('grid', 0, 0, 440, H, 64, 0, 0, RED, 10, 'lighter');
+    ctx.restore();
+    withOpen(0, () => drawTitle('チュートリアル', 57, 397, 227), 0);
+    withOpen(2, () => {
+      const x1 = 57, y1 = 117, x2 = 397, y2 = 623;
+      drawFrame(x1, y1, x2, y2, RED, 0.6);
+      headerBand(x1, y1, x2, T.name, pageStr);
+      withPage(() => {
+        drawSelectBar(x1 + 9, y1 + 55, x2 - 5 - (x1 + 9), 40, pageFrame);
+        text(pg.title, x1 + 30, y1 + 62, 24, C_BRIGHT, 3);
+        ctx.drawImage(tinted('lineFade', RED), x1 + 18, y1 + 114, x2 - x1 - 36, 2);
+        richText(pg.text, x1 + 26, y1 + 132, x2 - x1 - 52, 32, 18, C_TEXT);
+        if (pg.media.length > 1) {
+          pg.cap.forEach((c, i) => {
+            const y = y1 + 300 + 34 * i;
+            ctx.drawImage(tinted('bracket', RED), x1 + 22, y - 2, 8, 24);
+            text((i === 0 ? '左　' : '右　') + c, x1 + 38, y, 17, C_TEXT, 2);
+          });
+        }
+      });
+      pageDiamonds((x1 + x2) / 2, y2 - 30, n, page);
+    });
+    withOpen(4, () => {
+      withPage(() => drawMedia(440, 140, 1230, 600, pg, false));
+      pageArrows(428, 1242, 370, page > 0, !isLast);
+    }, -1);
+    withOpen(6, () => drawGuide(227, 0, 0, isLast, null), 0);
+
+  } else {  // T4
+    ctx.save(); ctx.globalAlpha = bgIn;
+    drawGame(false, 0.72);
+    drawTiled('rain', 0, 0, W, H, 256, 0, -frame * 0.004, RED, 70, 'lighter');
+    ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(img.vignette, 0, 0, W, H);
+    ctx.restore();
+    withOpen(0, () => drawTitle('チュートリアル  ―  ' + T.name), 0);
+    withOpen(3, () => {
+      withPage(() => drawMedia(110, 82, 1170, 548, pg, true));
+      pageArrows(80, 1200, 315, page > 0, !isLast);
+    }, 0);
+    withOpen(5, () => {
+      const y1 = 566, y2 = 640;
+      // 字幕の帯: 左が濃い赤のグラデーション＋網点
+      ctx.save(); ctx.globalAlpha *= 0.9;
+      ctx.translate(W - 60, y1); ctx.scale(-1, 1);
+      ctx.drawImage(tinted('selectBase', [150, 24, 40]), 0, 0, W - 120, y2 - y1);
+      ctx.restore();
+      drawTiled('halftone', 60, y1, W - 60, y2, 6, 0, 0, [40, 0, 10], 70);
+      ctx.fillStyle = 'rgb(255,90,110)'; ctx.fillRect(60, y1, 3, y2 - y1);
+      withPage(() => {
+        text(pg.title, 84, y1 + 10, 22, C_BRIGHT, 3);
+        text(pageStr, 84, y1 + 42, 16, C_HEAD, 2);
+        richText(pg.text, 300, y1 + 12, 860, 30, 18, C_BRIGHT);
+      });
+      pageDiamonds(W - 110, y1 - 14, n, page);
+    }, -1);
+    withOpen(6, () => drawGuide(W / 2, 380, 900, isLast, null), 0);
+  }
+}
+
+function tick() {
+  const steps = slow ? (tick.n = (tick.n || 0) + 1, tick.n % 4 === 0 ? 1 : 0) : 1;
+  for (let i = 0; i < steps; i++) {
+    frame++; openFrame++; pageFrame++;
+    if (closeFrame >= 0) { closeFrame++; if (closeFrame > 40) { closeFrame = -1; openFrame = 0; } }
+  }
+  draw();
+  requestAnimationFrame(tick);
+}
+
+// ---- 操作 ----
+function setPage(p) {
+  const n = TUTORIALS[tut].pages.length;
+  if (p < 0 || p >= n || p === page) return;
+  pageDir = p > page ? 1 : -1;
+  page = p; pageFrame = 0;
+  startPageMovies();
+}
+function next() {
+  if (page + 1 < TUTORIALS[tut].pages.length) setPage(page + 1);
+  else closeFrame = 0;
+}
+function setTut(t) {
+  tut = t; page = 0; pageFrame = 0; openFrame = 0;
+  document.getElementById('tut').textContent = 'チュートリアル: ' + TUTORIALS[tut].name;
+  startPageMovies();
+}
+const tabs = document.getElementById('tabs');
+VARIANTS.forEach((vv, i) => {
+  const b = document.createElement('button');
+  b.textContent = vv.label;
+  b.onclick = () => { variant = i; openFrame = 0; refreshTabs(); };
+  tabs.appendChild(b);
+});
+function refreshTabs() {
+  [...tabs.children].forEach((b, i) => b.classList.toggle('on', i === variant));
+  document.getElementById('desc').textContent = VARIANTS[variant].desc;
+}
+document.getElementById('tut').onclick = () => setTut((tut + 1) % TUTORIALS.length);
+document.getElementById('prev').onclick = () => setPage(page - 1);
+document.getElementById('next').onclick = next;
+document.getElementById('replay').onclick = () => { openFrame = 0; closeFrame = -1; };
+document.getElementById('close').onclick = () => { closeFrame = 0; };
+document.getElementById('slow').onclick = (e) => { slow = !slow; e.target.textContent = '1/4の速さ: ' + (slow ? 'オン' : 'オフ'); };
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowLeft') { setPage(page - 1); e.preventDefault(); }
+  if (e.key === 'ArrowRight' || e.key === 'Enter' || e.key === 'a') { next(); e.preventDefault(); }
+  if (e.key === 'Escape' || e.key === 'b') closeFrame = 0;
+  if ('1234'.includes(e.key) && e.key.length === 1) { variant = +e.key - 1; openFrame = 0; refreshTabs(); }
+  if (e.key === 't') setTut((tut + 1) % TUTORIALS.length);
+});
+
+// #T2,1,0 = 案,チュートリアル,ページ。,shot を付けると画面だけ
+const hp = location.hash.slice(1).split(',');
+if (hp[0]) { const i = VARIANTS.findIndex((x) => x.key === hp[0]); if (i >= 0) variant = i; }
+if (hp[1]) tut = +hp[1] || 0;
+if (hp[2]) page = +hp[2] || 0;
+if (hp.includes('shot')) { document.body.classList.add('shot'); openFrame = 99; }
+refreshTabs();
+setTut(tut);
+if (hp[2]) { page = +hp[2] || 0; startPageMovies(); }
+if (hp.includes('shot')) openFrame = 99;
+
+Promise.all(Object.entries(SRC).map(([k, s]) => new Promise((res, rej) => {
+  const im = new Image(); im.onload = () => { img[k] = im; res(); }; im.onerror = () => rej(k); im.src = s;
+}))).then(() => { cropButtons(); requestAnimationFrame(tick); }).catch((s) => {
+  ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText('画像が読めません: ' + s, 20, 40);
+});
+</script>
+</body>
+</html>

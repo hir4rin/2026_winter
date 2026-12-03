@@ -3259,7 +3259,7 @@
 
 ### 2026-12-02 チュートリアルの攻撃の動画(切り抜き)
 - ユーザーの録画 `Videos/画面録画/画面録画 2026-12-02 214816.mp4`(1282x752・30fps。ウィンドウの枠込みで、ゲームは `crop=1280:720:1:31`)から4本を切り抜いた。640x360・H.264・音なし(`ffmpeg -ss 開始 -to 終わり -an -vf "crop=1280:720:1:31,scale=640:360:flags=lanczos,format=yuv420p" -c:v libx264 -crf 20`)。
-  - `attack_weak.mp4` 1.5〜4.5秒(弱4段) / `attack_heavy.mp4` 9.85〜12.0秒(強3段) / `attack_charge.mp4` 32.2〜35.2秒(ため→2段の斬撃) / `attack_rise.mp4` 12.6〜14.4秒(X→Y の切り上げ)。
+  - `attack_weak.mp4` 1.5〜4.5秒(弱4段) / `attack_heavy.mp4` 9.85〜12.0秒(強3段) / `attack_charge.mp4` 32.2〜35.2秒(ため→2段の斬撃) / `attack_rise.mp4` 18.4〜20.85秒(12/03 に差し替え。X×3→Y の回転斬り上げ(切り上げ攻撃3・index 28、判定4回)。最初は 12.6〜14.4秒の X→Y の切り上げ(7)だった)。
   - 押した時刻は左下のボタン表示の光り方で割り出した(X の板は白く・Y の板は赤く光る)。
 - `Tutorial.csv` の `Attack` を画像1枚 → この動画4ページにした(`attack_0.png` は使わなくなった)。→ 同じ日に2ページに変えた(下の欄)
 - (同じ日に Attack を最初のチュートリアルにした。下の欄)
@@ -3268,6 +3268,81 @@
 - `Tutorial.csv` の type・file を `;` で2つまで並べられる(例 `Movie;Movie,attack_weak.mp4;attack_heavy.mp4`)。3つ目からは読まない。type が足りなければ1つ目と同じ。
   - `TutorialPageData::types / files`(vector)。`DataManager::LoadTutorial` で `Split(';')`(`kTutorialMediaMax` 2)。
   - `TutorialScene::Page::media`(`Media` = handle・isMovie)。`ChangePage` は全部の動画を止める・頭から流す。`DrawMedia`: 1つなら今まで通り 640x360、2つなら 540x304 を間40で画面の真ん中に横並び(`kPairImage〜`)。見出し・説明・ページ数は今まで通り x=320(左へ寄せると後ろのHUDと重なった)。
-- `Attack` は2ページ: 1枚目 弱攻撃＋強攻撃の動画2つ、2枚目 ため攻撃。切り上げの動画(`attack_rise.mp4`)は今は使っていない。
+- `Attack` は2ページ: 1枚目 弱攻撃＋強攻撃の動画2つ、2枚目 ため攻撃。(12/03 に3・4枚目に切り上げ・空中攻撃を足したが、フェーズ2の `AirAttack` へ移した。下の 12/03 の欄)
 - **最初のチュートリアルを Attack にした**(`PhaseStage004.csv`(列車ステージ)の Start の eventParam を Move → Attack)。Move はどこからも出ない。
 - 確認: Debug・Release のビルドは通った。一時コードで列車ステージ(`-bench -stage=2`)で開いて撮り、2つ並びで両方流れること、ページを行き来して頭から流れ直すことを確認した(一時コードは消した)。実際に操作しての確認はまだ。
+
+### 2026-12-03 切り上げ・空中攻撃のチュートリアル(フェーズ2で出す)・列車ステージで撮り直した
+- `Tutorial.csv` に `AirAttack`: 1枚目 切り上げ攻撃(`attack_rise.mp4`)、2枚目 空中攻撃の弱＋強の2つ(`attack_air_weak.mp4`・`attack_air_heavy.mp4`)。`Attack` の3・4枚目から移した。
+- `PhaseStage004.csv`(列車ステージ)の `1,AllDead,A,2` の event を `Tutorial,AirAttack,60`(フェーズ2が始まって60F後に開く)。
+- 3本とも列車ステージで撮り直した(ユーザーの録画は使っていない)。一時コードで `-bench -stage=2` の中を自動で操作し(`Input::StartRecord` に毎フレーム1フレーム分のボタンを入れる)、毎フレーム JPEG に保存 → ffmpeg で 640x360・30fps・音なし。一時コードは消した。
+  - 切り上げ: X→X→X→Y で回転斬り上げ(index 0→1→2→28)、2.7秒。弱3の Y は入力の受付(comboInputStart 20)より前に押すと効かない。
+  - 空中弱: 回転斬り上げの後、落ちながら X を連打 → 空中弱1〜5(8→12)、3.0秒。**空中の X は近くに空中の敵がいないと空中弱5(叩き落とし)になる**ので、打ち上げた敵がいるときに撮る。回転斬り上げ(28)の最中の X は次へつながらなかった(押したのは落ち始めてから)。
+  - 空中強: ジャンプ→Y で地面へ突き下ろす(13)、1.6秒。着地の衝撃で剣兵2体が倒れる。
+- 確認: 一時コードでフェーズ1の敵を消して、フェーズ2の始まりで `AirAttack` の1ページ目が開くのを撮った。Debug・Release のビルドは通った。実際に遊んでの確認はまだ。
+
+### 2026-12-03 残りのチュートリアルの動画を撮った(どこに出すかの割り振り・動画だけ)
+- 割り振り(ユーザーが決めた): **列車ステージ(004)** 開始→1 攻撃 / 1→2 切り上げ・空中攻撃(ここまで入っている) / 2→3 部位破壊→確殺 / 3→4 スキル攻撃(弱・強)・敵のガード・ガードブレイク / 4→5 必殺技→血殺・真血殺・HUD の見方 / 5→6 ロックオンと対象の切り替え。
+  **チュートリアルステージ(006)** スタート 次の目的地を見る(RT)・チェックポイント / 最初の縦穴の前 ジャンプ・壁キック / 壁走りの前 壁走り / 倉庫 暗殺 / 最後の戦闘は空けておく。まだ置いていない: 回避・ジャスト回避、回復。
+- 動画は**出すステージで撮った**(一時コードで `-bench` の中を自動で操作して毎フレーム JPEG → ffmpeg で 640x360・30fps・音なし。一時コードは消した)。`data/Tutorial/` に置いた。
+  - 列車: `partbreak.mp4`(部位破壊 1.6秒)・`partbreak_kill.mp4`(確殺 2.6秒)・`skill_weak.mp4`(2.6秒)・`skill_heavy.mp4`(3.0秒)・`guard.mp4`(敵がガードする 2.2秒)・`guardbreak.mp4`(ため→ブレイク→Y→武器を奪って血殺 3.6秒)・`ult.mp4`(LT→スキルで血殺 3.6秒)・`ult_finish.mp4`(LT 2回で真血殺 5.4秒)・`lockon.mp4`(R3→右スティックで切り替え→戻す 4.2秒)。HUD は画像 `hud_gauge.png`(左上を切り抜き)・`hud_button.png`(左下を2倍)。フェーズ4の屋根の上は暗め。
+  - チュートリアルステージ: `wallkick.mp4`(最初の縦穴を壁キックで登る 2.6秒)・`wallrun.mp4`(Run_Dock の壁を走って向こうの足場へ 2.5秒)・`assassin.mp4`(倉庫の見張りの背後から暗殺 2.6秒)。
+- **まだ**: `Tutorial.csv` の行と、`PhaseStage004.csv` の 2→3・3→4・4→5・5→6 の event、チュートリアルステージ(006)の出す場所(敵を倒す前に出すなら EnterArea のフェーズが要る)。説明文も未作成。
+- チュートリアルステージにはチェックポイントが無かったので、RT の「次の目的地を見る」とチェックポイントの動画は撮れていない。→ 同じ日にチェックポイントを置いた(下の欄)。動画はまだ。
+- 撮るときに分かったこと: 見張り(Watch)の敵に Y を押すと暗殺になる(撮影では `SetIsPlayerFound(true)`)。ロックオンの切り替えは敵から約420まで近づかないと効かなかった。チュートリアルステージは登場演出の約330F は入力を受けない。
+
+### 2026-12-03 チュートリアル画面のデザイン(TutorialUI、T2 中央の一枚)
+- 案は `../tools/TutorialMock/tutorial_mock.html` の4つで、**T2(後ろのゲームを赤黒に透かし、真ん中の枠に動画と説明)に決定**。ポーズ・ステージセレクトと同じ MenuUI の素材を使う。
+- `UI/Menu/TutorialUI.h/.cpp`(MenuUI 継承、vcxproj/filters に登録)。`TutorialScene` が `unique_ptr` で持ち、描画は全部ここ。前の DrawContent / DrawMedia(白い文字だけ)は消した。
+  - 後ろ: 毎フレーム `GetDrawScreenGraph` で今の画面を写し、`GraphFilter(MONO)` → 赤を掛けて重ね、黒を 115 重ねる。そのうえに格子・ドットの雨・周辺減光。
+  - 枠: 150,52〜1130,648。見出しの帯に「チュートリアル」と右に「1 / 2」。動画は 16:9 で1つか2つ(2つなら下に見出し)、四隅に鉤。ページ名・線・説明は真ん中ぞろえ。送れる向きに矢印、下にページの菱形、下のボタン説明(最後のページは「A 閉じる / ← 前へ」)。値は .cpp 先頭。
+  - 説明文の `X` `Y` `A` `B` `RB` `LB` `RT` `LT` は `data/UI/button/` の画像にして描く(Shift-JIS の2バイト目に英字が来るので、2バイト文字を先に分けてから探す)。画像は読むときに透明な余白を切っている(X・Y は余白が大きい)。句読点は行の頭にしない。
+  - 演出: 開く(後ろ6F・枠は2F遅れで左から10F、ちらつき)、ページを替えると送った向きから8Fで入る、閉じる(10Fで右へ抜けて消え、14Fで `PopScene`)。開いてから10Fは入力を受けない。
+- `Tutorial.csv` に7列目 `caption`(動画ごとの見出し、`;` 区切り・省略可)。`TutorialPageData::captions`、`DataManager::LoadTutorial` で読む。Attack 0 と AirAttack 1 に入れた。
+- 確認: Debug(x64)はビルドが通った。一時コードでステージに入ってすぐ Attack / AirAttack を開き、Release(scratchpad に出したもの)で画面を撮った(一時コードは消した)。**Release(x64)は exe が起動中で上書きできなかった**。**ページ送り・閉じる演出・最後のページの表示は操作して見ていない**。
+
+### 2026-12-03 チュートリアルステージ(006)にチェックポイントを置いた
+- `data/Stage/Checkpoints/Stage006.csv`(4か所。列は Stage005 と同じ、半径は全部150):
+  - `CP_Start`(0,0,0、向き0、phase1): スタート。始まったときに中にいるので演出なしで起動済み。
+  - `CP_Warehouse`(3150,500,3200、向き0、phase1): 荷揚げ場から倉庫の見張りへ向かう幅3mの通路の入口(天井 y1050。柱は天井を抜ける)。スタートから見て最初の「次の目的地」。
+  - `CP_Neon`(2300,500,4550、向き-90、phase2): 倉庫の裏口(扉 x2630)を出た街。連続壁走り・空中暗殺の前。
+  - `CP_Courtyard`(-1350,100,4550、向き-90、phase3): 中庭(Area_Battle と同じ所)。3体の戦闘の前。
+  - 最後の縦穴の前には置いていない(移動だけのフェーズには置かない決まり)。最後の戦闘の後は「次」が無い。
+- 床の高さは `../tools/GateModel/probe_gap.exe` で当たり判定から測った(通路の入口は上から探すと y1100 の物に当たるので、y800 から探した)。
+- 確認: 一時コードで各チェックポイントの手前に置いて撮り、順番に踏ませた(一時コードは消した)。倉庫の通路の奥・裏口の前に柱と CHECKPOINT の文字が見え、踏むと last が 0→1→2→3 と進み、中庭で起動の演出が出た。**実際に歩いて踏む・死んで戻る・RT で見る確認はまだ**。Debug はビルドした。Release は exe が起動中でリンクできなかった。
+
+### 2026-12-03 チュートリアルステージ(006)に壁キック・壁走り・暗殺のチュートリアルを出すフェーズを足した(案1)
+- 場所に着いたら開くように、**エリアに入ったら進むフェーズを3つ前に足した**。遷移表 `PhaseStage006.csv`:
+  `0 Start→1` / `1 EnterArea Area_Kick→2 / Tutorial,WallKick,10` / `2 EnterArea Area_Run→3 / Tutorial,WallRun,10` / `3 EnterArea Area_Assassin→4 / Tutorial,Assassin,10` / `4 AllDead T1→5` / `5 AllDead T2→6` / `6 AllDead T3→7` / `7 EnterArea Area_Goal→-1 GameClear`。
+- 番号を付け直した物(前の番号 → 今):
+  - `Enemies/Enemies006.csv`: 見張り T1 1→4(Area_Assassin に入ったときに出る。部屋の中なので見えない所で出る)、空中暗殺の T2 2→5、中庭の3体 T3 3→6。
+  - `Gates/Stage006.csv`: 倉庫の裏口のシャッター openPhase 2→5、塔の縦穴のシャッター 4→7。
+  - `Checkpoints/Stage006.csv`: CP_Warehouse 1→4、CP_Neon 2→5、CP_Courtyard 3→6(CP_Start は1のまま)。
+- エリアを2つ足した(`PhaseAreas/Stage006.csv`。床の高さは probe_gap で測った): `Area_Kick`(0,150,650 / 700,150,100。操車場の、最初の縦穴の5mほど手前の幅いっぱい)、`Area_Run`(500,650,2000 / 100,150,500。荷揚げ場の、壁走りの足場の縁の約7m手前を横切る帯)。暗殺は前からある `Area_Assassin`(倉庫の通路)を使う。
+- `Tutorial.csv` に `WallKick` / `WallRun` / `Assassin`(1ページずつ、動画は wallkick / wallrun / assassin.mp4)。説明文は仮。
+- **Unity から書き出し直すと消える**: `Enemies006.csv` のフェーズ番号・`PhaseAreas/Stage006.csv` の Area_Kick / Area_Run(TutorialStageTool)、`Gates/Stage006.csv` の openPhase(GateAssetTool.ExportTutorialGates)。Unity 側も同じに直すこと(Unity MCP がつながらなかったので直していない)。
+- 確認: 一時コードで各エリアにプレイヤーを置き、敵は DebugClearEnemies で消して通した(一時コードは消した)。フェーズが 1→2→…→7 と進み、3つのチュートリアルが開いて動画と説明が出た。フェーズ4で見張りが部屋に出て、フェーズ5で裏口のシャッターが開いた。**実際に歩いて通す・死んでチェックポイントから戻る確認はまだ**。Debug・Release ともビルドした。
+- このときチュートリアルの画面(`TutorialScene` → `UI/Menu/TutorialUI`)は別の作業で作り直し中だった(撮った画面はその新しい見た目)。
+
+### 2026-12-04 列車ステージ(004)の残りのチュートリアルを登録した
+- `Tutorial.csv` に4つ(9ページ)を足した。説明の文は仮。
+  - `PartBreak`: 部位破壊(`partbreak.mp4`) → 確殺(`partbreak_kill.mp4`)
+  - `Skill`: スキル(`skill_weak.mp4`・`skill_heavy.mp4` を並べる) → 敵のガード(`guard.mp4`) → ガードブレイク(`guardbreak.mp4`)
+  - `Ult`: 必殺技(`ult.mp4`) → 真血殺(`ult_finish.mp4`) → 画面の見かた(`hud_gauge.png`・`hud_button.png` を並べる)
+  - `LockOn`: ロックオン(`lockon.mp4`)
+- `PhaseStage004.csv`: 2→3 `PartBreak`、3→4 `Skill`、4→5 `Ult`、5→6 `LockOn`(どれも 60F 後。前の 0→1・1→2 と同じ)。これで 12/03 の割り振りの列車の分は全部入った。
+- 確認: 一時コード(`-cpcheck`、消した)で列車ステージの敵をフェーズごとに消して 1→6 まで進め、6つのチュートリアル・13ページが順に開くのを撮った。新しい9ページは説明が2行に収まり、動画・画像も出た。Debug・Release ともビルドした。**実際に遊んで出るタイミングの確認はまだ**。
+- 気になる所: ロックオンの「R3」は文字のまま(ボタンの画像が無い)。部位破壊の「部位を失った敵は弱ります」は中身を確かめていない。
+
+### 2026-12-04 「次の目的地を見る」と HUD のチュートリアルを動画にした
+- `data/Tutorial/looknext.mp4`(3.0秒): チュートリアルステージ(006)のスタートで、登場の演出が終わってから RT を押し続ける(色が抜けて次のチェックポイントの紋が出る)。**ボタンは RT**(ユーザーは LT と言っていたが、コードは `IsPressed("RT")`)。
+  - スタートが原点なので、撮るときはデバッグの座標軸(`SceneMain::DrawGrid` の緑の線)を一時的に消した。
+- `data/Tutorial/hud_gauge.mp4`(6.6秒・左上を切り抜き)・`hud_button.mp4`(3.0秒・左下を拡大): 列車ステージのフェーズ4で、攻撃でゲージがたまる → LB＋X でスキル(25 使う) → 被弾で HP が減る → 必殺技ゲージが満タンで光る。切り抜く範囲は前の画像と同じ。
+- `Tutorial.csv`: `Ult` の3ページ目(画面の見かた)を画像2枚 → 動画2本にした。`LookNext`(次の目的地)を足した。前の `hud_gauge.png`・`hud_button.png` は使わなくなった(消していない)。
+- `PhaseStage006.csv`: 0→1 に `Tutorial,LookNext,30`。登場の演出の間は「イベント中」でチュートリアルを開かないので、演出が終わってから開く。
+- 確認: 一時コード(消した)で、006 のスタートで「次の目的地」が開くこと、列車で必殺技の3ページ目に動画2本が並んで流れることを撮った。Debug・Release ともビルドした。
+
+### 2026-12-04 チュートリアルステージの最初のチュートリアルが閉じなかった件
+- 原因: `SceneMain::NormalUpdate` の最初で `SetInputBlocked(GetIsEventPlaying())`(登場演出中なので true)→ 同じフレームの中で演出が終わる → 最後に `CanOpenTutorial()` が通って `TutorialScene` が開く。チュートリアルの間は SceneMain が更新されないので、入力止めが true のまま残り、A・B が効かなかった。
+- 直した(案2): チュートリアルを開く `if` の中、`PushScene` の直前で `Input::GetInstance().SetInputBlocked(false)`。
+- 確認: 一時コードで、チュートリアルが開いている間の入力止めが 直す前 1 → 直した後 0 になったのを記録した。実際にパッドで閉じる確認はまだ。Debug・Release ともビルドした。

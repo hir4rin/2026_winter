@@ -1,8 +1,8 @@
 #from,condition,param,to,event,eventParam,eventDelay,condition:Start:AllDead:KillCount:Timer:EnterArea
 0,Start,,1,Tutorial,Attack,60
-1,AllDead,A,2,None,,
-2,AllDead,B,3,None,,
-3,AllDead,C,4,None,,
-4,AllDead,D,5,None,,
-5,AllDead,E,6,None,,
+1,AllDead,A,2,Tutorial,AirAttack,60
+2,AllDead,B,3,Tutorial,PartBreak,60
+3,AllDead,C,4,Tutorial,Skill,60
+4,AllDead,D,5,Tutorial,Ult,60
+5,AllDead,E,6,Tutorial,LockOn,60
 6,AllDead,F,-1,Ending,,

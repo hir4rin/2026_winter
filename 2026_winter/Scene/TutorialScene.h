@@ -1,7 +1,10 @@
 ﻿#pragma once
 #include "Scene.h"
+#include <memory>
 #include <string>
 #include <vector>
+
+class TutorialUI;
 
 /// <summary>
 /// チュートリアルシーン(下のシーンに重ねて出す。A/左右でページ送り、Bで閉じる)
@@ -21,6 +24,7 @@ private:
 		std::vector<Media> media;//2つまで
 		std::string title;
 		std::string text;
+		std::vector<std::string> captions;
 	};
 public:
 	//id: Tutorial.csv の id
@@ -38,15 +42,12 @@ public:
 	void FadeOutDraw() override;
 private:
 	void StartFadeOut();
-	//ページを替える(動画は頭から流す)
-	void ChangePage(int next);
-	//0:透明 1:表示
-	void DrawContent(float alpha);
-	//画像・動画を描く(2つなら横に並べる)
-	void DrawMedia(const Page& page);
+	//ページを替える(動画は頭から流す。dir: 1で次へ、-1で前へ、0は最初)
+	void ChangePage(int next, int dir);
 private:
 	std::vector<Page> m_pages;
 	int m_pageIndex = 0;
 
 	int m_fadeFrame = 0;
+	std::unique_ptr<TutorialUI> m_ui;
 };

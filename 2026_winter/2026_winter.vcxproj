@@ -369,6 +369,7 @@
     <ClCompile Include="UI\HUD\BossHpUI.cpp" />
     <ClCompile Include="UI\Menu\MenuUI.cpp" />
     <ClCompile Include="UI\Menu\PauseUI.cpp" />
+    <ClCompile Include="UI\Menu\TutorialUI.cpp" />
     <ClCompile Include="UI\Menu\ResultUI.cpp" />
     <ClCompile Include="UI\UIFont.cpp" />
   </ItemGroup>
@@ -615,6 +616,7 @@
     <ClInclude Include="UI\HUD\BossHpUI.h" />
     <ClInclude Include="UI\Menu\MenuUI.h" />
     <ClInclude Include="UI\Menu\PauseUI.h" />
+    <ClInclude Include="UI\Menu\TutorialUI.h" />
     <ClInclude Include="UI\Menu\ResultUI.h" />
     <ClInclude Include="UI\UIFont.h" />
   </ItemGroup>

@@ -1,0 +1,5 @@
+#name,posX,posY,posZ,rotYDeg,phase,radius
+CP_Start,0,0,0,0,1,150
+CP_Warehouse,3150,500,3200,0,4,150
+CP_Neon,2300,500,4550,-90,5,150
+CP_Courtyard,-1350,100,4550,-90,6,150

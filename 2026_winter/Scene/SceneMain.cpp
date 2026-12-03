@@ -450,6 +450,8 @@ void SceneMain::NormalUpdate()
 	//チュートリアルを開く
 	if (m_phaseManager->IsTutorialReady() && CanOpenTutorial())
 	{
+		//演出が同じフレームで終わったときの入力止めを戻す
+		Input::GetInstance().SetInputBlocked(false);
 		m_controller.PushScene(std::make_shared<TutorialScene>(m_controller, m_phaseManager->TakeTutorial()));
 	}
 
