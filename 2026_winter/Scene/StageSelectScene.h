@@ -1,6 +1,8 @@
 ﻿#pragma once
 #include "Scene.h"
 #include "UI/Menu/MenuUI.h"
+#include <array>
+#include "Stage/StageInfo.h"
 
 /// <summary>
 /// ステージセレクトシーン
@@ -36,6 +38,9 @@ private:
 	int m_fadeFrame = 0;//フェードの経過フレーム
 	//NG4風のメニュー
 	MenuUI m_menu;
+	//ステージごとの画像(data/UI/StageSelect/stage番号.jpg。無ければ-1)
+	std::array<int, static_cast<int>(StageType::Num)> m_stageImages;
+	std::array<int, static_cast<int>(StageType::Num)> m_bestScores;
 	//右のパネルに今のステージの説明を入れる
 	void ApplyCursor();
 };

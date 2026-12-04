@@ -12,5 +12,7 @@ public:
     void Update() override;
     void Exit() override;
 	void DebugDraw()override;
+private:
+	bool m_isFallSePlayed = false;//倒れた音を鳴らしたか
 };
 

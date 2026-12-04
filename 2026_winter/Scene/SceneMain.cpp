@@ -45,6 +45,7 @@
 
 namespace
 {
+	constexpr int kBgmFadeFrame = 30;//前のシーンのBGMからの切り替え
 	//グリッドの範囲と間隔
 	constexpr float kGridRange = 500.0f;
 	constexpr float kGridSpan = 100.0f;
@@ -188,6 +189,8 @@ void SceneMain::Init()
 	//Unityで書き出した敵配置CSVを読み込んで、最初のフェーズの敵を出す
 	DataManager::GetInstance().LoadEnemySpawnData(stageInfo.enemySpawnNumber);
 	const auto& spawnData = DataManager::GetInstance().GetEnemySpawnData();
+	//ステージのBGM(ボス戦の途中から始めるときは、この後の PhaseManager::Init でボスの曲に変わる)
+	if (stageInfo.bgm != nullptr) System::GetInstance().GetSoundManager().ChangeBgm(stageInfo.bgm, kBgmFadeFrame);
 	m_phaseManager = std::make_shared<PhaseManager>();
 	if (!spawnData.empty())
 	{

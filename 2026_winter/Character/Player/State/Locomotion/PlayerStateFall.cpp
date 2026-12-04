@@ -51,7 +51,7 @@ void PlayerStateFall::Update()
 		player->m_rb.m_vel.y = 0.0f;//y軸の速度を0にする
 		//ジャンプ状態を解除
 		player->m_isGround = true;//地面にいる状態にする
-		//System::GetInstance().GetSoundManager().PlaySE("JumpUpAndDown");//着地音
+		System::GetInstance().GetSoundManager().PlaySE("Land");
 		if (input.IsLeftStickInput())
 		{
 			//入力があればWalk状態に遷移する

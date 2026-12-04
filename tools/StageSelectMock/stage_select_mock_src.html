@@ -1,0 +1,1505 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ステージセレクトの詳細パネル モック</title>
+<style>
+  :root { --bg:#0b060c; --fg:#f2dde0; --red:#e62d46; --dim:#9a6a72; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:"游ゴシック","Yu Gothic",sans-serif; }
+  .wrap { max-width:1280px; margin:0 auto; padding:16px; }
+  h1 { font-size:18px; margin:0 0 4px; }
+  p.note { margin:0 0 12px; color:var(--dim); font-size:13px; line-height:1.6; }
+  .tabs { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  .tabs button, .ctrl button { background:#1a0d12; color:var(--fg); border:1px solid #5a2430; padding:6px 12px; cursor:pointer; font-size:13px; }
+  .tabs button.on, .ctrl button.on { background:var(--red); border-color:var(--red); color:#fff; }
+  canvas { width:100%; height:auto; display:block; background:#000; outline:1px solid #3a1820; }
+  .ctrl { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; align-items:center; font-size:13px; color:var(--dim); }
+  .desc { font-size:13px; line-height:1.7; color:#d8c0c4; background:#140a0e; border-left:3px solid var(--red); padding:8px 12px; }
+  body.shot .wrap > :not(canvas) { display:none; }
+  body.shot .wrap { padding:0; max-width:none; }
+  body.shot canvas { outline:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ステージセレクトの右の詳細パネル: 画像＋備考の案</h1>
+  <p class="note">↑ ↓ でステージを選ぶ、1〜8 で D1〜D8、0 で今。画像は今までに撮った画面を切り出した仮のもの(テスト・デモは画像なしのときの見え方)。備考の中身(目安・難しさ・敵・覚える操作)も仮。</p>
+  <div class="tabs" id="tabs"></div>
+  <canvas id="cv" width="1280" height="720"></canvas>
+  <div class="ctrl">
+    画像の切り替え:
+    <span id="trans"></span>
+    写真の色: <span id="pstyle"><button>そのまま</button><button>墨絵</button><button>赤黒</button></span>
+    <button id="auto">自動で送る: オフ</button>
+    <button id="rec">記録の行: オン</button>
+    <button id="slow">1/4の速さ: オフ</button>
+  </div>
+  <div class="desc" id="desc"></div>
+</div>
+<script>
+const W = 1280, H = 720;
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+const SRC = /*SRC*/{}/*SRC*/;
+const img = {};
+
+const RED = [230, 45, 70];
+const BG = [14, 8, 16];
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const FONT = '"游明朝","Yu Mincho",serif';
+const C_BRIGHT = 'rgb(255,236,238)', C_TEXT = 'rgb(220,150,160)', C_HEAD = 'rgb(255,215,220)';
+
+// StageInfo.h の kStageInfos と同じ順番。備考は仮
+const STAGES = [
+  { name: 'テストステージ', img: null, time: '―', diff: 0, enemy: 'テスト用の敵', learn: '―', record: '―',
+    text: '今までの動作確認用ステージ' },
+  { name: 'デモステージ', img: null, time: '約5分', diff: 2, enemy: '剣兵・銃兵・ボス', learn: '壁走り・壁キック', record: '―',
+    text: '屋上 → 通り → 高架道路 → ボス広場(壁走り・壁キックで進む)' },
+  { name: '列車ステージ', img: 'train', time: '約5分', diff: 1, enemy: '剣兵・銃兵', learn: '攻撃・回避', record: 'A  4:52',
+    text: 'トンネルを走るDDO列車の上で戦う。平台車 → 車内 → スロープで屋根 → 車内 → 最後尾' },
+  { name: 'ステージ1', img: 'cyber', time: '約5分', diff: 3, enemy: '剣兵・銃兵・バズーカ兵・ボス', learn: '連続の壁走り', record: '未クリア',
+    text: '雨の街 → ピラミッド前の広場 → 壁走りで溝を越える → 閉じた部屋 → ボス広場' },
+  { name: 'チュートリアル', img: 'tutorial', time: '約3分', diff: 1, enemy: '剣兵・銃兵', learn: '壁キック・壁走り・暗殺', record: 'S  2:41',
+    text: '操車場 → 壁キック → 壁走り → 倉庫で暗殺 → 街で連続壁走りと空中暗殺 → 戦闘 → 長い縦穴' },
+  { name: 'トレーニング', img: 'training', time: '自由', diff: 0, enemy: '選んで出す', learn: '自由に練習', record: '―',
+    text: '四角い部屋。西の壁で壁走り、北東の縦穴を壁キックで登る、真ん中の広場で戦う' },
+];
+
+const VARIANTS = [
+  { key: 'N', label: '今',
+    desc: '今のゲーム(MenuUI::DrawDetailPanel)。右上の枠に名前と説明の文だけ。下が空いている。' },
+  { key: 'A', label: 'A 上に横長の画像・下に備考',
+    desc: '枠を左の一覧と同じ高さまで伸ばし、上に横長(約2.9:1)に切った画像、下に名前と備考を2列(目安・難しさ / 敵・覚える操作)、その下に説明の文。画像が一番大きく、ステージの空気が伝わる。' },
+  { key: 'B', label: 'B 左に画像・右に備考',
+    desc: '左に 16:9 の画像、その下に説明の文。右の列に名前と備考を1行ずつ(括弧の印＋項目名＋中身)。表のように読めるので、項目が増えても崩れにくい。' },
+  { key: 'C', label: 'C 画像を敷いて文字を重ねる',
+    desc: '枠いっぱいに画像を敷き、下を暗くして名前・説明・備考を重ねる。一番ゲームの画面らしく、派手。文字が画像に負けないよう下と左を暗くする。画像がないステージは網点の地になる。' },
+  { key: 'D', label: 'D(D1) 写真を貼った資料',
+    desc: '「画像を貼って備考を書く」をそのまま形にした案。少し傾けた写真を赤いテープで貼り、右の罫線に備考を書き込む。写真の角に朱印(ステージの番号)。任務の資料を見ている感じ。' },
+  { key: 'D2', label: 'D2 巻物',
+    desc: '和紙の巻物を横に広げ、右から縦書きで名前・朱印・備考・説明、左に写真を貼る。選ぶたびに巻物が少し開き直す。一番「和」に寄せた形。縦書きなので備考が長いと列が増える。' },
+  { key: 'D3', label: 'D3 機密ファイル',
+    desc: '赤黒のフォルダの上に書類。写真はクリップで留め、右に枠のある表(項目名の欄は薄い朱)、下に概要、右下に「極秘」の判。耳に FILE No.。表なので一番読みやすく、項目を増やしやすい。' },
+  { key: 'D4', label: 'D4 調査ボード',
+    desc: '暗い板に、大きな写真と、同じ画像の一部を切り抜いた小さな写真2枚をピンで留め、赤い糸で付箋につなぐ。付箋に目安・敵・覚える操作など。選ぶたびに糸が張り直す。にぎやかで「調べている」感じが強い。' },
+  { key: 'D5', label: 'D5 写真が積み重なる',
+    desc: 'D1 の写真を、選ぶたびに右上から投げ込んで上に重ねる。前に見たステージの写真が下に暗く残る(4枚まで)。右は D1 と同じ罫線のメモ。切り替えの気持ちよさを優先した形。' },
+  { key: 'D6', label: 'D6 手帳の見開き',
+    desc: '黒い革の手帳を開いた形。左のページに写真(四隅を角で留める)と説明、右のページに罫線と備考。選ぶとページがめくれる。落ち着いていて、文字がたくさん入る。' },
+  { key: 'D7', label: 'D7 写真に墨で書き込む',
+    desc: '写真を大きく貼り、上に赤い筆の丸(敵・目標)と白い筆の矢印(進む方向)を書き込む。選んでから筆で描かれていく。ステージで何をするかが絵で分かる。書き込みはステージごとに用意が要る。' },
+  { key: 'D8', label: 'D8 封筒から出る密書',
+    desc: '開いた封筒から写真がすっと出てくる。封筒には封蝋(忍)と「ステージ名 殿」、右に手紙で備考と説明。選ぶたびに写真が出直す。指令を受け取る感じ。' },
+  { key: 'N1', label: 'N1 苦無で留める', group: 1,
+    desc: '暗い板の壁に、写真と結び文(備考を書いた紙)を苦無で突き刺して留める。選ぶたびに苦無が右から飛んできて刺さり、紙が揺れる。' },
+  { key: 'N2', label: 'N2 掛け軸と短冊', group: 1,
+    desc: '写真を掛け軸(赤黒の表装)に仕立てて吊るし、右に短冊を吊るして備考を縦書き。選ぶと掛け軸が上から下へ開く。床の間を見ている感じ。' },
+  { key: 'N3', label: 'N3 障子が開く', group: 1,
+    desc: '写真の前に障子。選ぶと障子が閉まって、開くと次のステージが見える。右の障子の紙に備考を筆で書く。屋敷に忍び込む感じ。' },
+  { key: 'N4', label: 'N4 あぶり出し', group: 1,
+    desc: '白紙の密書を火であぶると、焦げ茶の文字と焼け縁の写真が浮かび上がる。選ぶたびに白紙に戻ってあぶり直す。忍びの密書らしさが一番強い。' },
+  { key: 'N5', label: 'N5 煙玉と呪符', group: 1,
+    desc: '選ぶと煙玉でドロンと消えて、煙の中から次の写真が出る。右に長い呪符(お札)を1枚貼り、備考を縦書き、朱の印と梵字風の線。' },
+  { key: 'N6', label: 'N6 手裏剣と木札', group: 1,
+    desc: '写真の四隅を手裏剣で板に打ち付ける(選ぶと回りながら飛んでくる)。備考は釘に紐で吊るした木札に焼き印のように書く。' },
+  { key: 'N7', label: 'N7 丸窓から覗く', group: 1,
+    desc: '漆喰の壁の丸窓(格子つき)からステージを覗く。窓の横に筆の縦書きで名前と備考。静かで和の空気が強い。夜の月明かりのように窓のまわりがほのかに光る。' },
+  { key: 'N8', label: 'N8 忍法帖', group: 1,
+    desc: '和綴じの忍法帖を開いた形(右綴じ)。右のページに縦書きの備考、左のページに写真を挿絵として。題箋に「忍法帖 其の〜」。選ぶと右から左へページをめくる。' },
+];
+let photoStyle = 0;
+
+const TRANS = [
+  { key: 'fade', label: 'フェード' },
+  { key: 'slide', label: '横から差し込む' },
+  { key: 'slash', label: '斬って替わる' },
+];
+
+let variant = 1, cursor = 3, frame = 0, selFrame = 99, prevCursor = -1, transIdx = 2;
+let auto = false, autoT = 0, showRec = true, slow = false, openFrame = 0;
+
+// ---- 色を掛けた画像(SetDrawBright 相当) ----
+const tintCache = new Map();
+function tinted(name, c) {
+  const k = name + c.join(',');
+  if (tintCache.has(k)) return tintCache.get(k);
+  const src = img[name];
+  const oc = document.createElement('canvas');
+  oc.width = src.width; oc.height = src.height;
+  const o = oc.getContext('2d');
+  o.drawImage(src, 0, 0);
+  o.globalCompositeOperation = 'multiply';
+  o.fillStyle = rgb(c);
+  o.fillRect(0, 0, oc.width, oc.height);
+  o.globalCompositeOperation = 'destination-in';
+  o.drawImage(src, 0, 0);
+  tintCache.set(k, oc);
+  return oc;
+}
+function drawTiled(name, x1, y1, x2, y2, tile, u, v, c, a, op = 'source-over') {
+  const t = tinted(name, c);
+  const p = ctx.createPattern(t, 'repeat');
+  p.setTransform(new DOMMatrix().translate(x1 - u * tile, y1 - v * tile).scale(tile / t.width));
+  ctx.save();
+  ctx.globalCompositeOperation = op;
+  ctx.globalAlpha *= a / 255;
+  ctx.fillStyle = p;
+  ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+  ctx.restore();
+}
+function drawFrame(x1, y1, x2, y2, c = RED) {
+  const t = tinted('frame', c);
+  const C = 16, S = 48;
+  const xs = [x1, x1 + C, x2 - C, x2], ys = [y1, y1 + C, y2 - C, y2];
+  const sp = [0, C, S - C], sl = [C, S - 2 * C, C];
+  for (let iy = 0; iy < 3; iy++) for (let ix = 0; ix < 3; ix++) {
+    if (ix === 1 && iy === 1) continue;
+    ctx.drawImage(t, sp[ix], sp[iy], sl[ix], sl[iy], xs[ix], ys[iy], xs[ix + 1] - xs[ix], ys[iy + 1] - ys[iy]);
+  }
+}
+function text(str, x, y, size, color, space = 0, align = 'left') {
+  ctx.font = `bold ${size}px ${FONT}`;
+  ctx.letterSpacing = space + 'px';
+  ctx.textBaseline = 'top';
+  ctx.textAlign = align;
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+  ctx.letterSpacing = '0px';
+  ctx.textAlign = 'left';
+}
+function textW(str, size, space = 0) {
+  ctx.font = `bold ${size}px ${FONT}`;
+  ctx.letterSpacing = space + 'px';
+  const w = ctx.measureText(str).width;
+  ctx.letterSpacing = '0px';
+  return w;
+}
+function wrapText(str, x, y, maxW, lh, size, color, space = 1) {
+  let line = '', n = 0;
+  for (const ch of str) {
+    if (textW(line + ch, size, space) > maxW && line) { text(line, x, y + lh * n, size, color, space); line = ''; n++; }
+    line += ch;
+  }
+  if (line) { text(line, x, y + lh * n, size, color, space); n++; }
+  return n;
+}
+function fadeLine(x1, y, x2, h = 3) { ctx.drawImage(tinted('lineFade', RED), x1, y, x2 - x1, h); }
+
+// ---- MenuUI と同じ部品 ----
+function drawMenuBg() {
+  ctx.fillStyle = rgb(BG); ctx.fillRect(0, 0, W, H);
+  drawTiled('grid', 0, 0, W, H, 64, 0, 0, RED, 14, 'lighter');
+  drawTiled('rain', 0, 0, W, H, 256, 0, -frame * 0.004, RED, 170, 'lighter');
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(img.vignette, 0, 0, W, H); ctx.restore();
+}
+function drawTitle(title) {
+  const x1 = 70, x2 = 1210, y = 40, cx = W / 2;
+  ctx.drawImage(tinted('lineFade', RED), x1, y - 2, x2 - x1, 4);
+  ctx.strokeStyle = rgb(RED); ctx.lineWidth = 1.2;
+  for (const x of [x1, x2]) { ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.stroke(); }
+  const d = 5;
+  ctx.fillStyle = rgb(RED);
+  ctx.beginPath(); ctx.moveTo(cx, y - d * 1.6); ctx.lineTo(cx + d, y); ctx.lineTo(cx, y + d * 1.6); ctx.lineTo(cx - d, y); ctx.fill();
+  text(title, cx, 50, 22, rgb(RED), 6, 'center');
+}
+function headerBand(x1, y1, x2, label) {
+  const hy1 = y1 + 8, hy2 = y1 + 34, ix1 = x1 + 8, ix2 = x1 + 34;
+  ctx.strokeStyle = rgb(RED); ctx.lineWidth = 1;
+  ctx.strokeRect(ix1 + 0.5, hy1 + 0.5, ix2 - ix1, hy2 - hy1);
+  const cell = (ix2 - ix1) / 4;
+  ctx.fillStyle = rgb(RED);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    if ((i * 3 + j * 5) % 3 === 0) continue;
+    ctx.fillRect(ix1 + cell * i + 2, hy1 + cell * j + 2, cell - 3, cell - 3);
+  }
+  ctx.fillStyle = 'rgb(205,40,62)';
+  ctx.fillRect(x1 + 39, hy1, x2 - 8 - (x1 + 39), hy2 - hy1);
+  text(label, x1 + 53, hy1 + 4, 17, C_HEAD, 1);
+}
+function headerLine(label, x1, y, x2) {
+  text(label, x1, y, 17, rgb(RED), 1);
+  const w = textW(label, 17, 1) + 8;
+  ctx.strokeStyle = rgb(RED); ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x1 + w, y + 10.5); ctx.lineTo(x2, y + 10.5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x2, y + 10.5, 3.5, 0, Math.PI * 2); ctx.stroke();
+}
+function selectBar(x, y, w, h) {
+  const pulse = 0.5 + 0.5 * Math.sin(frame * 0.08);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha *= (35 + 30 * pulse) / 255;
+  ctx.drawImage(tinted('glow', [RED[0], RED[1] >> 1, RED[2] >> 1]), x - 10, y - 8, w + 20, h + 16);
+  ctx.restore();
+  ctx.save(); ctx.globalAlpha *= 220 / 255;
+  ctx.translate(x + w, y); ctx.scale(-1, 1);
+  ctx.drawImage(tinted('selectBase', RED), 0, 0, w, h);
+  ctx.restore();
+  drawTiled('halftone', x, y, x + w, y + h, 6, 0, 0, [40, 0, 10], 90);
+  ctx.fillStyle = 'rgb(255,90,110)'; ctx.fillRect(x, y, 3, h);
+}
+function drawList() {
+  const x1 = 57, y1 = 117, x2 = 417, y2 = 623;
+  drawFrame(x1, y1, x2, y2);
+  headerBand(x1, y1, x2, 'ステージ一覧');
+  // 選択帯は前の項目から 7F で滑ってくる
+  const t = Math.min(1, selFrame / 7), inv = 1 - t;
+  const yOf = (i) => 172 + 44 * i;
+  const by = prevCursor < 0 ? yOf(cursor) : yOf(cursor) + (yOf(prevCursor) - yOf(cursor)) * inv * inv * inv;
+  selectBar(66, by, 412 - 66, 36);
+  STAGES.forEach((s, i) => {
+    const y = yOf(i);
+    const on = i === cursor;
+    if (!on) { ctx.save(); ctx.globalAlpha *= 200 / 255; ctx.drawImage(tinted('bracket', RED), 64, y, 12, 36); ctx.restore(); }
+    const pop = on ? 8 * Math.min(1, selFrame / 10) : 0;
+    text(s.name, 92 + pop, y + 6, 22, on ? C_BRIGHT : rgb(RED), 3);
+  });
+}
+function drawGuide() {
+  const y = 676, cx = W / 2;
+  fadeLine(380, y - 1, 900, 3);
+  ctx.fillStyle = rgb(BG); ctx.fillRect(cx - 220, y - 14, 440, 28);
+  const items = [['btnA', '決定'], [null, '↑↓ 選択'], ['btnY', '操作説明'], ['btnB', '戻る']];
+  let total = 0;
+  const ws = items.map(([b, s]) => { const w = (b ? 30 : 0) + textW(s, 17, 1) + 26; total += w; return w; });
+  let x = cx - total / 2;
+  items.forEach(([b, s], i) => {
+    if (b) ctx.drawImage(img[b], x, y - 12, 24, 24);
+    text(s, x + (b ? 30 : 0), y - 10, 17, rgb(RED), 1);
+    x += ws[i];
+  });
+}
+
+// ボタンの画像は透明な余白を切り取って使う(Y は余白が大きい)
+function cropButtons() {
+  for (const k of Object.keys(img)) {
+    if (!k.startsWith('btn')) continue;
+    const s = img[k], c = document.createElement('canvas');
+    c.width = s.width; c.height = s.height;
+    const o = c.getContext('2d'); o.drawImage(s, 0, 0);
+    const d = o.getImageData(0, 0, c.width, c.height).data;
+    let x1 = c.width, y1 = c.height, x2 = -1, y2 = -1;
+    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+      if (d[(y * c.width + x) * 4 + 3] > 16) { x1 = Math.min(x1, x); y1 = Math.min(y1, y); x2 = Math.max(x2, x); y2 = Math.max(y2, y); }
+    }
+    if (x2 < 0) continue;
+    const r = document.createElement('canvas');
+    r.width = x2 - x1 + 1; r.height = y2 - y1 + 1;
+    r.getContext('2d').drawImage(s, x1, y1, r.width, r.height, 0, 0, r.width, r.height);
+    img[k] = r;
+  }
+}
+
+// ---- 画像 ----
+// 画像を枠に「はみ出さないように切って」描く(object-fit: cover)
+function coverImage(name, x, y, w, h) {
+  const im = img[name];
+  const s = Math.max(w / im.width, h / im.height);
+  const sw = w / s, sh = h / s;
+  // 写真の色: 0 そのまま / 1 墨絵 / 2 赤黒
+  ctx.save();
+  if (photoStyle === 1) ctx.filter = 'grayscale(1) contrast(1.5) brightness(1.15) sepia(0.25)';
+  if (photoStyle === 2) ctx.filter = 'grayscale(1) contrast(1.35) brightness(1.1)';
+  ctx.drawImage(im, (im.width - sw) / 2, (im.height - sh) / 2, sw, sh, x, y, w, h);
+  ctx.restore();
+  if (photoStyle === 2) { ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(235,70,90)'; ctx.fillRect(x, y, w, h); ctx.restore(); }
+}
+// 画像がないとき: 暗い地に網点と大きな薄い名前
+function noImage(stage, x, y, w, h) {
+  ctx.fillStyle = 'rgb(22,10,16)'; ctx.fillRect(x, y, w, h);
+  drawTiled('halftone', x, y, x + w, y + h, 8, 0, frame * 0.002, [120, 20, 36], 120);
+  drawTiled('grid', x, y, x + w, y + h, 48, 0, 0, RED, 30, 'lighter');
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  text(stage.name, x + w / 2, y + h / 2 - h * 0.13, h * 0.26, rgb(RED, 0.12), 4, 'center');
+  ctx.restore();
+  text('NO IMAGE', x + w / 2, y + h / 2 + h * 0.16, 15, rgb(RED, 0.75), 6, 'center');
+}
+function stageImageRaw(stage, x, y, w, h) {
+  if (stage.img) coverImage(stage.img, x, y, w, h); else noImage(stage, x, y, w, h);
+}
+// 切り替えの演出つきで描く
+function stageImage(x, y, w, h) {
+  const cur = STAGES[cursor];
+  const prev = prevCursor >= 0 ? STAGES[prevCursor] : null;
+  const tr = TRANS[transIdx].key;
+  const dur = tr === 'fade' ? 8 : 10;
+  const t = Math.min(1, selFrame / dur);
+  const e = 1 - Math.pow(1 - t, 3);
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  if (!prev || t >= 1) {
+    stageImageRaw(cur, x, y, w, h);
+  } else if (tr === 'fade') {
+    stageImageRaw(prev, x, y, w, h);
+    ctx.globalAlpha *= e; stageImageRaw(cur, x, y, w, h);
+  } else if (tr === 'slide') {
+    stageImageRaw(prev, x - w * 0.25 * e, y, w, h);
+    ctx.fillStyle = `rgba(0,0,0,${0.6 * e})`; ctx.fillRect(x, y, w, h);
+    const nx = x + w * (1 - e);
+    ctx.save(); ctx.beginPath(); ctx.rect(nx, y, w, h); ctx.clip();
+    stageImageRaw(cur, nx, y, w, h);
+    ctx.restore();
+    ctx.fillStyle = 'rgb(255,90,110)'; ctx.fillRect(nx, y, 3, h);
+  } else {
+    // 斜めの線で斬って、右上から新しい画像に替わる
+    stageImageRaw(prev, x, y, w, h);
+    const slant = h * 0.5;
+    const p = -slant + (w + slant * 2) * e;
+    ctx.save(); ctx.beginPath();
+    ctx.moveTo(x + p + slant, y); ctx.lineTo(x + w + slant, y); ctx.lineTo(x + w + slant, y + h); ctx.lineTo(x + p - slant, y + h); ctx.closePath();
+    ctx.clip();
+    stageImageRaw(cur, x, y, w, h);
+    ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,220,225,0.95)'; ctx.lineWidth = 3; ctx.shadowColor = rgb(RED); ctx.shadowBlur = 14;
+    ctx.beginPath(); ctx.moveTo(x + p + slant, y); ctx.lineTo(x + p - slant, y + h); ctx.stroke();
+    ctx.restore();
+  }
+  // 替わった直後は少し白く光る
+  if (prev && selFrame < 12) {
+    ctx.fillStyle = `rgba(255,200,210,${0.18 * (1 - selFrame / 12)})`; ctx.fillRect(x, y, w, h);
+  }
+  ctx.restore();
+}
+// 画像のまわりの細い枠と角の鉤(チュートリアル画面の動画と同じ)
+function imageFrame(x, y, w, h) {
+  ctx.strokeStyle = rgb(RED, 0.55); ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+  ctx.strokeStyle = rgb(RED); ctx.lineWidth = 2;
+  const k = 14;
+  for (const [cx, cy, sx, sy] of [[x - 4, y - 4, 1, 1], [x + w + 4, y - 4, -1, 1], [x - 4, y + h + 4, 1, -1], [x + w + 4, y + h + 4, -1, -1]]) {
+    ctx.beginPath(); ctx.moveTo(cx + k * sx, cy); ctx.lineTo(cx, cy); ctx.lineTo(cx, cy + k * sy); ctx.stroke();
+  }
+}
+
+// ---- 備考 ----
+function diamonds(x, y, n, size = 6) {
+  for (let i = 0; i < 3; i++) {
+    const cx = x + size + i * (size * 2 + 6), cy = y;
+    ctx.beginPath(); ctx.moveTo(cx, cy - size); ctx.lineTo(cx + size, cy); ctx.lineTo(cx, cy + size); ctx.lineTo(cx - size, cy); ctx.closePath();
+    if (i < n) { ctx.fillStyle = 'rgb(255,90,110)'; ctx.fill(); }
+    else { ctx.strokeStyle = rgb(RED, 0.7); ctx.lineWidth = 1.2; ctx.stroke(); }
+  }
+}
+function noteRows() {
+  const s = STAGES[cursor];
+  const rows = [['目安', s.time], ['難しさ', s.diff], ['敵', s.enemy], ['覚える操作', s.learn]];
+  if (showRec) rows.push(['記録', s.record]);
+  return rows;
+}
+// 括弧の印＋項目名＋中身の1行
+function noteRow(label, val, x, y, valX, size = 17, maxW = 999) {
+  ctx.save(); ctx.globalAlpha *= 200 / 255; ctx.drawImage(tinted('bracket', RED), x, y - 3, 7, 24); ctx.restore();
+  text(label, x + 14, y, 15, rgb(RED), 2);
+  if (typeof val === 'number') {
+    if (val === 0) text('―', valX, y - 1, size, C_BRIGHT, 1);
+    else diamonds(valX, y + 9, val);
+  } else {
+    let v = val;
+    while (textW(v, size, 1) > maxW && v.length > 2) v = v.slice(0, -2) + '…';
+    text(v, valX, y - 1, size, C_BRIGHT, 1);
+  }
+}
+// 文字の出方: カーソルが変わると少し遅れて右から入る＋ちらつき
+function withText(delay, fn) {
+  const f = selFrame - delay;
+  if (prevCursor < 0) { fn(); return; }
+  if (f < 0) return;
+  const t = Math.min(1, f / 8), e = 1 - Math.pow(1 - t, 3);
+  const flick = (f < 4 && f % 2 === 1) ? 0.4 : 1;
+  ctx.save(); ctx.globalAlpha *= e * flick; ctx.translate((1 - e) * 16, 0); fn(); ctx.restore();
+}
+
+// ---- 案ごとの右のパネル ----
+function drawDetail() {
+  const v = VARIANTS[variant].key;
+  const s = STAGES[cursor];
+  const rows = noteRows();
+
+  if (v === 'N') {
+    const x1 = 460, y1 = 117, x2 = 1037, y2 = 493, hx = x1 + 16;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('詳細', hx, y1 + 10, x2 - 16);
+    text(s.name, hx + 8, 168, 22, C_BRIGHT, 2);
+    fadeLine(hx, 204, x2 - 16, 3);
+    wrapText(s.text, hx + 8, 222, x2 - x1 - 48, 30, 17, C_TEXT);
+
+  } else if (v === 'A') {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('詳細', x1 + 16, y1 + 10, x2 - 16);
+    const ix = x1 + 24, iy = y1 + 46, iw = x2 - x1 - 48, ih = 250;
+    stageImage(ix, iy, iw, ih);
+    imageFrame(ix, iy, iw, ih);
+    withText(2, () => {
+      text(s.name, ix + 4, iy + ih + 16, 24, C_BRIGHT, 3);
+      fadeLine(ix, iy + ih + 50, x2 - 24, 3);
+      const half = (iw - 20) / 2;
+      const ry = iy + ih + 66;
+      const list = rows.filter((r) => r[0] !== '記録');
+      list.forEach(([l, val], i) => {
+        const cx = ix + (i % 2) * (half + 20), cy = ry + Math.floor(i / 2) * 32;
+        noteRow(l, val, cx, cy, cx + 112, 17, half - 120);
+      });
+      wrapText(s.text, ix + 4, ry + 72, iw - 8, 26, 16, C_TEXT);
+      if (showRec) {
+        // 記録は画像の右上に札で出す
+        const rw = 150, rx = ix + iw - rw - 10, ry2 = iy + 10;
+        ctx.fillStyle = 'rgba(10,4,8,0.78)'; ctx.fillRect(rx, ry2, rw, 30);
+        ctx.fillStyle = 'rgb(255,90,110)'; ctx.fillRect(rx, ry2, 3, 30);
+        text('記録', rx + 12, ry2 + 7, 14, rgb(RED), 2);
+        text(s.record, rx + rw - 10, ry2 + 5, 17, C_BRIGHT, 1, 'right');
+      }
+    });
+
+  } else if (v === 'B') {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('詳細', x1 + 16, y1 + 10, x2 - 16);
+    const ix = x1 + 26, iy = y1 + 52, iw = 400, ih = 225;
+    stageImage(ix, iy, iw, ih);
+    imageFrame(ix, iy, iw, ih);
+    withText(2, () => {
+      wrapText(s.text, ix, iy + ih + 24, iw, 28, 16, C_TEXT);
+      const cx = ix + iw + 32, cw = x2 - 26 - cx;
+      text(s.name, cx, iy - 2, 24, C_BRIGHT, 3);
+      fadeLine(cx - 6, iy + 36, x2 - 22, 3);
+      rows.forEach(([l, val], i) => {
+        // 項目名の下に中身
+        const y = iy + 54 + i * 56;
+        ctx.save(); ctx.globalAlpha *= 200 / 255; ctx.drawImage(tinted('bracket', RED), cx, y, 8, 44); ctx.restore();
+        text(l, cx + 16, y, 14, rgb(RED), 2);
+        if (typeof val === 'number') { if (val === 0) text('―', cx + 16, y + 20, 18, C_BRIGHT); else diamonds(cx + 16, y + 31, val); }
+        else text(val, cx + 16, y + 20, 18, C_BRIGHT, 1);
+      });
+    });
+
+  } else if (v === 'C') {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    const ix = x1 + 6, iy = y1 + 6, iw = x2 - x1 - 12, ih = y2 - y1 - 12;
+    stageImage(ix, iy, iw, ih);
+    let g = ctx.createLinearGradient(0, iy + ih * 0.35, 0, iy + ih);
+    g.addColorStop(0, 'rgba(10,4,8,0)'); g.addColorStop(0.55, 'rgba(10,4,8,0.82)'); g.addColorStop(1, 'rgba(10,4,8,0.95)');
+    ctx.fillStyle = g; ctx.fillRect(ix, iy, iw, ih);
+    g = ctx.createLinearGradient(ix, 0, ix + iw * 0.6, 0);
+    g.addColorStop(0, 'rgba(10,4,8,0.55)'); g.addColorStop(1, 'rgba(10,4,8,0)');
+    ctx.fillStyle = g; ctx.fillRect(ix, iy, iw, ih);
+    g = ctx.createLinearGradient(0, iy, 0, iy + 60);
+    g.addColorStop(0, 'rgba(10,4,8,0.85)'); g.addColorStop(1, 'rgba(10,4,8,0)');
+    ctx.fillStyle = g; ctx.fillRect(ix, iy, iw, 60);
+    drawFrame(x1, y1, x2, y2);
+    headerLine('詳細', x1 + 16, y1 + 10, x2 - 16);
+    withText(2, () => {
+      const lx = x1 + 30;
+      text(s.name, lx, y2 - 216, 32, C_BRIGHT, 5);
+      fadeLine(lx - 8, y2 - 172, x1 + 560, 3);
+      wrapText(s.text, lx, y2 - 158, 640, 26, 16, C_HEAD);
+      // 備考は下の2行に並べる(敵・覚える操作は2行目)
+      let x = lx, by = y2 - 76;
+      rows.forEach(([l, val]) => {
+        if (l === '敵') { x = lx; by += 30; }
+        text(l, x, by + 2, 14, rgb(RED), 2);
+        x += textW(l, 14, 2) + 10;
+        if (typeof val === 'number') {
+          if (val === 0) { text('―', x, by, 17, C_BRIGHT, 1); x += 20; }
+          else { diamonds(x, by + 10, val, 5); x += 52; }
+        } else { text(val, x, by, 17, C_BRIGHT, 1); x += textW(val, 17, 1); }
+        x += 14;
+        ctx.fillStyle = rgb(RED, 0.6); ctx.fillRect(x - 8, by + 3, 1, 16);
+      });
+    });
+
+  } else if (v !== 'D') {
+    DX[v](s, rows);
+  } else {  // D
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('資料', x1 + 16, y1 + 10, x2 - 16);
+    // 写真(少し傾けて貼る)
+    const pw = 400, ph = 225, pcx = x1 + 248, pcy = y1 + 210;
+    const ang = (cursor % 2 === 0 ? -2.6 : 2.0) * Math.PI / 180;
+    ctx.save();
+    ctx.translate(pcx, pcy); ctx.rotate(ang);
+    ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 6;
+    ctx.fillStyle = 'rgb(226,214,204)'; ctx.fillRect(-pw / 2 - 10, -ph / 2 - 10, pw + 20, ph + 34);
+    ctx.shadowColor = 'transparent';
+    stageImage(-pw / 2, -ph / 2, pw, ph);
+    text(`No.${cursor + 1}  ${s.name}`, -pw / 2, ph / 2 + 6, 14, 'rgb(90,40,48)', 2);
+    // 赤いテープ
+    for (const [tx, ty, r] of [[-pw / 2 + 10, -ph / 2 - 8, -0.6], [pw / 2 - 10, -ph / 2 - 8, 0.6]]) {
+      ctx.save(); ctx.translate(tx, ty); ctx.rotate(r);
+      ctx.fillStyle = 'rgba(200,36,58,0.78)'; ctx.fillRect(-34, -10, 68, 20);
+      drawTiled('halftone', -34, -10, 34, 10, 5, 0, 0, [60, 0, 14], 70);
+      ctx.restore();
+    }
+    ctx.restore();
+    // 朱印(ステージの番号)
+    const sx = pcx + pw / 2 - 18, sy = pcy + ph / 2 - 6;
+    ctx.save(); ctx.translate(sx, sy); ctx.rotate(-0.2);
+    ctx.globalAlpha *= 0.85;
+    ctx.strokeStyle = 'rgb(220,40,60)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, 30, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.stroke();
+    text('壱弐参肆伍陸'[cursor], 0, -15, 30, 'rgb(220,40,60)', 0, 'center');
+    ctx.restore();
+    // 写真の下: 説明の文
+    withText(2, () => wrapText(s.text, x1 + 40, y1 + 368, 420, 28, 16, C_TEXT));
+    // 右: 罫線に備考を書く
+    const nx = x1 + 500, nw = x2 - 26 - nx, ny = y1 + 60, lh = 40;
+    ctx.strokeStyle = rgb(RED, 0.35); ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
+    for (let i = 1; i <= 11; i++) { ctx.beginPath(); ctx.moveTo(nx, ny + lh * i + 0.5); ctx.lineTo(nx + nw, ny + lh * i + 0.5); ctx.stroke(); }
+    ctx.setLineDash([]);
+    ctx.fillStyle = rgb(RED, 0.6); ctx.fillRect(nx - 10, ny + 4, 2, lh * 11);
+    withText(4, () => {
+      text(s.name, nx, ny + 6, 24, C_BRIGHT, 3);
+      // 罫線の上に「項目名  中身」を書く(長い中身は次の罫へ折り返す)
+      let line = 2;
+      const vx = nx + 96;
+      rows.forEach(([l, val]) => {
+        const y = ny + lh * line - 24;
+        text(l, nx, y + 3, 14, rgb(RED), 2);
+        let n = 1;
+        if (typeof val === 'number') { if (val === 0) text('―', vx, y, 18, C_BRIGHT); else diamonds(vx, y + 10, val); }
+        else n = wrapText(val, vx, y, nx + nw - vx, lh, 18, C_BRIGHT);
+        line += n;
+      });
+    });
+  }
+}
+
+// ==== D の方向を膨らませた案 ====
+const WASHI = 'rgb(226,214,204)', WASHI_D = 'rgb(198,182,168)', INK = 'rgb(40,20,24)', INK_L = 'rgb(110,70,76)', SHU = 'rgb(196,34,54)';
+const KANJI_NUM = '壱弐参肆伍陸';
+let pile = [];
+const ease3 = (t) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+
+// 和紙の地(ざらつきと繊維)
+let paperTex = null;
+function paperPattern() {
+  if (paperTex) return paperTex;
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const o = c.getContext('2d');
+  o.fillStyle = '#fff'; o.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 2600; i++) { const g = 200 + Math.random() * 55; o.fillStyle = `rgba(${g},${g - 8},${g - 14},0.5)`; o.fillRect(Math.random() * 256, Math.random() * 256, 1.5, 1.5); }
+  o.strokeStyle = 'rgba(150,120,110,0.18)'; o.lineWidth = 0.7;
+  for (let i = 0; i < 60; i++) { const x = Math.random() * 256, y = Math.random() * 256, a = Math.random() * 6.3, l = 6 + Math.random() * 18; o.beginPath(); o.moveTo(x, y); o.quadraticCurveTo(x + Math.cos(a + 0.5) * l * 0.5, y + Math.sin(a + 0.5) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l); o.stroke(); }
+  paperTex = ctx.createPattern(c, 'repeat');
+  return paperTex;
+}
+function paper(x, y, w, h, color = WASHI, shadow = true) {
+  ctx.save();
+  if (shadow) { ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 5; }
+  ctx.fillStyle = color; ctx.fillRect(x, y, w, h);
+  ctx.restore();
+  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = paperPattern(); ctx.fillRect(x, y, w, h); ctx.restore();
+}
+// 傾けて描く
+function tilt(cx, cy, deg, fn) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(deg * Math.PI / 180); fn(); ctx.restore(); }
+// 紙に貼った写真(白い縁つき)。bottom は下の縁の太さ
+function photo(w, h, bottom = 10, idx = null, imgFn = null) {
+  paper(-w / 2 - 9, -h / 2 - 9, w + 18, h + 9 + bottom, WASHI);
+  if (imgFn) imgFn(-w / 2, -h / 2, w, h);
+  else if (idx === null) stageImage(-w / 2, -h / 2, w, h);
+  else { ctx.save(); ctx.beginPath(); ctx.rect(-w / 2, -h / 2, w, h); ctx.clip(); stageImageRaw(STAGES[idx], -w / 2, -h / 2, w, h); ctx.restore(); }
+}
+function tape(x, y, deg, w = 66) {
+  tilt(x, y, deg, () => {
+    ctx.fillStyle = 'rgba(200,36,58,0.8)'; ctx.fillRect(-w / 2, -10, w, 20);
+    drawTiled('halftone', -w / 2, -10, w / 2, 10, 5, 0, 0, [60, 0, 14], 70);
+  });
+}
+function pin(x, y) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.beginPath(); ctx.arc(x + 3, y + 4, 7, 0, 7); ctx.fill();
+  const g = ctx.createRadialGradient(x - 2, y - 2, 1, x, y, 7);
+  g.addColorStop(0, 'rgb(255,150,160)'); g.addColorStop(0.5, 'rgb(210,40,60)'); g.addColorStop(1, 'rgb(110,10,24)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 7, 0, 7); ctx.fill();
+  ctx.restore();
+}
+// 朱印(丸)
+function seal(x, y, r, str, deg = -12, size = null) {
+  tilt(x, y, deg, () => {
+    ctx.globalAlpha *= 0.85;
+    ctx.strokeStyle = SHU; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
+    ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, r - 5, 0, 7); ctx.stroke();
+    const sz = size || r;
+    text(str, 0, -sz / 2, sz, SHU, 0, 'center');
+  });
+}
+// 角い判(「極秘」など)
+function squareStamp(x, y, str, size, deg) {
+  tilt(x, y, deg, () => {
+    ctx.globalAlpha *= 0.8;
+    const w = textW(str, size, 4) + 24, h = size + 18;
+    ctx.strokeStyle = SHU; ctx.lineWidth = 4; ctx.strokeRect(-w / 2, -h / 2, w, h);
+    ctx.lineWidth = 1.2; ctx.strokeRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10);
+    text(str, 0, -size / 2, size, SHU, 4, 'center');
+  });
+}
+// 紙に書く備考(項目名  中身、長い中身は折り返す)。終わりの y を返す
+function inkRows(rows, x, y, w, lh, labelW, size = 17, lc = SHU, vc = INK, lines = true) {
+  rows.forEach(([l, val]) => {
+    text(l, x, y + 3, 13, lc, 2);
+    let n = 1;
+    const vx = x + labelW;
+    if (typeof val === 'number') text(val === 0 ? '―' : '◆'.repeat(val) + '◇'.repeat(3 - val), vx, y, size, val === 0 ? vc : SHU, 2);
+    else n = wrapText(val, vx, y, x + w - vx, lh, size, vc);
+    if (lines) {
+      ctx.strokeStyle = 'rgba(160,60,72,0.35)'; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(x, y + lh * n - 6.5); ctx.lineTo(x + w, y + lh * n - 6.5); ctx.stroke(); ctx.setLineDash([]);
+    }
+    y += lh * n;
+  });
+  return y;
+}
+// 縦書き(右の列から左へ)。列の数を返す
+const V_ROT = 'ー―…〜()（）';
+function vtext(str, x, y, size, color, maxH, colGap) {
+  const step = size * 1.08;
+  const per = Math.max(1, Math.floor(maxH / step));
+  const chars = [...str.replace(/→/g, '↓')];
+  let col = 0;
+  for (let i = 0; i < chars.length; i++) {
+    col = Math.floor(i / per);
+    const ch = chars[i], cx = x - col * colGap, cy = y + (i % per) * step;
+    if (V_ROT.includes(ch)) { tilt(cx, cy + size / 2, 90, () => text(ch, 0, -size / 2, size, color, 0, 'center')); }
+    else text(ch, cx, cy, size, color, 0, 'center');
+  }
+  return col + 1;
+}
+// 画像の一部を切り出して描く(調査ボードの小さい写真)。r=[左,上,幅,高さ](0〜1)
+function cropImage(stage, r, x, y, w, h) {
+  if (!stage.img) { noImage(stage, x, y, w, h); return; }
+  const im = img[stage.img];
+  ctx.drawImage(im, im.width * r[0], im.height * r[1], im.width * r[2], im.height * r[3], x, y, w, h);
+}
+// 筆の線(太さが揺れる)。pts を p(0〜1)まで描く
+function brush(pts, p, width, color) {
+  const n = Math.max(1, Math.floor((pts.length - 1) * p));
+  ctx.save(); ctx.strokeStyle = color; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let i = 0; i < n; i++) {
+    const t = i / (pts.length - 1);
+    ctx.lineWidth = width * (0.45 + 0.75 * Math.sin(Math.PI * Math.min(1, t * 1.15)));
+    ctx.beginPath(); ctx.moveTo(pts[i][0], pts[i][1]); ctx.lineTo(pts[i + 1][0], pts[i + 1][1]); ctx.stroke();
+  }
+  ctx.restore();
+}
+// 写真への墨の書き込み(写真の中の位置は 0〜1)
+const MARKS = {
+  train: [{ c: [0.49, 0.55, 0.2], label: '剣兵' }, { a: [0.12, 0.92, 0.36, 0.7], label: '車内へ' }],
+  cyber: [{ c: [0.24, 0.6, 0.2], label: '盾の剣兵' }, { a: [0.62, 0.95, 0.8, 0.55], label: '奥へ' }],
+  tutorial: [{ c: [0.43, 0.33, 0.11], label: '暗殺' }, { a: [0.2, 0.95, 0.38, 0.55], label: '進む' }],
+  training: [{ c: [0.45, 0.62, 0.17], label: '敵を出す' }, { a: [0.08, 0.3, 0.32, 0.3], label: '壁走り' }],
+};
+
+const DX = {
+  // ---- 巻物 ----
+  D2(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('巻物', x1 + 16, y1 + 10, x2 - 16);
+    // 選ぶたびに巻物が左右に開き直す
+    const open = prevCursor < 0 ? 1 : 0.86 + 0.14 * ease3(selFrame / 12);
+    const cx = (x1 + x2) / 2, pw = (x2 - x1 - 90) * open, py1 = y1 + 50, py2 = y2 - 22;
+    const px1 = cx - pw / 2, px2 = cx + pw / 2;
+    paper(px1, py1, pw, py2 - py1, WASHI);
+    // 上下の金の縁取り
+    ctx.fillStyle = 'rgba(150,40,52,0.85)'; ctx.fillRect(px1, py1 + 8, pw, 3); ctx.fillRect(px1, py2 - 11, pw, 3);
+    for (const x of [px1, px2]) {   // 軸
+      const g = ctx.createLinearGradient(x - 9, 0, x + 9, 0);
+      g.addColorStop(0, 'rgb(30,12,14)'); g.addColorStop(0.5, 'rgb(90,40,40)'); g.addColorStop(1, 'rgb(25,10,12)');
+      ctx.fillStyle = g; ctx.fillRect(x - 9, py1 - 14, 18, py2 - py1 + 28);
+      ctx.fillStyle = 'rgb(190,36,56)'; ctx.fillRect(x - 11, py1 - 20, 22, 8); ctx.fillRect(x - 11, py2 + 12, 22, 8);
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(px1, py1, pw, py2 - py1); ctx.clip();
+    ctx.translate(cx - (x1 + x2) / 2, 0);
+    withText(4, () => {
+      const top = py1 + 34, maxH = py2 - top - 30;
+      let x = 1138;
+      vtext(s.name, x, top, 30, INK, maxH, 40);
+      seal(x, top + s.name.length * 32 + 34, 22, KANJI_NUM[cursor], -8, 22);
+      x -= 50;
+      ctx.fillStyle = 'rgba(196,34,54,0.6)'; ctx.fillRect(x + 4, top, 1.5, maxH);
+      x -= 26;
+      rows.forEach(([l, val]) => {
+        const v = typeof val === 'number' ? (val === 0 ? '―' : '◆'.repeat(val) + '◇'.repeat(3 - val)) : val;
+        vtext(l, x, top, 14, SHU, 90, 18);
+        const n = vtext(v, x, top + 96, 18, INK, maxH - 96, 26);
+        x -= 26 * n + 10;
+      });
+      x -= 14;
+      vtext(s.text, x, top, 16, INK_L, maxH, 26);
+    });
+    // 左に写真
+    tilt(px1 + 150, py1 + 190, -2, () => photo(250, 141, 10));
+    withText(6, () => text('―― ' + s.name, px1 + 34, py1 + 290, 14, INK_L, 2));
+    ctx.restore();
+  },
+
+  // ---- 機密ファイル ----
+  D3(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('任務資料', x1 + 16, y1 + 10, x2 - 16);
+    // フォルダ(下)と見出しの耳
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 12;
+    ctx.fillStyle = 'rgb(70,26,32)';
+    ctx.fillRect(492, 172, 690, 430);
+    ctx.beginPath(); ctx.moveTo(492, 172); ctx.lineTo(500, 146); ctx.lineTo(700, 146); ctx.lineTo(712, 172); ctx.fill();
+    ctx.restore();
+    text(`FILE No.0${cursor + 1}`, 512, 152, 15, 'rgb(240,190,196)', 3);
+    // 書類(少し傾ける)
+    tilt(840, 390, 0.8, () => {
+      const w = 640, h = 420;
+      paper(-w / 2, -h / 2, w, h, WASHI);
+      const L = -w / 2 + 24;
+      text('任務資料', L, -h / 2 + 18, 20, INK, 6);
+      text(`第${KANJI_NUM[cursor]}号`, w / 2 - 24, -h / 2 + 20, 16, INK_L, 3, 'right');
+      ctx.fillStyle = INK; ctx.fillRect(L, -h / 2 + 48, w - 48, 2);
+      // 写真をクリップで留める
+      tilt(L + 150, -h / 2 + 150, -1.5, () => photo(280, 158, 9));
+      ctx.strokeStyle = 'rgb(200,200,210)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.roundRect(L + 40, -h / 2 + 50, 18, 54, 9); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(L + 44, -h / 2 + 58, 10, 40, 5); ctx.stroke();
+      // 表
+      withText(4, () => {
+        const tx = L + 330, tw = w / 2 - 24 - tx;
+        text(s.name, tx, -h / 2 + 66, 22, INK, 3);
+        let y = -h / 2 + 104;
+        rows.forEach(([l, val]) => {
+          const v = typeof val === 'number' ? (val === 0 ? '―' : '◆'.repeat(val) + '◇'.repeat(3 - val)) : val;
+          ctx.font = `bold 16px ${FONT}`;
+          const lines = Math.max(1, Math.ceil(textW(v, 16, 1) / (tw - 92)));
+          const rh = 21 * lines + 7;
+          ctx.fillStyle = 'rgba(196,34,54,0.16)'; ctx.fillRect(tx, y, 80, rh);
+          ctx.strokeStyle = 'rgba(80,30,36,0.5)'; ctx.lineWidth = 1; ctx.strokeRect(tx + 0.5, y + 0.5, tw, rh);
+          text(l, tx + 8, y + 7, 13, SHU, 1);
+          wrapText(v, tx + 90, y + 4, tw - 96, 21, 16, typeof val === 'number' && val ? SHU : INK);
+          y += rh;
+        });
+        const gy = Math.max(-h / 2 + 260, y + 16);
+        text('概要', L, gy, 14, SHU, 4);
+        ctx.fillStyle = 'rgba(80,30,36,0.5)'; ctx.fillRect(L + 44, gy + 9, w - 92, 1);
+        wrapText(s.text, L, gy + 24, w - 150, 24, 16, INK);
+      });
+      squareStamp(w / 2 - 80, h / 2 - 46, '極秘', 26, -10);
+    });
+  },
+
+  // ---- 調査ボード ----
+  D4(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('調査', x1 + 16, y1 + 10, x2 - 16);
+    // 板(暗い赤のフェルト)
+    ctx.fillStyle = 'rgb(34,14,18)'; ctx.fillRect(x1 + 8, y1 + 36, x2 - x1 - 16, y2 - y1 - 44);
+    drawTiled('halftone', x1 + 8, y1 + 36, x2 - 8, y2 - 8, 4, 0, 0, [70, 20, 28], 60);
+    const P = { main: [665, 205], s1: [955, 180], s2: [955, 362], n1: [572, 432], n2: [748, 440], n3: [1125, 172], n4: [1125, 352], card: [1020, 508] };
+    const k = ease3(selFrame / 10);
+    // 写真
+    tilt(665, 298, -2, () => photo(320, 180, 10));
+    tilt(955, 238, 4, () => photo(170, 106, 8, null, (x, y, w, h) => cropImage(s, [0.55, 0.05, 0.42, 0.42], x, y, w, h)));
+    tilt(955, 420, -3, () => photo(170, 106, 8, null, (x, y, w, h) => cropImage(s, [0.05, 0.5, 0.42, 0.45], x, y, w, h)));
+    // 名前の紙
+    tilt(640, 160, -1, () => { paper(-140, -18, 280, 36, WASHI); text(s.name, 0, -12, 22, INK, 4, 'center'); });
+    // 付箋
+    const note = (cx, cy, w, h, deg, color, fn) => tilt(cx, cy, deg, () => { paper(-w / 2, -h / 2, w, h, color); fn(-w / 2 + 12, -h / 2 + 16, w - 24); });
+    withText(3, () => {
+      note(572, 486, 150, 110, -4, 'rgb(236,200,200)', (x, y, w) => inkRows(rows.filter((r) => r[0] === '目安' || r[0] === '難しさ'), x, y + 8, w, 40, 56, 17, SHU, INK, false));
+      note(752, 492, 170, 110, 3, WASHI, (x, y, w) => { text('敵', x, y, 13, SHU, 2); wrapText(s.enemy, x, y + 22, w, 24, 16, INK); });
+      note(1125, 228, 120, 110, 3, 'rgb(236,200,200)', (x, y, w) => { text('覚える操作', x, y, 12, SHU, 1); wrapText(s.learn, x, y + 22, w, 22, 15, INK); });
+      if (showRec) note(1125, 396, 120, 80, -3, WASHI, (x, y, w) => { text('記録', x, y, 12, SHU, 2); text(s.record, x, y + 22, 18, INK, 1); });
+      note(1020, 560, 330, 78, 1, WASHI_D, (x, y, w) => wrapText(s.text, x, y - 4, w, 21, 14, INK));
+    });
+    // 赤い糸(ピンからピンへ、たるませる)。選ぶたびに張り直す
+    const pins = [P.main, P.s1, P.s2, P.n1, P.n2, P.n3];
+    ctx.save(); ctx.strokeStyle = 'rgba(220,40,60,0.9)'; ctx.lineWidth = 1.6;
+    for (const [a, b] of [[0, 1], [0, 2], [0, 3], [2, 4], [1, 5]]) {
+      const [ax, ay] = pins[a], [bx, by] = pins[b];
+      const sag = 26 * (1 - k) + 10;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo((ax + bx) / 2, (ay + by) / 2 + sag, bx, by); ctx.stroke();
+    }
+    ctx.restore();
+    for (const p of [P.main, P.s1, P.s2, [572, 438], [752, 444], [1125, 180]]) pin(p[0], p[1]);
+  },
+
+  // ---- 写真が積み重なる ----
+  D5(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('資料', x1 + 16, y1 + 10, x2 - 16);
+    const cx = x1 + 250, cy = y1 + 230, pw = 360, ph = 203;
+    // 前に見た写真が下に残る(古いほど暗い)
+    pile.forEach((p, i) => {
+      tilt(cx + p.dx, cy + p.dy, p.rot * 57, () => {
+        photo(pw, ph, 34, p.idx);
+        text(STAGES[p.idx].name, -pw / 2, ph / 2 + 8, 15, INK_L, 2);
+        ctx.fillStyle = `rgba(14,8,16,${0.5 - i * 0.1})`; ctx.fillRect(-pw / 2 - 9, -ph / 2 - 9, pw + 18, ph + 43);
+      });
+    });
+    // 新しい写真は右上から投げ込まれて落ちる
+    const t = prevCursor < 0 ? 1 : ease3(selFrame / 12);
+    const rot = -2 + (1 - t) * 18;
+    tilt(cx + (1 - t) * 320, cy - (1 - t) * 120, rot, () => {
+      ctx.save(); ctx.beginPath(); ctx.rect(-pw / 2 - 20, -ph / 2 - 20, pw + 40, ph + 80); ctx.clip();
+      photo(pw, ph, 34, cursor);
+      ctx.restore();
+      text(s.name, -pw / 2, ph / 2 + 8, 16, INK, 3);
+      text(`No.${cursor + 1}`, pw / 2, ph / 2 + 8, 15, SHU, 2, 'right');
+    });
+    withText(6, () => wrapText(s.text, x1 + 40, y1 + 400, 420, 26, 16, C_TEXT));
+    // 右: 罫線のメモ
+    const nx = x1 + 500, nw = x2 - 26 - nx, ny = y1 + 60;
+    withText(4, () => {
+      text(s.name, nx, ny + 4, 24, C_BRIGHT, 3);
+      fadeLine(nx - 6, ny + 40, x2 - 22, 3);
+      inkRows(rows, nx, ny + 60, nw, 38, 90, 18, rgb(RED), C_BRIGHT);
+    });
+  },
+
+  // ---- 手帳の見開き ----
+  D6(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('手帳', x1 + 16, y1 + 10, x2 - 16);
+    const bx1 = 484, by1 = 148, bx2 = 1186, by2 = 606, gx = (bx1 + bx2) / 2;
+    // 表紙(黒い革)
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 16;
+    ctx.fillStyle = 'rgb(38,12,18)'; ctx.beginPath(); ctx.roundRect(bx1, by1, bx2 - bx1, by2 - by1, 10); ctx.fill(); ctx.restore();
+    const px1 = bx1 + 12, py1 = by1 + 10, py2 = by2 - 10, px2 = bx2 - 12;
+    paper(px1, py1, gx - px1, py2 - py1, WASHI, false);
+    paper(gx, py1, px2 - gx, py2 - py1, WASHI, false);
+    // のどの影
+    let g = ctx.createLinearGradient(gx - 30, 0, gx + 30, 0);
+    g.addColorStop(0, 'rgba(60,30,30,0)'); g.addColorStop(0.5, 'rgba(60,30,30,0.35)'); g.addColorStop(1, 'rgba(60,30,30,0)');
+    ctx.fillStyle = g; ctx.fillRect(gx - 30, py1, 60, py2 - py1);
+    // 栞のひも
+    ctx.fillStyle = SHU; ctx.fillRect(gx + 120, py2 - 6, 8, 30);
+    // 左のページ: 写真(四隅を角で留める)と説明
+    const lw = gx - px1;
+    const phw = lw - 70, phh = phw * 9 / 16, phx = px1 + 35, phy = py1 + 40;
+    stageImage(phx, phy, phw, phh);
+    ctx.fillStyle = 'rgb(60,24,30)';
+    for (const [x, y, sx, sy] of [[phx, phy, 1, 1], [phx + phw, phy, -1, 1], [phx, phy + phh, 1, -1], [phx + phw, phy + phh, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(x - 4 * sx, y - 4 * sy); ctx.lineTo(x + 22 * sx, y - 4 * sy); ctx.lineTo(x - 4 * sx, y + 22 * sy); ctx.fill();
+    }
+    withText(4, () => {
+      text(`${s.name} の写し`, phx, phy + phh + 12, 13, INK_L, 2);
+      wrapText(s.text, phx, phy + phh + 44, phw, 26, 16, INK);
+    });
+    // 右のページ: 罫線と備考
+    const rx = gx + 30, rw = px2 - 30 - rx;
+    ctx.strokeStyle = 'rgba(160,60,72,0.25)'; ctx.lineWidth = 1;
+    for (let y = py1 + 78; y < py2 - 10; y += 34) { ctx.beginPath(); ctx.moveTo(rx, y + 0.5); ctx.lineTo(rx + rw, y + 0.5); ctx.stroke(); }
+    withText(4, () => {
+      text(s.name, rx, py1 + 30, 24, INK, 3);
+      inkRows(rows, rx, py1 + 88, rw, 34, 92, 17, SHU, INK, false);
+    });
+    text(`― ${cursor + 1} ―`, gx + (px2 - gx) / 2, py2 - 26, 13, INK_L, 2, 'center');
+    // めくる: 右のページが のど を軸に左へ返る
+    if (prevCursor >= 0 && selFrame < 14) {
+      const t = selFrame / 14, c = Math.cos(Math.PI * t);
+      const w = (px2 - gx) * Math.abs(c);
+      const x = c > 0 ? gx : gx - w;
+      g = ctx.createLinearGradient(x, 0, x + w, 0);
+      const dark = 'rgba(150,120,110,1)';
+      g.addColorStop(0, c > 0 ? WASHI : dark); g.addColorStop(1, c > 0 ? dark : WASHI);
+      ctx.fillStyle = g; ctx.fillRect(x, py1, w, py2 - py1);
+      ctx.fillStyle = `rgba(0,0,0,${0.25 * Math.sin(Math.PI * t)})`; ctx.fillRect(px1, py1, px2 - px1, py2 - py1);
+    }
+  },
+
+  // ---- 写真に墨で書き込む ----
+  D7(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('資料', x1 + 16, y1 + 10, x2 - 16);
+    const pw = 500, ph = 281, pcx = x1 + 278, pcy = y1 + 196;
+    tilt(pcx, pcy, -1.5, () => {
+      photo(pw, ph, 10);
+      tape(-pw / 2 + 20, -ph / 2 - 6, -35);
+      tape(pw / 2 - 20, ph / 2 + 4, -35);
+      // 書き込み: 選んでから筆で描かれていく
+      const marks = s.img ? MARKS[s.img] : [];
+      marks.forEach((m, i) => {
+        const p = prevCursor < 0 ? 1 : Math.max(0, Math.min(1, (selFrame - 6 - i * 10) / 14));
+        if (p <= 0) return;
+        const X = (u) => -pw / 2 + u * pw, Y = (v) => -ph / 2 + v * ph;
+        let lx, ly;
+        if (m.c) {
+          const [u, v, r] = m.c, R = r * ph, pts = [];
+          for (let a = 0; a <= 1.08; a += 0.02) pts.push([X(u) + Math.cos(-2 + a * 6.28) * R * (1 + 0.08 * Math.sin(a * 9)), Y(v) + Math.sin(-2 + a * 6.28) * R * 0.85]);
+          brush(pts, p, 6, 'rgba(230,40,60,0.92)');
+          lx = X(u) + R * 0.9; ly = Y(v) - R * 1.05;
+        } else {
+          const [u1, v1, u2, v2] = m.a, pts = [];
+          for (let t = 0; t <= 1; t += 0.04) pts.push([X(u1) + (X(u2) - X(u1)) * t, Y(v1) + (Y(v2) - Y(v1)) * t + Math.sin(t * Math.PI) * 14]);
+          const hx = X(u2), hy = Y(v2), ang = Math.atan2(Y(v2) - Y(v1) - 8, X(u2) - X(u1));
+          brush(pts, p, 6, 'rgba(255,240,240,0.92)');
+          if (p >= 1) {
+            brush([[hx, hy], [hx - Math.cos(ang - 0.5) * 24, hy - Math.sin(ang - 0.5) * 24]], 1, 5, 'rgba(255,240,240,0.92)');
+            brush([[hx, hy], [hx - Math.cos(ang + 0.5) * 24, hy - Math.sin(ang + 0.5) * 24]], 1, 5, 'rgba(255,240,240,0.92)');
+          }
+          lx = (X(u1) + hx) / 2 + 12; ly = (Y(v1) + hy) / 2 - 30;
+        }
+        if (p >= 1) {
+          ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.9)'; ctx.shadowBlur = 4;
+          text(m.label, lx, ly, 20, m.c ? 'rgb(255,80,100)' : 'rgb(255,240,240)', 2);
+          ctx.restore();
+        }
+      });
+    });
+    withText(2, () => wrapText(s.text, x1 + 30, y1 + 360, 500, 26, 16, C_TEXT));
+    const nx = x1 + 560, nw = x2 - 24 - nx, ny = y1 + 58;
+    withText(4, () => {
+      text(s.name, nx, ny, 22, C_BRIGHT, 2);
+      fadeLine(nx - 6, ny + 34, x2 - 22, 3);
+      let y = ny + 50;
+      rows.forEach(([l, val]) => {
+        text(l, nx, y, 13, rgb(RED), 2);
+        if (typeof val === 'number') { if (val === 0) text('―', nx, y + 20, 17, C_BRIGHT); else diamonds(nx, y + 30, val); y += 52; }
+        else { y += 22 * wrapText(val, nx, y + 20, nw, 22, 17, C_BRIGHT) + 30; }
+      });
+    });
+  },
+
+  // ---- 封筒から出る写真 ----
+  D8(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('密書', x1 + 16, y1 + 10, x2 - 16);
+    const ex1 = 500, ex2 = 840, ey1 = 400, ey2 = 600, ecx = (ex1 + ex2) / 2;
+    // 封筒の裏とふた(開いている)
+    paper(ex1, ey1, ex2 - ex1, ey2 - ey1, WASHI_D);
+    ctx.fillStyle = 'rgb(176,158,146)';
+    ctx.beginPath(); ctx.moveTo(ex1, ey1); ctx.lineTo(ecx, ey1 - 90); ctx.lineTo(ex2, ey1); ctx.fill();
+    // 写真が封筒から出てくる
+    const t = prevCursor < 0 ? 1 : ease3((selFrame - 2) / 14);
+    const pw = 300, ph = 169;
+    const py = ey1 + 60 - t * 250;
+    ctx.save(); ctx.beginPath(); ctx.rect(ex1 - 40, y1 + 36, ex2 - ex1 + 80, ey1 + 120 - (y1 + 36)); ctx.clip();
+    tilt(ecx, py + ph / 2, -2 * t, () => photo(pw, ph, 10));
+    ctx.restore();
+    // 封筒の表(ポケット)
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.4)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = -2;
+    ctx.fillStyle = WASHI;
+    ctx.beginPath(); ctx.moveTo(ex1, ey1 + 40); ctx.lineTo(ecx, ey1 + 110); ctx.lineTo(ex2, ey1 + 40); ctx.lineTo(ex2, ey2); ctx.lineTo(ex1, ey2); ctx.fill();
+    ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = paperPattern();
+    ctx.beginPath(); ctx.moveTo(ex1, ey1 + 40); ctx.lineTo(ecx, ey1 + 110); ctx.lineTo(ex2, ey1 + 40); ctx.lineTo(ex2, ey2); ctx.lineTo(ex1, ey2); ctx.fill(); ctx.restore();
+    text(`${s.name} 殿`, ex1 + 24, ey2 - 40, 17, INK, 3);
+    // 封蝋(ふたから外れて封筒の上)
+    ctx.save();
+    const g = ctx.createRadialGradient(ecx - 5, ey1 + 104, 2, ecx, ey1 + 110, 24);
+    g.addColorStop(0, 'rgb(240,80,96)'); g.addColorStop(0.6, 'rgb(170,20,40)'); g.addColorStop(1, 'rgb(100,8,22)');
+    ctx.fillStyle = g; ctx.beginPath();
+    for (let a = 0; a < 6.3; a += 0.3) { const r = 24 + Math.sin(a * 5) * 2; ctx.lineTo(ecx + Math.cos(a) * r, ey1 + 110 + Math.sin(a) * r); }
+    ctx.fill();
+    text('忍', ecx, ey1 + 98, 22, 'rgb(110,10,24)', 0, 'center');
+    ctx.restore();
+    // 右: 手紙
+    tilt(1028, 375, 1, () => {
+      const w = 310, h = 440;
+      paper(-w / 2, -h / 2, w, h, WASHI);
+      withText(5, () => {
+        const L = -w / 2 + 22;
+        text(s.name, L, -h / 2 + 20, 22, INK, 3);
+        ctx.fillStyle = SHU; ctx.fillRect(L, -h / 2 + 54, w - 44, 1.5);
+        const y = inkRows(rows, L, -h / 2 + 68, w - 44, 32, 84, 16, SHU, INK, true);
+        wrapText(s.text, L, y + 8, w - 44, 24, 14, INK_L);
+      });
+    });
+  },
+};
+
+// ==== 忍者らしさを強めた案 ====
+const valStr = (val) => typeof val === 'number' ? (val === 0 ? '―' : '◆'.repeat(val) + '◇'.repeat(3 - val)) : val;
+let woodTex = null;
+function woodPattern() {
+  if (woodTex) return woodTex;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  const o = c.getContext('2d');
+  o.fillStyle = 'rgb(48,26,24)'; o.fillRect(0, 0, 256, 256);
+  for (let p = 0; p < 4; p++) {
+    const x0 = p * 64;
+    o.fillStyle = `rgba(${p % 2 ? 70 : 40},${p % 2 ? 36 : 20},${p % 2 ? 30 : 18},0.5)`; o.fillRect(x0, 0, 64, 256);
+    for (let i = 0; i < 14; i++) {
+      o.strokeStyle = `rgba(${Math.random() < 0.5 ? '20,8,8' : '90,50,40'},${0.25 + Math.random() * 0.3})`; o.lineWidth = 0.6 + Math.random();
+      const x = x0 + 4 + Math.random() * 56, a = Math.random() * 6, f = 2 + Math.random() * 4;
+      o.beginPath(); for (let y = 0; y <= 256; y += 8) o.lineTo(x + Math.sin(y / 256 * 6.283 * 2 + a) * f, y); o.stroke();
+    }
+    o.fillStyle = 'rgba(10,4,4,0.9)'; o.fillRect(x0, 0, 2, 256);
+  }
+  woodTex = ctx.createPattern(c, 'repeat');
+  return woodTex;
+}
+function woodFill(x, y, w, h, tint = null) {
+  ctx.save(); ctx.fillStyle = woodPattern(); ctx.translate(x, y); ctx.fillRect(0, 0, w, h); ctx.restore();
+  if (tint) { ctx.fillStyle = tint; ctx.fillRect(x, y, w, h); }
+}
+// パネルの中を壁にする(枠の内側)
+function wall(fill) {
+  const x1 = 466, y1 = 146, x2 = 1204, y2 = 617;
+  ctx.save(); ctx.beginPath(); ctx.rect(x1, y1, x2 - x1, y2 - y1); ctx.clip();
+  fill(x1, y1, x2 - x1, y2 - y1);
+  const g = ctx.createRadialGradient(835, 380, 120, 835, 380, 520);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)');
+  ctx.fillStyle = g; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+  ctx.restore();
+}
+// 苦無(先が (0,0)、+x の向きに刺さる)
+function kunai(x, y, deg, s = 1) {
+  tilt(x, y, deg, () => {
+    ctx.scale(s, s);
+    ctx.save(); ctx.translate(6, 10); ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-62, -10); ctx.lineTo(-150, -4); ctx.lineTo(-150, 4); ctx.lineTo(-62, 10); ctx.fill(); ctx.restore();
+    let g = ctx.createLinearGradient(0, -12, 0, 12);
+    g.addColorStop(0, 'rgb(200,205,215)'); g.addColorStop(0.5, 'rgb(90,94,104)'); g.addColorStop(1, 'rgb(40,42,50)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-58, -12); ctx.lineTo(-66, 0); ctx.lineTo(-58, 12); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-8, 0); ctx.lineTo(-62, 0); ctx.stroke();
+    // 柄の巻き(黒と赤)
+    for (let i = 0; i < 8; i++) { ctx.fillStyle = i % 2 ? 'rgb(150,20,36)' : 'rgb(24,10,12)'; ctx.fillRect(-70 - i * 8, -4.5, 8, 9); }
+    ctx.strokeStyle = 'rgb(110,112,120)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(-142, 0, 8, 0, 7); ctx.stroke();
+  });
+}
+// 手裏剣(四方)
+function shuriken(x, y, r, rot) {
+  tilt(x, y, rot, () => {
+    ctx.save(); ctx.translate(3, 4); ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill(); ctx.restore();
+    const g = ctx.createLinearGradient(-r, -r, r, r);
+    g.addColorStop(0, 'rgb(190,195,205)'); g.addColorStop(0.5, 'rgb(70,72,82)'); g.addColorStop(1, 'rgb(150,152,162)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, rr = i % 2 ? r * 0.3 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill();
+    ctx.fillStyle = 'rgb(20,10,12)'; ctx.beginPath(); ctx.arc(0, 0, r * 0.14, 0, 7); ctx.fill();
+  });
+}
+// 選んだあと揺れる角度(当たった瞬間に大きく、だんだん止まる)
+const wobble = (start, amp) => { const f = selFrame - start; return prevCursor < 0 || f < 0 ? 0 : amp * Math.exp(-f / 9) * Math.sin(f * 0.7); };
+// 縦書きの備考の列(右から)。終わりの x を返す
+function vRows(rows, x, top, maxH, colGap, lc, vc, size = 17) {
+  rows.forEach(([l, val]) => {
+    vtext(l, x, top, 13, lc, 80, 16);
+    const n = vtext(valStr(val), x, top + 84, size, typeof val === 'number' && val ? SHU : vc, maxH - 84, colGap);
+    x -= colGap * n + 8;
+  });
+  return x;
+}
+const rnd = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+
+Object.assign(DX, {
+  // ---- 苦無で留める ----
+  N1(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    wall((x, y, w, h) => woodFill(x, y, w, h));
+    drawFrame(x1, y1, x2, y2);
+    headerLine('密書', x1 + 16, y1 + 10, x2 - 16);
+    const hit = prevCursor < 0 ? 1 : ease3(selFrame / 5);
+    const fly = (1 - hit) * 520;
+    tilt(680, 345, -2 + wobble(5, 2.5), () => {
+      photo(390, 219, 30);
+      text(s.name, -195, 118, 16, INK, 3);
+    });
+    tilt(1050, 382, 3 + wobble(7, 3.5), () => {
+      const w = 250, h = 400;
+      paper(-w / 2, -h / 2, w, h, WASHI);
+      // 折り目
+      ctx.fillStyle = 'rgba(120,90,80,0.18)'; ctx.fillRect(-w / 2, -h / 6, w, 2); ctx.fillRect(-w / 2, h / 6, w, 2);
+      withText(6, () => {
+        const L = -w / 2 + 18;
+        text(s.name, L, -h / 2 + 34, 21, INK, 3);
+        ctx.fillStyle = SHU; ctx.fillRect(L, -h / 2 + 64, w - 36, 1.5);
+        const y = inkRows(rows, L, -h / 2 + 76, w - 36, 30, 80, 15, SHU, INK, false);
+        wrapText(s.text, L, y + 6, w - 36, 22, 13, INK_L);
+      });
+    });
+    // 苦無が右から飛んできて刺さる(写真の上、紙の上)
+    if (hit < 1) {
+      ctx.strokeStyle = 'rgba(255,220,225,0.4)'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(700 + fly + 30, 230 + i * 6 - 6); ctx.lineTo(700 + fly + 230, 250 + i * 6 - 6); ctx.stroke(); }
+    }
+    kunai(560 + fly * 1.2, 250, 135, 0.9);
+    kunai(1045 + fly, 200, 100, 0.8);
+  },
+
+  // ---- 掛け軸と短冊 ----
+  N2(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    wall((x, y, w, h) => { ctx.fillStyle = 'rgb(46,30,30)'; ctx.fillRect(x, y, w, h); ctx.save(); ctx.globalAlpha = 0.25; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = paperPattern(); ctx.fillRect(x, y, w, h); ctx.restore(); });
+    drawFrame(x1, y1, x2, y2);
+    headerLine('床の間', x1 + 16, y1 + 10, x2 - 16);
+    // 掛け軸: 上から開く
+    const cx = 625, w = 300, top = 178, full = 412;
+    const open = prevCursor < 0 ? 1 : 0.15 + 0.85 * ease3(selFrame / 16);
+    const h = full * open;
+    ctx.strokeStyle = 'rgb(150,120,90)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(cx - 70, top); ctx.lineTo(cx, top - 26); ctx.lineTo(cx + 70, top); ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - w / 2 - 4, top, w + 8, h); ctx.clip();
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 14;
+    ctx.fillStyle = 'rgb(96,22,32)'; ctx.fillRect(cx - w / 2, top, w, full); ctx.restore();
+    drawTiled('halftone', cx - w / 2, top, cx + w / 2, top + full, 5, 0, 0, [130, 50, 50], 50);
+    ctx.fillStyle = 'rgb(28,12,14)'; ctx.fillRect(cx - w / 2, top, w, 44); ctx.fillRect(cx - w / 2, top + full - 50, w, 50);
+    ctx.fillStyle = 'rgb(190,150,80)'; ctx.fillRect(cx - w / 2 + 18, top + 52, w - 36, 1.5); ctx.fillRect(cx - w / 2 + 18, top + full - 58, w - 36, 1.5);
+    const bx = cx - w / 2 + 26, bw = w - 52, by = top + 60, bh = full - 126;
+    paper(bx, by, bw, bh, WASHI, false);
+    const pw = bw - 24, ph = pw * 9 / 16;
+    stageImage(bx + 12, by + 14, pw, ph);
+    withText(4, () => {
+      text(s.name, cx, by + ph + 40, 22, INK, 4, 'center');
+      seal(cx - 48, by + bh - 34, 18, KANJI_NUM[cursor], -6, 18);
+    });
+    ctx.restore();
+    // 軸(開いた端)
+    const ry = top + h;
+    const g = ctx.createLinearGradient(0, ry - 8, 0, ry + 8);
+    g.addColorStop(0, 'rgb(40,18,16)'); g.addColorStop(0.5, 'rgb(110,60,46)'); g.addColorStop(1, 'rgb(30,12,12)');
+    ctx.fillStyle = g; ctx.fillRect(cx - w / 2 - 14, ry - 8, w + 28, 16);
+    ctx.fillStyle = 'rgb(20,8,8)'; ctx.fillRect(cx - w / 2 - 22, ry - 10, 10, 20); ctx.fillRect(cx + w / 2 + 12, ry - 10, 10, 20);
+    // 短冊(右から)
+    const items = [...rows, ['説明', s.text]];
+    let x = 1160;
+    items.forEach(([l, val], i) => {
+      const long = l === '説明';
+      const vlen = [...valStr(val)].length, sw = long ? 74 : 46, sh = long ? 400 : Math.min(410, Math.max(280 + (i % 3) * 24, 120 + vlen * 18.4));
+      const sx = x - sw / 2, sy = 172 + (i % 2) * 14;
+      const sway = wobble(4 + i * 2, 2);
+      tilt(x, sy - 16, sway, () => {
+        ctx.strokeStyle = 'rgb(150,120,90)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 16); ctx.stroke();
+        paper(-sw / 2, 16, sw, sh, i % 2 ? WASHI : 'rgb(232,206,200)');
+        ctx.fillStyle = 'rgba(190,150,80,0.6)'; ctx.fillRect(-sw / 2, 16, sw, 4);
+        withText(5 + i, () => {
+          vtext(l, 0, 30, 13, SHU, 80, 16);
+          vtext(valStr(val), long ? 20 : 0, 30 + (long ? 44 : 84), long ? 14 : 17, typeof val === 'number' && val ? SHU : INK, sh - (long ? 74 : 104), 20);
+        });
+      });
+      x -= sw + 18;
+    });
+  },
+
+  // ---- 障子が開く ----
+  N3(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    wall((x, y, w, h) => woodFill(x, y, w, h, 'rgba(0,0,0,0.35)'));
+    drawFrame(x1, y1, x2, y2);
+    headerLine('屋敷', x1 + 16, y1 + 10, x2 - 16);
+    const ax = 490, ay = 162, aw = 410, ah = 260;
+    // 障子が閉まって(6F) 開く(10F)
+    const f = prevCursor < 0 ? 99 : selFrame;
+    const closed = f < 6 ? ease3(f / 6) : 1 - ease3((f - 6) / 10);
+    const shown = f < 6 ? STAGES[prevCursor] : s;
+    ctx.save(); ctx.beginPath(); ctx.rect(ax, ay, aw, ah); ctx.clip();
+    stageImageRaw(shown, ax, ay, aw, ah);
+    const shoji = (px, py, pw, ph) => {
+      ctx.fillStyle = 'rgba(236,226,212,0.93)'; ctx.fillRect(px, py, pw, ph);
+      ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = paperPattern(); ctx.fillRect(px, py, pw, ph); ctx.restore();
+      ctx.fillStyle = 'rgb(60,34,28)';
+      for (let i = 0; i <= 3; i++) ctx.fillRect(px + pw * i / 3 - 1.5, py, 3, ph);
+      for (let j = 0; j <= 4; j++) ctx.fillRect(px, py + ph * j / 4 - 1.5, pw, 3);
+      ctx.fillRect(px, py, 7, ph); ctx.fillRect(px + pw - 7, py, 7, ph);
+    };
+    const half = aw / 2, off = (1 - closed) * (half + 10);
+    shoji(ax - off, ay, half, ah);
+    shoji(ax + half + off, ay, half, ah);
+    ctx.restore();
+    ctx.strokeStyle = 'rgb(24,10,10)'; ctx.lineWidth = 10; ctx.strokeRect(ax - 5, ay - 5, aw + 10, ah + 10);
+    // 下: 説明
+    withText(4, () => {
+      text(s.name, ax, ay + ah + 22, 22, C_BRIGHT, 4);
+      fadeLine(ax - 4, ay + ah + 56, ax + aw, 3);
+      wrapText(s.text, ax, ay + ah + 70, aw, 26, 16, C_TEXT);
+    });
+    // 右: 障子の紙に筆で
+    const rx = 930, ry = 162, rw = 252, rh = 436;
+    ctx.save(); ctx.shadowColor = 'rgba(255,180,140,0.25)'; ctx.shadowBlur = 30;
+    ctx.fillStyle = 'rgb(232,220,200)'; ctx.fillRect(rx, ry, rw, rh); ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = paperPattern(); ctx.fillRect(rx, ry, rw, rh); ctx.restore();
+    ctx.fillStyle = 'rgba(60,34,28,0.35)';
+    for (let i = 1; i < 3; i++) ctx.fillRect(rx + rw * i / 3 - 1, ry, 2, rh);
+    for (let j = 1; j < 6; j++) ctx.fillRect(rx, ry + rh * j / 6 - 1, rw, 2);
+    ctx.strokeStyle = 'rgb(40,20,18)'; ctx.lineWidth = 8; ctx.strokeRect(rx - 4, ry - 4, rw + 8, rh + 8);
+    withText(6, () => {
+      vtext(s.name, rx + rw - 30, ry + 22, 26, INK, rh - 40, 30);
+      ctx.fillStyle = SHU; ctx.fillRect(rx + rw - 56, ry + 22, 1.5, rh - 44);
+      vRows(rows, rx + rw - 80, ry + 22, rh - 40, 24, SHU, INK, 17);
+    });
+  },
+
+  // ---- あぶり出し ----
+  N4(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    wall((x, y, w, h) => { ctx.fillStyle = 'rgb(20,10,12)'; ctx.fillRect(x, y, w, h); });
+    drawFrame(x1, y1, x2, y2);
+    headerLine('密書', x1 + 16, y1 + 10, x2 - 16);
+    const px = 496, py = 158, pw = 680, ph = 444;
+    paper(px, py, pw, ph, 'rgb(234,224,206)');
+    const ox = px + 30, oy = py + ph - 20;
+    const r = prevCursor < 0 ? 2000 : ease3((selFrame - 3) / 40) * 900;
+    const BROWN = 'rgb(105,48,22)', BROWN_L = 'rgb(150,88,50)';
+    ctx.save(); ctx.beginPath(); ctx.arc(ox, oy, Math.max(0, r), 0, 7); ctx.clip();
+    // 焼け縁の写真
+    const ix = px + 30, iy = py + 30, iw = 360, ih = 203;
+    stageImageRaw(s, ix, iy, iw, ih);
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(236,190,140)'; ctx.fillRect(ix, iy, iw, ih); ctx.restore();
+    ctx.strokeStyle = 'rgba(90,40,20,0.85)'; ctx.lineWidth = 8; ctx.shadowColor = 'rgba(80,30,10,0.9)'; ctx.shadowBlur = 12;
+    ctx.strokeRect(ix, iy, iw, ih); ctx.shadowColor = 'transparent';
+    text(s.name, ix + iw + 30, iy + 2, 26, BROWN, 5);
+    ctx.fillStyle = BROWN_L; ctx.fillRect(ix + iw + 26, iy + 42, pw - iw - 90, 1.5);
+    inkRows(rows, ix + iw + 30, iy + 56, pw - iw - 90, 30, 84, 16, BROWN_L, BROWN, false);
+    wrapText(s.text, ix, iy + ih + 26, pw - 60, 28, 17, BROWN);
+    text('― 読みしだい 火にくべよ ―', px + pw - 30, py + ph - 40, 14, BROWN_L, 3, 'right');
+    ctx.restore();
+    // 火の縁
+    if (r < 1400 && r > 0) {
+      ctx.save(); ctx.beginPath(); ctx.rect(px, py, pw, ph); ctx.clip();
+      const g = ctx.createRadialGradient(ox, oy, Math.max(0, r - 26), ox, oy, r + 10);
+      g.addColorStop(0, 'rgba(120,50,20,0)'); g.addColorStop(0.55, 'rgba(120,50,20,0.55)');
+      g.addColorStop(0.8, `rgba(255,${150 + 60 * Math.sin(frame * 0.6)},60,0.9)`); g.addColorStop(1, 'rgba(255,200,120,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ox, oy, r + 10, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+  },
+
+  // ---- 煙玉と呪符 ----
+  N5(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    wall((x, y, w, h) => { ctx.fillStyle = 'rgb(24,12,16)'; ctx.fillRect(x, y, w, h); drawTiled('grid', x, y, x + w, y + h, 48, 0, 0, RED, 25, 'lighter'); });
+    drawFrame(x1, y1, x2, y2);
+    headerLine('忍術', x1 + 16, y1 + 10, x2 - 16);
+    const f = prevCursor < 0 ? 99 : selFrame;
+    const shown = f < 8 ? prevCursor : cursor;
+    const cx = 685, cy = 320;
+    const pop = f < 8 ? 1 - 0.15 * ease3(f / 8) : 0.85 + 0.15 * ease3((f - 8) / 8);
+    ctx.save(); ctx.globalAlpha *= f < 8 ? 1 - f / 10 : Math.min(1, (f - 8) / 6);
+    tilt(cx, cy, -1.5, () => { ctx.scale(pop, pop); photo(400, 225, 10, shown); });
+    ctx.restore();
+    // 煙
+    if (f < 34) {
+      for (let i = 0; i < 22; i++) {
+        const a = rnd(i) * 6.283, sp = 40 + rnd(i + 50) * 170, t = f / 34;
+        const r = 30 + rnd(i + 9) * 50 + t * 70;
+        const x = cx + Math.cos(a) * sp * ease3(t * 1.4), y = cy + Math.sin(a) * sp * 0.7 * ease3(t * 1.4) - t * 30;
+        const al = (f < 4 ? f / 4 : 1) * (1 - t) * 0.55;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        g.addColorStop(0, `rgba(210,200,205,${al})`); g.addColorStop(1, 'rgba(210,200,205,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+      }
+    }
+    withText(10, () => wrapText(s.text, 490, 470, 400, 26, 16, C_TEXT));
+    // 呪符
+    tilt(1065, 382, 1.5 + wobble(8, 1.5), () => {
+      const w = 236, h = 440;
+      paper(-w / 2, -h / 2, w, h, 'rgb(232,212,168)');
+      ctx.strokeStyle = SHU; ctx.lineWidth = 3; ctx.strokeRect(-w / 2 + 8, -h / 2 + 8, w - 16, h - 16);
+      ctx.lineWidth = 1; ctx.strokeRect(-w / 2 + 13, -h / 2 + 13, w - 26, h - 26);
+      // 上の印
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(0, -h / 2 + 50, 26, 0, 7); ctx.stroke();
+      text('忍', 0, -h / 2 + 34, 30, SHU, 0, 'center');
+      // 梵字風の線
+      ctx.strokeStyle = 'rgba(196,34,54,0.5)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-w / 2 + 24, h / 2 - 60); ctx.bezierCurveTo(-20, h / 2 - 20, 30, h / 2 - 90, w / 2 - 24, h / 2 - 40); ctx.stroke();
+      withText(12, () => {
+        const top = -h / 2 + 92;
+        vtext(s.name, w / 2 - 34, top, 24, INK, h - 160, 28);
+        vRows(rows, w / 2 - 76, top, h - 150, 22, SHU, INK, 16);
+      });
+    });
+  },
+
+  // ---- 手裏剣と木札 ----
+  N6(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    wall((x, y, w, h) => woodFill(x, y, w, h));
+    drawFrame(x1, y1, x2, y2);
+    headerLine('道場', x1 + 16, y1 + 10, x2 - 16);
+    const cx = 680, cy = 300, pw = 390, ph = 219;
+    tilt(cx, cy, -1, () => photo(pw, ph, 10));
+    // 手裏剣が回りながら四隅に刺さる
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy], i) => {
+      const t = prevCursor < 0 ? 1 : ease3((selFrame - i * 2) / 7);
+      const tx = cx + sx * (pw / 2 - 2), ty = cy + sy * (ph / 2 - 2);
+      shuriken(tx + (1 - t) * sx * 240, ty + (1 - t) * sy * 160, 17, t * 400 + i * 20);
+    });
+    // 木札
+    const plaque = (x, y, w, h, deg, fn) => tilt(x, y - 22, deg, () => {
+      ctx.strokeStyle = 'rgb(170,140,100)'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(-w / 3, 22); ctx.lineTo(0, 0); ctx.lineTo(w / 3, 22); ctx.stroke();
+      ctx.fillStyle = 'rgb(30,20,16)'; ctx.beginPath(); ctx.arc(0, 0, 3.5, 0, 7); ctx.fill();
+      ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.7)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 4;
+      ctx.fillStyle = 'rgb(206,166,118)'; ctx.fillRect(-w / 2, 22, w, h); ctx.restore();
+      ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = woodPattern(); ctx.globalCompositeOperation = 'multiply'; ctx.fillRect(-w / 2, 22, w, h); ctx.restore();
+      ctx.strokeStyle = 'rgba(60,30,20,0.6)'; ctx.lineWidth = 1; ctx.strokeRect(-w / 2 + 4, 26, w - 8, h - 8);
+      fn(-w / 2 + 14, 32, w - 28);
+    });
+    const BURN = 'rgb(46,20,12)';
+    rows.forEach(([l, val], i) => {
+      const y = 172 + i * 86;
+      plaque(1080, y, 210, 62, wobble(3 + i * 2, 3) + (i % 2 ? 1 : -1), (x, yy, w) => {
+        text(l, x, yy, 12, 'rgb(120,30,30)', 2);
+        if (typeof val === 'number') text(valStr(val), x, yy + 20, 18, val ? 'rgb(150,20,30)' : BURN, 2);
+        else wrapText(val, x, yy + 18, w, 18, val.length > 11 ? 14 : 18, BURN);
+      });
+    });
+    plaque(680, 466, 400, 112, wobble(5, 1.5), (x, yy, w) => {
+      text(s.name, x, yy + 2, 22, BURN, 4);
+      wrapText(s.text, x, yy + 36, w, 22, 14, BURN);
+    });
+  },
+
+  // ---- 丸窓から覗く ----
+  N7(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    wall((x, y, w, h) => {
+      ctx.fillStyle = 'rgb(52,36,36)'; ctx.fillRect(x, y, w, h);
+      ctx.save(); ctx.globalAlpha = 0.5; ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = paperPattern(); ctx.fillRect(x, y, w, h); ctx.restore();
+      ctx.fillStyle = 'rgb(30,16,14)'; ctx.fillRect(x, y + h - 26, w, 26);
+    });
+    drawFrame(x1, y1, x2, y2);
+    headerLine('丸窓', x1 + 16, y1 + 10, x2 - 16);
+    const cx = 690, cy = 384, r = 192;
+    const glow = ctx.createRadialGradient(cx, cy, r, cx, cy, r + 70);
+    glow.addColorStop(0, 'rgba(230,45,70,0.28)'); glow.addColorStop(1, 'rgba(230,45,70,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy, r + 70, 0, 7); ctx.fill();
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.clip();
+    stageImage(cx - r * 16 / 9, cy - r, r * 32 / 9, r * 2);
+    // 格子(下半分)
+    ctx.fillStyle = 'rgb(36,20,16)';
+    for (const dx of [-110, -40, 40, 110]) ctx.fillRect(cx + dx - 3, cy + 40, 6, r);
+    ctx.fillRect(cx - r, cy + 40, r * 2, 6); ctx.fillRect(cx - r, cy + 118, r * 2, 5);
+    ctx.restore();
+    ctx.strokeStyle = 'rgb(28,14,12)'; ctx.lineWidth = 16; ctx.beginPath(); ctx.arc(cx, cy, r + 6, 0, 7); ctx.stroke();
+    ctx.strokeStyle = 'rgba(160,110,80,0.5)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, r + 13, 0, 7); ctx.stroke();
+    withText(4, () => {
+      const top = 168;
+      vtext(s.name, 1162, top, 30, C_BRIGHT, 420, 36);
+      seal(1162, top + s.name.length * 33 + 30, 18, KANJI_NUM[cursor], -8, 18);
+      const x = vRows(rows, 1112, top, 430, 26, rgb(RED), C_BRIGHT, 17);
+      vtext(s.text, x - 10, top, 15, C_TEXT, 430, 22);
+    });
+  },
+
+  // ---- 忍法帖(和綴じ・右綴じ) ----
+  N8(s, rows) {
+    const x1 = 460, y1 = 117, x2 = 1210, y2 = 623;
+    drawFrame(x1, y1, x2, y2);
+    headerLine('忍法帖', x1 + 16, y1 + 10, x2 - 16);
+    const bx1 = 484, by1 = 148, bx2 = 1186, by2 = 606, gx = (bx1 + bx2) / 2;
+    ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 16;
+    ctx.fillStyle = 'rgb(26,22,40)'; ctx.fillRect(bx1, by1, bx2 - bx1, by2 - by1); ctx.restore();
+    const px1 = bx1 + 10, px2 = bx2 - 10, py1 = by1 + 8, py2 = by2 - 8;
+    paper(px1, py1, gx - px1, py2 - py1, 'rgb(230,216,190)', false);
+    paper(gx, py1, px2 - gx, py2 - py1, 'rgb(230,216,190)', false);
+    const g = ctx.createLinearGradient(gx - 36, 0, gx + 36, 0);
+    g.addColorStop(0, 'rgba(60,30,30,0)'); g.addColorStop(0.5, 'rgba(60,30,30,0.4)'); g.addColorStop(1, 'rgba(60,30,30,0)');
+    ctx.fillStyle = g; ctx.fillRect(gx - 36, py1, 72, py2 - py1);
+    // 左のページ: 挿絵(墨絵)
+    const iw = gx - px1 - 60, ih = iw * 9 / 16, ix = px1 + 30, iy = py1 + 70;
+    const keep = photoStyle; if (photoStyle === 0) photoStyle = 1;
+    stageImage(ix, iy, iw, ih);
+    photoStyle = keep;
+    ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgb(236,220,196)'; ctx.fillRect(ix, iy, iw, ih); ctx.restore();
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.strokeRect(ix, iy, iw, ih);
+    seal(ix + iw - 26, iy + ih - 22, 18, KANJI_NUM[cursor], -10, 18);
+    withText(4, () => wrapText(s.text, ix, iy + ih + 30, iw, 27, 16, INK));
+    // 右のページ: 題箋と縦書き
+    const tx = px2 - 50;
+    ctx.fillStyle = 'rgb(244,236,222)'; ctx.fillRect(tx - 22, py1 + 22, 44, 190);
+    ctx.strokeStyle = SHU; ctx.lineWidth = 1.5; ctx.strokeRect(tx - 18, py1 + 26, 36, 182);
+    vtext('忍法帖', tx, py1 + 38, 20, INK, 80, 24);
+    vtext('其の' + KANJI_NUM[cursor], tx, py1 + 120, 16, SHU, 90, 20);
+    withText(5, () => {
+      vtext(s.name, tx - 60, py1 + 30, 28, INK, py2 - py1 - 60, 34);
+      vRows(rows, tx - 112, py1 + 30, py2 - py1 - 60, 26, SHU, INK, 17);
+    });
+    // めくる: 左のページが のど を軸に右へ返る
+    if (prevCursor >= 0 && selFrame < 14) {
+      const t = selFrame / 14, c = Math.cos(Math.PI * t);
+      const w = (gx - px1) * Math.abs(c);
+      const x = c > 0 ? gx - w : gx;
+      const gg = ctx.createLinearGradient(x, 0, x + w, 0);
+      gg.addColorStop(0, c > 0 ? 'rgb(150,120,100)' : 'rgb(230,216,190)'); gg.addColorStop(1, c > 0 ? 'rgb(230,216,190)' : 'rgb(150,120,100)');
+      ctx.fillStyle = gg; ctx.fillRect(x, py1, w, py2 - py1);
+    }
+  },
+});
+
+function draw() {
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  drawMenuBg();
+  drawTitle('ステージセレクト');
+  drawList();
+  drawDetail();
+  drawGuide();
+}
+
+function tick() {
+  const steps = slow ? (tick.n = (tick.n || 0) + 1, tick.n % 4 === 0 ? 1 : 0) : 1;
+  for (let i = 0; i < steps; i++) {
+    frame++; selFrame++;
+    if (auto && ++autoT >= 90) { autoT = 0; move(1); }
+  }
+  draw();
+  requestAnimationFrame(tick);
+}
+
+// ---- 操作 ----
+function move(d) {
+  // D5 の写真の山: 今の写真を下に積む(4枚まで)
+  pile.push({ idx: cursor, rot: (Math.random() - 0.5) * 0.22, dx: (Math.random() - 0.5) * 40, dy: (Math.random() - 0.5) * 24 });
+  if (pile.length > 4) pile.shift();
+  prevCursor = cursor;
+  cursor = (cursor + d + STAGES.length) % STAGES.length;
+  selFrame = 0;
+}
+const tabs = document.getElementById('tabs');
+VARIANTS.forEach((vv, i) => {
+  if (vv.group && !VARIANTS[i - 1].group) { const br = document.createElement('div'); br.style.flexBasis = '100%'; tabs.appendChild(br); }
+  const b = document.createElement('button');
+  b.textContent = vv.label;
+  b.onclick = () => { variant = i; refresh(); };
+  tabs.appendChild(b);
+});
+const transEl = document.getElementById('trans');
+TRANS.forEach((t, i) => {
+  const b = document.createElement('button');
+  b.textContent = t.label;
+  b.onclick = () => { transIdx = i; refresh(); move(1); };
+  transEl.appendChild(b);
+});
+function refresh() {
+  [...tabs.querySelectorAll('button')].forEach((b, i) => b.classList.toggle('on', i === variant));
+  [...document.getElementById('pstyle').children].forEach((b, i) => b.classList.toggle('on', i === photoStyle));
+  [...transEl.children].forEach((b, i) => b.classList.toggle('on', i === transIdx));
+  document.getElementById('desc').textContent = VARIANTS[variant].desc;
+}
+[...document.getElementById('pstyle').children].forEach((b, i) => { b.onclick = () => { photoStyle = i; refresh(); }; });
+document.getElementById('auto').onclick = (e) => { auto = !auto; e.target.textContent = '自動で送る: ' + (auto ? 'オン' : 'オフ'); };
+document.getElementById('rec').onclick = (e) => { showRec = !showRec; e.target.textContent = '記録の行: ' + (showRec ? 'オン' : 'オフ'); };
+document.getElementById('slow').onclick = (e) => { slow = !slow; e.target.textContent = '1/4の速さ: ' + (slow ? 'オン' : 'オフ'); };
+addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowUp') { move(-1); e.preventDefault(); }
+  if (e.key === 'ArrowDown') { move(1); e.preventDefault(); }
+  // 数字は今の段(D 系 / 忍者)の中で選ぶ
+  if ('12345678'.includes(e.key) && e.key.length === 1) {
+    const first = VARIANTS[variant].group ? VARIANTS.findIndex((x) => x.group) : 4;
+    variant = Math.min(VARIANTS.length - 1, first + +e.key - 1); refresh();
+  }
+  if (e.key === '0') { variant = 0; refresh(); }
+});
+
+// #B,3,slash = 案,ステージ,切り替え。,shot を付けると画面だけ
+const hp = location.hash.slice(1).split(',');
+if (hp[0]) { const i = VARIANTS.findIndex((x) => x.key === hp[0]); if (i >= 0) variant = i; }
+if (hp[1]) cursor = (+hp[1] || 0) % STAGES.length;
+if (hp[2]) { const i = TRANS.findIndex((x) => x.key === hp[2]); if (i >= 0) transIdx = i; }
+if (hp.includes('shot')) document.body.classList.add('shot');
+if (hp.includes('sumi')) photoStyle = 1;
+if (hp.includes('aka')) photoStyle = 2;
+refresh();
+
+Promise.all(Object.entries(SRC).map(([k, s]) => new Promise((res, rej) => {
+  const im = new Image(); im.onload = () => { img[k] = im; res(); }; im.onerror = () => rej(k); im.src = s;
+}))).then(() => { cropButtons(); requestAnimationFrame(tick); }).catch((s) => {
+  ctx.fillStyle = '#fff'; ctx.font = '20px sans-serif'; ctx.fillText('画像が読めません: ' + s, 20, 40);
+});
+</script>
+</body>
+</html>

@@ -4,6 +4,8 @@
 #include "SceneMain.h"
 #include "TitleScene.h"
 #include "TutorialScene.h"
+#include "ResultScene.h"
+#include <format>
 #include "Main/Input.h"
 #include "Main/Game.h"
 #include "Main/System.h"
@@ -15,6 +17,8 @@ namespace
 
 	constexpr int kLoadingTextOffsetX = 200;//「Now Loading...」の位置(画面の右下から)
 	constexpr int kLoadingTextOffsetY = 50;
+
+	const char* const kStageImagePath = "data/UI/StageSelect/stage{}.jpg";
 }
 
 int StageSelectScene::s_cursor = 0;
@@ -25,11 +29,18 @@ StageSelectScene::StageSelectScene(SceneController& controller) :Scene(controlle
 	Input::GetInstance().Init();
 	//ゲーム中にヒットストップなどで時間が止まったまま戻ってきても大丈夫なように戻しておく
 	System::GetInstance().SetTimeScale(1.0f);
+	System::GetInstance().GetSoundManager().ChangeBgm("StageSelect", kFadeFrame);
 
 	m_updateFunc = static_cast<UpdateFunc_t>(&StageSelectScene::FadeInUpdate);
 	m_drawFunc = static_cast<DrawFunc_t>(&StageSelectScene::FadeInDraw);
 
 	m_menu.Init();
+	m_menu.SetDetailImageMode(true);
+	for (int i = 0; i < static_cast<int>(StageType::Num); ++i)
+	{
+		m_stageImages[i] = LoadGraph(std::format(kStageImagePath, i).c_str());
+		m_bestScores[i] = ResultScene::LoadBestScore(i);
+	}
 	m_menu.SetTitle("ステージセレクト");
 	m_menu.SetListHeader("ステージ一覧");
 	std::vector<std::string> items;
@@ -45,11 +56,18 @@ void StageSelectScene::ApplyCursor()
 {
 	const StageInfo& info = StageData::GetInfo(static_cast<StageType>(s_cursor));
 	m_menu.SetCursor(s_cursor);
-	m_menu.SetDetail("詳細", info.name, info.description);
+	m_menu.SetDetail("詳細", info.name, info.description, m_stageImages[s_cursor]);
+
+	//備考: クリアの目安と自己ベスト
+	const int best = m_bestScores[s_cursor];
+	m_menu.SetDetailNotes({
+		{ "目安", std::format("{}:{:02}", info.targetClearSec / 60, info.targetClearSec % 60) },
+		{ "自己ベスト", best > 0 ? std::to_string(best) : "―" } });
 }
 
 StageSelectScene::~StageSelectScene()
 {
+	for (int handle : m_stageImages) DeleteGraph(handle);
 }
 
 void StageSelectScene::Update()
@@ -98,6 +116,7 @@ void StageSelectScene::NormalUpdate()
 	if (input.IsTriggered("A"))
 	{
 		m_menu.StartDecide();
+		System::GetInstance().GetSoundManager().FadeOutBgm(kFadeFrame);
 		m_fadeFrame = 0;
 		m_updateFunc = static_cast<UpdateFunc_t>(&StageSelectScene::FadeOutUpdate);
 		m_drawFunc = static_cast<DrawFunc_t>(&StageSelectScene::FadeOutDraw);

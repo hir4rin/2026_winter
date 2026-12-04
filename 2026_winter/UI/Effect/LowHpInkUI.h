@@ -38,4 +38,5 @@ private:
 	float m_beatPhase = 0.0f;
 	float m_beat = 0.0f;
 	int m_frame = 0;
+	bool m_isHeartBeatPlaying = false;
 };

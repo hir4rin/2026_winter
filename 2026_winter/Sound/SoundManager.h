@@ -12,11 +12,6 @@ namespace
 	constexpr int kSEMasterVolumeDefault = 100;
 }
 
-struct SeSlot
-{
-	int handle;
-};
-
 struct SeFade
 {
 	int handle = -1;//フェード対象の再生ハンドル
@@ -33,7 +28,8 @@ public:
 	void Update();
 
 	void PlaySE(const std::string& name);
-	void PlayBgm(const std::string& name);
+	void PlayBgm(const std::string& name);//同じ曲が鳴っていれば何もしない
+	void ChangeBgm(const std::string& name, int fadeFrames);//今の曲をフェードアウトしながら切り替える
 	void PlaySELoop(const std::string& name);
 
 	void StopBgm();
@@ -55,11 +51,13 @@ public:
 private:
 	//ミュート中なら0を、そうでなければvolumeそのものを返す。ChangeVolumeSoundMemに渡す直前に必ずこれを通す
 	int ApplyMute(int volume)const { return m_isMuted ? 0 : volume; }
+	int CalcBgmVolume(const std::string& name)const;//マスター音量×曲ごとの倍率
 
 
 	std::unordered_map<std::string, int> m_sounds;
 	std::unordered_map<std::string, int>m_soundVolumes;//名前と音量を紐づける
 	std::unordered_map<std::string, int>m_seVolumes;//名前と音量を紐づける
+	std::unordered_map<std::string, float>m_bgmRates;//BGMの音量倍率
 	//内部的なもの
 #ifdef _DEBUG
 	int m_masterVolume = kDebugBgmMasterVolumeDefault;//255が最大
@@ -70,12 +68,10 @@ private:
 #endif
 	//見た目用
 	int m_currentBgm = -1;
+	std::string m_currentBgmName;
 
 	bool m_isMuted = false;//ミュート中かどうか(F3キーでトグル)
 	
-	//3重再生用スロット
-	std::vector<SeSlot> m_seSlots;
-
 	//フェードアウト中のSEの一覧
 	std::vector<SeFade> m_seFades;
 };

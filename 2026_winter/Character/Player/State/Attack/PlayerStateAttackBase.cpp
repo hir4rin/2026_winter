@@ -572,6 +572,16 @@ float PlayerStateAttackBase::GetNowFrame()
 	return GetAttackFrame(player->m_anim.GetNowAnimFrame());
 }
 
+void PlayerStateAttackBase::UpdateSwingSe(const ComboNode& node)
+{
+	const float frame = GetNowFrame();
+	while (m_nextSwingSe < static_cast<int>(node.swingSes.size()) && frame >= node.swingSes[m_nextSwingSe].frame)
+	{
+		System::GetInstance().GetSoundManager().PlaySE(node.swingSes[m_nextSwingSe].name);
+		++m_nextSwingSe;
+	}
+}
+
 bool PlayerStateAttackBase::IsFrameBetween(float startFrame, float endFrame)
 {
 	//現在のアニメフレームか、スキルの進行フレームを取得

@@ -1,5 +1,6 @@
 ﻿#include "MenuUI.h"
 #include <cmath>
+#include <cstring>
 #include <algorithm>
 #include "DxLib.h"
 #include "Main/Game.h"
@@ -64,6 +65,26 @@ namespace
 	constexpr float kDetailTextY = 222.0f;
 	constexpr float kDetailLineHeight = 30.0f;
 
+	//右のパネル(画像モード)
+	constexpr float kImageX1 = 460.0f, kImageY1 = 117.0f, kImageX2 = 1210.0f, kImageY2 = 623.0f;
+	constexpr float kImageInset = 6.0f;
+	constexpr int kBigFontSize = 32;
+	constexpr int kShadeR = 10, kShadeG = 4, kShadeB = 8;
+	constexpr float kImageTextX = kImageX1 + 30.0f;
+	constexpr float kImageNameY = kImageY2 - 216.0f;
+	constexpr float kImageLineY = kImageY2 - 172.0f;
+	constexpr float kImageTextY = kImageY2 - 158.0f;
+	constexpr float kImageTextWidth = 640.0f;
+	constexpr float kImageTextLineHeight = 27.0f;
+	constexpr float kImageNoteY = kImageY2 - 62.0f;
+	//画像の切り替え(斜めに斬って替わる)
+	constexpr int kSlashFrame = 10;
+	constexpr int kSlashFlashFrame = 12;
+	constexpr float kSlashSlantRate = 0.5f;//高さに対する斜めの幅
+	//文字が右から入る
+	constexpr int kTextInFrame = 10;
+	constexpr float kTextInX = 16.0f;
+
 	//下のボタン説明
 	constexpr float kGuideY = 676.0f;
 	constexpr float kGuideLineX1 = 380.0f, kGuideLineX2 = 900.0f;
@@ -110,6 +131,7 @@ MenuUI::~MenuUI()
 	DeleteFontToHandle(m_titleFont);
 	DeleteFontToHandle(m_itemFont);
 	DeleteFontToHandle(m_smallFont);
+	if (m_bigFont >= 0) DeleteFontToHandle(m_bigFont);
 }
 
 void MenuUI::Init()
@@ -139,6 +161,18 @@ void MenuUI::Update()
 	m_frame++;
 	m_selectFrame++;
 	if (m_decideFrame >= 0) m_decideFrame++;
+	m_detailFrame++;
+}
+
+void MenuUI::SetDetailImageMode(bool isEnable)
+{
+	m_isDetailImageMode = isEnable;
+	if (isEnable && m_bigFont < 0)
+	{
+		const float scale = Game::GetScale();
+		m_bigFont = UIFont::Create(static_cast<int>(kBigFontSize * scale), kFontThick, DX_FONTTYPE_ANTIALIASING_4X4);
+		SetFontSpaceToHandle(static_cast<int>(4 * scale), m_bigFont);
+	}
 }
 
 void MenuUI::SetCursor(int cursor)
@@ -181,8 +215,15 @@ float MenuUI::SelectBarY() const
 	return y + (prevY - y) * inv * inv * inv;
 }
 
-void MenuUI::SetDetail(const std::string& header, const std::string& name, const std::string& text)
+void MenuUI::SetDetail(const std::string& header, const std::string& name, const std::string& text, int image)
 {
+	if (name != m_detailName && !m_detailName.empty())
+	{
+		m_prevDetailName = m_detailName;
+		m_prevDetailImage = m_detailImage;
+		m_detailFrame = 0;
+	}
+	m_detailImage = image;
 	m_detailHeader = header;
 	m_detailName = name;
 	m_detailText = text;
@@ -367,6 +408,11 @@ void MenuUI::DrawSelectBar(float x, float y, float w, float h)
 
 void MenuUI::DrawDetailPanel()
 {
+	if (m_isDetailImageMode)
+	{
+		DrawDetailImagePanel();
+		return;
+	}
 	DrawFrame(kDetailX1, kDetailY1, kDetailX2, kDetailY2, kRedR, kRedG, kRedB);
 
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
@@ -377,6 +423,193 @@ void MenuUI::DrawDetailPanel()
 	DrawFadeLine(hx, kDetailNameY + 36.0f, kDetailX2 - kDetailPad, kDetailNameY + 39.0f);
 
 	DrawWrapText(hx + 8.0f, kDetailTextY, kDetailX2 - kDetailX1 - kDetailPad * 2 - 16.0f, kDetailLineHeight, m_detailText, GetColor(220, 150, 160), m_smallFont);
+}
+
+void MenuUI::DrawDetailImagePanel()
+{
+	const float ix = kImageX1 + kImageInset;
+	const float iy = kImageY1 + kImageInset;
+	const float iw = kImageX2 - kImageX1 - kImageInset * 2.0f;
+	const float ih = kImageY2 - kImageY1 - kImageInset * 2.0f;
+	const bool hasPrev = !m_prevDetailName.empty();
+
+	//画像(前の画像を斜めに斬って替わる)
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+	if (!hasPrev || m_detailFrame >= kSlashFrame)
+	{
+		DrawDetailImage(m_detailImage, m_detailName, ix, iy, iw, ih);
+	}
+	else
+	{
+		DrawDetailImage(m_prevDetailImage, m_prevDetailName, ix, iy, iw, ih);
+		const float t = static_cast<float>(m_detailFrame) / kSlashFrame;
+		const float e = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+		const float slant = ih * kSlashSlantRate;
+		const float p = ix - slant + (iw + slant * 2.0f) * e;
+		SetDrawArea(ToScreenX(ix), ToScreenY(iy), ToScreenX(ix + iw), ToScreenY(iy + ih));
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+		if (m_detailImage >= 0)
+		{
+			DrawDetailImageSlashed(m_detailImage, ix, iy, iw, ih, p + slant, p - slant);
+		}
+		else
+		{
+			SetDrawArea(ToScreenX(ix), ToScreenY(iy), (std::max)(ToScreenX(ix), ToScreenX(p)), ToScreenY(iy + ih));
+			DrawNoImage(m_detailName, ix, iy, iw, ih);
+		}
+		//斬った線
+		SetDrawBlendMode(DX_BLENDMODE_ADD, Alpha(120));
+		DrawLineAA(static_cast<float>(ToScreenX(p + slant)), static_cast<float>(ToScreenY(iy)),
+			static_cast<float>(ToScreenX(p - slant)), static_cast<float>(ToScreenY(iy + ih)), GetColor(kRedR, kRedG, kRedB), 10.0f * Game::GetScale());
+		SetDrawBlendMode(DX_BLENDMODE_ADD, Alpha(240));
+		DrawLineAA(static_cast<float>(ToScreenX(p + slant)), static_cast<float>(ToScreenY(iy)),
+			static_cast<float>(ToScreenX(p - slant)), static_cast<float>(ToScreenY(iy + ih)), GetColor(255, 220, 225), 3.0f * Game::GetScale());
+		SetDrawAreaFull();
+	}
+	//替わった直後は少し白く光る
+	if (hasPrev && m_detailFrame < kSlashFlashFrame)
+	{
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(static_cast<int>(46.0f * (1.0f - static_cast<float>(m_detailFrame) / kSlashFlashFrame))));
+		DrawBox(ToScreenX(ix), ToScreenY(iy), ToScreenX(ix + iw), ToScreenY(iy + ih), GetColor(255, 200, 210), TRUE);
+	}
+
+	//文字が読めるように下・左・上を暗くする
+	const float shadeY1 = iy + ih * 0.35f;
+	const float shadeY2 = shadeY1 + (iy + ih - shadeY1) * 0.55f;
+	DrawShade(ix, shadeY1, ix + iw, shadeY2, 0, 209, true);
+	DrawShade(ix, shadeY2, ix + iw, iy + ih, 209, 242, true);
+	DrawShade(ix, iy, ix + iw * 0.6f, iy + ih, 140, 0, false);
+	DrawShade(ix, iy, ix + iw, iy + 60.0f, 217, 0, true);
+
+	DrawFrame(kImageX1, kImageY1, kImageX2, kImageY2, kRedR, kRedG, kRedB);
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+	DrawHeaderLine(kImageX1 + kDetailPad, kImageY1 + 10.0f, kImageX2 - kDetailPad, m_detailHeader);
+
+	//名前・説明・備考(替わったら右から入る)
+	const float t = (std::min)(1.0f, static_cast<float>(m_detailFrame) / kTextInFrame);
+	const float e = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+	const float alphaBackup = m_alpha;
+	const float offsetBackup = m_offsetX;
+	m_alpha *= e;
+	m_offsetX += kTextInX * (1.0f - e);
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+
+	const unsigned int bright = GetColor(255, 236, 238);
+	DrawStringToHandle(ToScreenX(kImageTextX), ToScreenY(kImageNameY), m_detailName.c_str(), bright, m_bigFont);
+	DrawFadeLine(kImageTextX - 8.0f, kImageLineY, kImageX1 + 560.0f, kImageLineY + 3.0f);
+	DrawWrapText(kImageTextX, kImageTextY, kImageTextWidth, kImageTextLineHeight, m_detailText, GetColor(235, 175, 184), m_smallFont);
+
+	const unsigned int red = GetColor(kRedR, kRedG, kRedB);
+	const float scale = Game::GetScale();
+	float x = kImageTextX;
+	for (size_t i = 0; i < m_detailNotes.size(); ++i)
+	{
+		const auto& [label, value] = m_detailNotes[i];
+		if (i > 0)
+		{
+			SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(150));
+			DrawBox(ToScreenX(x - 10.0f), ToScreenY(kImageNoteY + 2.0f), ToScreenX(x - 9.0f), ToScreenY(kImageNoteY + 20.0f), red, TRUE);
+			SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+		}
+		DrawStringToHandle(ToScreenX(x), ToScreenY(kImageNoteY), label.c_str(), red, m_smallFont);
+		x += GetDrawStringWidthToHandle(label.c_str(), static_cast<int>(label.size()), m_smallFont) / scale + 12.0f;
+		DrawStringToHandle(ToScreenX(x), ToScreenY(kImageNoteY), value.c_str(), bright, m_smallFont);
+		x += GetDrawStringWidthToHandle(value.c_str(), static_cast<int>(value.size()), m_smallFont) / scale + 22.0f;
+	}
+	m_alpha = alphaBackup;
+	m_offsetX = offsetBackup;
+}
+
+void MenuUI::DrawDetailImage(int image, const std::string& name, float x, float y, float w, float h)
+{
+	if (image < 0)
+	{
+		DrawNoImage(name, x, y, w, h);
+		return;
+	}
+	int gw = 0, gh = 0;
+	GetGraphSize(image, &gw, &gh);
+	const float s = (std::max)(w / gw, h / gh);
+	const float sw = w / s, sh = h / s;
+	DrawRectExtendGraph(ToScreenX(x), ToScreenY(y), ToScreenX(x + w), ToScreenY(y + h),
+		static_cast<int>((gw - sw) * 0.5f), static_cast<int>((gh - sh) * 0.5f), static_cast<int>(sw), static_cast<int>(sh), image, FALSE);
+}
+
+void MenuUI::DrawDetailImageSlashed(int image, float x, float y, float w, float h, float slashTop, float slashBottom)
+{
+	int gw = 0, gh = 0;
+	GetGraphSize(image, &gw, &gh);
+	const float s = (std::max)(w / gw, h / gh);
+	const float sw = w / s, sh = h / s;
+	const float srcX = (gw - sw) * 0.5f, srcY = (gh - sh) * 0.5f;
+	//パネルの座標 → 画像の UV
+	auto toU = [&](float px) { return (srcX + (px - x) / w * sw) / gw; };
+	const float v1 = srcY / gh, v2 = (srcY + sh) / gh;
+	const float left = (std::min)({ x, slashTop, slashBottom });
+
+	const float px[4] = { left, slashTop, slashBottom, left };
+	const float py[4] = { y, y, y + h, y + h };
+	const float pv[4] = { v1, v1, v2, v2 };
+	const COLOR_U8 dif = GetColorU8(255, 255, 255, 255);
+	VERTEX2D vtx[4];
+	for (int i = 0; i < 4; ++i)
+	{
+		vtx[i].pos = VGet(static_cast<float>(ToScreenX(px[i])), static_cast<float>(ToScreenY(py[i])), 0.0f);
+		vtx[i].rhw = 1.0f;
+		vtx[i].dif = dif;
+		vtx[i].u = toU(px[i]);
+		vtx[i].v = pv[i];
+	}
+	const unsigned short index[6] = { 0, 1, 2, 0, 2, 3 };
+	DrawPolygonIndexed2D(vtx, 4, index, 2, image, FALSE);
+}
+
+void MenuUI::DrawNoImage(const std::string& name, float x, float y, float w, float h)
+{
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+	DrawBox(ToScreenX(x), ToScreenY(y), ToScreenX(x + w), ToScreenY(y + h), GetColor(22, 10, 16), TRUE);
+	DrawTiled(m_halftoneHandle, x, y, x + w, y + h, 8.0f, 0.0f, m_frame * 0.002f, 120, 20, 36, 120);
+	SetDrawBlendMode(DX_BLENDMODE_ADD, 255);
+	DrawTiled(m_gridHandle, x, y, x + w, y + h, 48.0f, 0.0f, 0.0f, kRedR, kRedG, kRedB, 30);
+
+	//大きな薄い名前と NO IMAGE
+	const float scale = Game::GetScale();
+	const unsigned int red = GetColor(kRedR, kRedG, kRedB);
+	const double rate = 3.2;
+	const int nameW = static_cast<int>(GetDrawStringWidthToHandle(name.c_str(), static_cast<int>(name.size()), m_bigFont) * rate);
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(30));
+	DrawExtendStringToHandle(ToScreenX(x + w * 0.5f) - nameW / 2, ToScreenY(y + h * 0.37f) - static_cast<int>(kBigFontSize * scale * rate * 0.5),
+		rate, rate, name.c_str(), red, m_bigFont);
+	const char* const noImage = "NO IMAGE";
+	const int noW = GetDrawStringWidthToHandle(noImage, static_cast<int>(strlen(noImage)), m_smallFont);
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(190));
+	DrawStringToHandle(ToScreenX(x + w * 0.5f) - noW / 2, ToScreenY(y + h * 0.62f), noImage, red, m_smallFont);
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+}
+
+void MenuUI::DrawShade(float x1, float y1, float x2, float y2, int a1, int a2, bool isVertical)
+{
+	const float sx1 = static_cast<float>(ToScreenX(x1));
+	const float sx2 = static_cast<float>(ToScreenX(x2));
+	const float sy1 = static_cast<float>(ToScreenY(y1));
+	const float sy2 = static_cast<float>(ToScreenY(y2));
+	const COLOR_U8 c1 = GetColorU8(kShadeR, kShadeG, kShadeB, a1);
+	const COLOR_U8 c2 = GetColorU8(kShadeR, kShadeG, kShadeB, a2);
+	const float px[4] = { sx1, sx2, sx2, sx1 };
+	const float py[4] = { sy1, sy1, sy2, sy2 };
+	const COLOR_U8 col[4] = { c1, isVertical ? c1 : c2, c2, isVertical ? c2 : c1 };
+	VERTEX2D vtx[4];
+	for (int i = 0; i < 4; ++i)
+	{
+		vtx[i].pos = VGet(px[i], py[i], 0.0f);
+		vtx[i].rhw = 1.0f;
+		vtx[i].dif = col[i];
+		vtx[i].u = 0.0f;
+		vtx[i].v = 0.0f;
+	}
+	const unsigned short index[6] = { 0, 1, 2, 0, 2, 3 };
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+	DrawPolygonIndexed2D(vtx, 4, index, 2, DX_NONE_GRAPH, TRUE);
 }
 
 void MenuUI::DrawHeaderLine(float x1, float y, float x2, const std::string& label)

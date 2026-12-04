@@ -29,14 +29,16 @@ public:
 	//デバッグ起動(-result)用の仮の結果
 	static ResultData MakeDebugData();
 
+	//自己ベスト(Save/BestScore.txt。1行に「ステージ番号 スコア」。無ければ0)
+	static int LoadBestScore(int stage);
+
 private:
 	//フェード用の黒い板を描画する
 	void DrawFade();
 	void LoadingUpdate();
 	void LoadingDraw();
 
-	//自己ベスト(Save/BestScore.txt。1行に「ステージ番号 スコア」)
-	static int LoadBestScore(int stage);
+	//自己ベストを保存する
 	static void SaveBestScore(int stage, int score);
 
 	StageType m_stageType;

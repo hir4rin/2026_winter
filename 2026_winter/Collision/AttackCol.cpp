@@ -126,6 +126,7 @@ void AttackCol::PlayerAttackOnCollision(Collider& other)
 
 			//hitColのOnDamageInterFaceを呼ぶ
 			auto hitCol = dynamic_cast<HitCol*>(&other);
+			bool isGuarded = false;//ガードで受けられたら斬った音は鳴らさない
 			if (hitCol)
 			{
 				auto cameraManager = player->GetCameraManager().lock();
@@ -172,6 +173,7 @@ void AttackCol::PlayerAttackOnCollision(Collider& other)
 				m_attackData->knockBackFrame -= nowAnimFrame;
 				//ダメージの受け渡し
 				hitCol->OnDamageInterFace(*this, *m_attackData);
+				if (auto enemy = std::dynamic_pointer_cast<EnemyBase>(hitOwner)) isGuarded = enemy->TakeHitGuarded();
 				//リザルトのコンボ
 				if (auto recorder = System::GetInstance().GetBattleMgr()->GetResultRecorder().lock()) recorder->OnPlayerAttackHit();
 				//ヒットストップ//フレーム0は無し、スロー中(必殺技・ジャスト回避)は入れない
@@ -272,7 +274,7 @@ void AttackCol::PlayerAttackOnCollision(Collider& other)
 				}
 				if (m_hitIds.empty())
 				{
-					//System::GetInstance().GetSoundManager().PlaySE("UltAttackHitSE");
+					System::GetInstance().GetSoundManager().PlaySE("HitBlood");
 				}
 
 
@@ -296,10 +298,10 @@ void AttackCol::PlayerAttackOnCollision(Collider& other)
 			//もしプレイヤーの通常攻撃だったら
 			else
 			{
-				//現在のコンボインデックスをもとに、蹴り/スキル/剣のヒット音を鳴らし分ける
-				if (m_hitIds.empty())
+				//攻撃の種類で、普通のヒット音と血しぶきの音を鳴らし分ける
+				if (m_hitIds.empty() && !isGuarded)
 				{
-					//System::GetInstance().GetSoundManager().PlaySE(GetHitSeName(*player));
+					System::GetInstance().GetSoundManager().PlaySE(GetHitSeName());
 				}
 				/*m_hitEfPlayingHandle = PlayEffekseer3DEffect(m_hitEfHandle);
 				SetPosPlayingEffekseer3DEffect(m_hitEfPlayingHandle, other.GetPos().x, other.GetPos().y+ kEfOffset, other.GetPos().z);*/
@@ -425,14 +427,18 @@ void AttackCol::PlayerGaugeUp(Collider& other)
 
 }
 
-std::string AttackCol::GetHitSeName(Player& player)const
+std::string AttackCol::GetHitSeName()const
 {
-	int comboIndex = player.GetComboInfo().currentComboIndex;
-	if (comboIndex < 0)return "AttackSwordSE";//コンボ中でなければ剣攻撃のヒット音をデフォルトにする
-
-	//現在のコンボの振りSE名(seName)から、蹴り/スキル/剣のどれかを判定する
-	const std::string& swingSeName = player.GetComboNode(comboIndex).seName;
-	if (swingSeName.find("Kick") != std::string::npos)return "KickSE";
-	if (swingSeName.find("Skill") != std::string::npos)return "SkillSE";
-	return "AttackSwordSE";
+	//重い攻撃は血しぶきの音
+	switch (m_attackData->attackType)
+	{
+	case AttackType::heavyAttack:
+	case AttackType::ChargeAttack:
+	case AttackType::GuardBreakAttack:
+	case AttackType::ImpactAttack:
+	case AttackType::ImpactSkillAttack:
+		return "HitBlood";
+	default:
+		return "HitSlash";
+	}
 }

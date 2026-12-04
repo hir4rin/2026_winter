@@ -25,6 +25,7 @@ ResultScene::ResultScene(SceneController& controller, StageType stageType, const
 {
 	//スローのまま来ても戻す
 	System::GetInstance().SetTimeScale(1.0f);
+	System::GetInstance().GetSoundManager().ChangeBgm("Result", kFadeFrame);
 	//-result で直接開いたときのため
 	Input::GetInstance().Init();
 	Input::GetInstance().SetInputBlocked(false);

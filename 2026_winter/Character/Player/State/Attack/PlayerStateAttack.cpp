@@ -95,7 +95,7 @@ void PlayerStateAttack::Enter()
 	//攻撃データと当たり判定を生成する//最初は無効
 	CreateAttackCol(node);
 
-	m_isSwingSePlayed = false;//振りのSEをまだ再生していない状態にする
+	m_nextSwingSe = 0;//振りのSEを最初から
 	//踏み切りは地上から出したときだけ//上昇が始まると床から離れるので、ここで決めておく
 	m_isRiseTakeoffPlayed = !player->IsFloor();
 }
@@ -610,18 +610,11 @@ void PlayerStateAttack::UpdateRiseEffect()
 
 void PlayerStateAttack::SwingSeCheck()
 {
-	//auto player = m_owner.lock();
-	//if (!player)return;
-	//if (m_isSwingSePlayed)return;//既に再生済みなら何もしない
+	auto player = m_owner.lock();
+	if (!player)return;
 
-	//int currentComboIndex = player->m_comboInfo.currentComboIndex;
-	//const ComboNode& node = player->m_comboChain[currentComboIndex];
-	////ComboChain.csvでSE名が指定されていない場合は何もしない
-	//if (node.seFrameRate < 0.0f || node.seName.empty())return;
-
-	//float rate = player->m_anim.GetAnimRate();//アニメーションの進行率を取得
-	//if (rate < node.seFrameRate)return;
-
-	//System::GetInstance().GetSoundManager().PlaySE(node.seName);
-	//m_isSwingSePlayed = true;
+	int currentComboIndex = player->m_comboInfo.currentComboIndex;
+	if (currentComboIndex < 0)return;
+	const ComboNode& node = player->m_comboChain[currentComboIndex];
+	UpdateSwingSe(node);
 }

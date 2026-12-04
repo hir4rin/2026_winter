@@ -4,6 +4,8 @@
 #include "Scene/TitleScene.h"
 #include "Scene/ResultScene.h"
 #include "Scene/SceneMain.h"
+#include "Scene/TutorialScene.h"
+#include "Input.h"
 #include <algorithm>
 #include <cstring>
 #include "Scene/SceneController.h"
@@ -144,6 +146,14 @@ void Application::Run()
 	{
 		sceneController.ResetScene<ResultScene>(StageType::Cyber, ResultScene::MakeDebugData(), false);
 	}
+	//-tutorial=Ult でチュートリアルだけを開く(見た目の確認用。名前は Tutorial.csv の id)
+	else if (const char* tutorialArg = strstr(GetCommandLineA(), "-tutorial="))
+	{
+		std::string id = tutorialArg + 10;
+		id = id.substr(0, id.find(' '));
+		Input::GetInstance().Init();//ふだんは前のシーンで済ませている
+		sceneController.ResetScene<TutorialScene>(id);
+	}
 	else if (isBench)
 	{
 		const char* stageArg = strstr(GetCommandLineA(), "-stage=");
@@ -180,6 +190,8 @@ void Application::Run()
 
 		//ここにゲームの処理を書く
 		sceneController.Update();
+		//サウンドのフェード(どのシーンでも進める)
+		System::GetInstance().GetSoundManager().Update();
 		FrameProfiler::GetInstance().Mark("Update");
 
 		sceneController.Draw();

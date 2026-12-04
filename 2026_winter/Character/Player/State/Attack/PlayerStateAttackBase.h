@@ -53,7 +53,10 @@ protected:
 	float GetNowFrame();
 	//今の攻撃のフレームがstartFrame~endFrameの間にあるか
 	bool IsFrameBetween(float startFrame, float endFrame);
+	//振りのSE//鳴らすフレームを過ぎた分だけ鳴らす//段が変わったらm_nextSwingSeを0に
+	void UpdateSwingSe(const ComboNode& node);
 protected:
+	int m_nextSwingSe = 0;//次に鳴らす振りのSEの番号
 	//次のコンボ段へ遷移中か//trueのときはExitでコンボ段数をリセットしない
 	//同じクラスのステートへ遷移するときだけtrueにする(別クラスへ渡すと前の段のcurrentComboIndexが残ってしまう)
 	bool m_isComboTransition = false;

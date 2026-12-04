@@ -55,7 +55,8 @@ void PlayerStateJump::Enter()
 	//ジャンプ状態
 	player->m_isGround = false;//地面にいない状態にする
 	player->SetIsFloor(false);//地面にいない状態にする
-	player->m_anim.ChangeAnimWithModelHandle(player->m_modelHandle, player->GetAnimName("JumpUp"), false, 1.0f, Game::kPlayerAnimJumpUpEndFrame);	//System::GetInstance().GetSoundManager().PlaySE("JumpUpAndDown");
+	player->m_anim.ChangeAnimWithModelHandle(player->m_modelHandle, player->GetAnimName("JumpUp"), false, 1.0f, Game::kPlayerAnimJumpUpEndFrame);
+	System::GetInstance().GetSoundManager().PlaySE("Jump");
 	//printfDx("baseVel %.2f %.2f\n", m_baseVel.x, m_baseVel.z);
 
 }

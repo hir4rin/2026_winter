@@ -356,6 +356,7 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 				//ガード中ではないなら
 				if (!std::dynamic_pointer_cast<EnemyGuard>(m_currentState))
 				{
+					PlayGuardSe(false);
 					ChangeState(std::make_shared<EnemyGuard>(GetWeakPtr()));
 					return;
 				}
@@ -920,6 +921,25 @@ std::shared_ptr<EnemyStateBase> EnemyBase::NextAfterAttackEnd()
 	}
 	//距離を取る
 	return std::make_shared<EnemyBack>(GetWeakPtr());
+}
+
+void EnemyBase::PlayGuardSe(bool isParry)
+{
+	m_isHitGuarded = true;
+	auto& sound = System::GetInstance().GetSoundManager();
+	if (isParry)
+	{
+		sound.PlaySE("GuardParry");
+		return;
+	}
+	sound.PlaySE((m_guardSeCount++ % 2 == 0) ? "GuardHit" : "GuardHit2");
+}
+
+bool EnemyBase::TakeHitGuarded()
+{
+	const bool isGuarded = m_isHitGuarded;
+	m_isHitGuarded = false;
+	return isGuarded;
 }
 
 std::shared_ptr<EnemyStateBase> EnemyBase::NextAfterParry()

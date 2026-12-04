@@ -17,6 +17,7 @@
 namespace
 {
 	constexpr int kFadeFrame = 30;
+	constexpr int kBgmFadeFrame = 30;//BGMの切り替え
 
 	//演出の合図(シーンの始まりから)
 	constexpr int kSlashFrame = 85;//斬り口の光が走り始める
@@ -35,6 +36,7 @@ TitleScene::TitleScene(SceneController& controller) :Scene(controller)
 	//最初のシーンなので、ここで入力を使えるようにしておく
 	Input::GetInstance().Init();
 	System::GetInstance().SetTimeScale(1.0f);
+	System::GetInstance().GetSoundManager().ChangeBgm("Title", kBgmFadeFrame);
 
 	m_updateFunc = static_cast<UpdateFunc_t>(&TitleScene::FadeInUpdate);
 	m_drawFunc = static_cast<DrawFunc_t>(&TitleScene::FadeInDraw);

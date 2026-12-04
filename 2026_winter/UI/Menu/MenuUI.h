@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include <string>
 #include <vector>
+#include <utility>
 
 //メニュー画面(左に項目リスト、右に詳細)
 //座標は設計解像度(1280x720)で書き、描画時にScaleする
@@ -19,7 +20,12 @@ public:
 	void SetItems(const std::vector<std::string>& items) { m_items = items; }
 	//カーソルが変わったら選択帯のアニメをやり直す
 	void SetCursor(int cursor);
-	void SetDetail(const std::string& header, const std::string& name, const std::string& text);
+	//image: 画像モードのときに敷く画像(-1 なら画像なし)。名前が変わると前の画像から斬って替わる
+	void SetDetail(const std::string& header, const std::string& name, const std::string& text, int image = -1);
+	//右のパネルを大きくして画像を敷き、文字を重ねる(ステージセレクト用)
+	void SetDetailImageMode(bool isEnable);
+	//画像の下に並べる備考(見出し, 中身)
+	void SetDetailNotes(const std::vector<std::pair<std::string, std::string>>& notes) { m_detailNotes = notes; }
 	//決定の演出(選んだ項目が白く光って右へ抜ける)を始める
 	void StartDecide();
 
@@ -29,6 +35,14 @@ protected:
 	void DrawTitle(float x1, float x2);
 	void DrawListPanel();
 	void DrawDetailPanel();
+	void DrawDetailImagePanel();
+	//画像をはみ出さないように切って描く(画像なしなら NO IMAGE)
+	void DrawDetailImage(int image, const std::string& name, float x, float y, float w, float h);
+	//上の辺の slashTop・下の辺の slashBottom を結ぶ斜めの線より左だけ描く(線が左から右へ進んで新しい画像が出る)
+	void DrawDetailImageSlashed(int image, float x, float y, float w, float h, float slashTop, float slashBottom);
+	void DrawNoImage(const std::string& name, float x, float y, float w, float h);
+	//暗い色のグラデーション(a1 から a2 へ。isVertical なら上から下)
+	void DrawShade(float x1, float y1, float x2, float y2, int a1, int a2, bool isVertical);
 	void DrawGuide();
 	void DrawSelectBar(float x, float y, float w, float h);
 	//選んだ項目の文字の横のずれ(選ぶと飛び出し、外れると戻る)
@@ -58,6 +72,12 @@ protected:
 	std::string m_detailHeader;
 	std::string m_detailName;
 	std::string m_detailText;
+	std::vector<std::pair<std::string, std::string>> m_detailNotes;
+	bool m_isDetailImageMode = false;
+	int m_detailImage = -1;
+	int m_prevDetailImage = -1;
+	std::string m_prevDetailName;
+	int m_detailFrame = 999;//詳細が替わってからのフレーム
 
 	int m_cursor = 0;
 	int m_frame = 0;
@@ -83,4 +103,5 @@ protected:
 	int m_titleFont = -1;
 	int m_itemFont = -1;
 	int m_smallFont = -1;
+	int m_bigFont = -1;//画像モードの名前
 };

@@ -11,23 +11,30 @@ namespace
 
     //BGM音量倍率(マスター音量に対する倍率。バランス調整はここを変更する)
     constexpr float kTitleBGMVolumeRate = 1.0f;
-    constexpr float kBattleBGMVolumeRate = 1.0f;
+    constexpr float kStageSelectBGMVolumeRate = 1.0f;
+    constexpr float kStageBGMVolumeRate = 1.0f;
+    constexpr float kBossBGMVolumeRate = 1.0f;
     constexpr float kResultBGMVolumeRate = 1.0f;
     constexpr float kGameOverBGMVolumeRate = 1.0f;
 
+    //プレイヤーのSEの音量倍率(マスター音量に対する倍率)
+    constexpr float kSwingSEVolumeRate = 1.5f;
+    constexpr float kHitSEVolumeRate = 1.5f;
+    constexpr float kHeavyHitSEVolumeRate = 1.5f;
+    constexpr float kKickUpSEVolumeRate = 1.5f;
+    constexpr float kHeavyLandingSEVolumeRate = 1.5f;
+    constexpr float kChargeSwingSEVolumeRate = 1.5f;
+    constexpr float kChargeWaveSEVolumeRate = 1.5f;
+    constexpr float kFootstepSEVolumeRate = 0.8f;
+    constexpr float kJumpSEVolumeRate = 1.5f;
+    constexpr float kLandSEVolumeRate = 1.2f;
+    constexpr float kWallKickSEVolumeRate = 1.5f;
+    constexpr float kDieSEVolumeRate = 1.5f;
+    constexpr float kHeartBeatSEVolumeRate = 1.0f;
+    constexpr float kHealSEVolumeRate = 1.5f;
+    constexpr float kGuardSEVolumeRate = 1.5f;
+
     //SE音量倍率(マスター音量に対する倍率。バランス調整はここを変更する)
-    constexpr float kAttackSwordSEVolumeRate = 1.5f;
-    constexpr float kAttackSwordAirSEVolumeRate = 1.5f;
-    constexpr float kAttackSwordHitSEVolumeRate = 1.5f;
-    constexpr float kSkillSEVolumeRate = 1.5f;
-    constexpr float kSkillAirSEVolumeRate = 1.5f;
-    constexpr float kSkillHitSEVolumeRate = 1.5f;
-    constexpr float kUltAttackSEVolumeRate = 1.5f;
-    constexpr float kUltAttackHitSEVolumeRate = 1.5f;
-    constexpr float kJumpUpAndDownVolumeRate = 1.5f;
-    constexpr float kKickSEVolumeRate = 1.5f;
-    constexpr float kKickAirSEVolumeRate = 1.5f;
-    constexpr float kWalkSEVolumeRate = 1.5f;
     constexpr float kCameraSyatterSEVolumeRate = 1.5f;
     constexpr float kMascotHitSEVolumeRate = 1.5f;
     constexpr float kAwayMascotSEVolumeRate = 1.5f;
@@ -44,40 +51,79 @@ namespace
     constexpr float kBossSummonVoiceVolumeRate = 1.5f;
     constexpr float kBossLastVoiceVolumeRate = 1.5f;
 
-    constexpr float kPlayerHitVolumeRate = 1.5f;
-
-    //3重再生用スロットの数(連打されやすい攻撃音を割り当てる)
-    constexpr int kAttackSwordSESlotCount = 3;
+    //同じSEを重ねて鳴らせる数
+    constexpr int kSEBufferNum = 3;
 }
 
 void SoundManager::Init()
 {
-	//BGMの読み込み
-	m_sounds["TitleBGM"] = LoadSoundMem("data/Sound/BGM/TitleBGM.mp3");
-	m_sounds["BattleBGM"] = LoadSoundMem("data/Sound/BGM/BattleBGM.mp3");
-	m_sounds["ResultBGM"] = LoadSoundMem("data/Sound/BGM/ResultBGM.mp3");
-	m_sounds["GameOverBGM"] = LoadSoundMem("data/Sound/BGM/GameOverBGM.mp3");
+	//BGM(魔王魂。ファイル名は配布のまま)。メモリに展開せずファイルから流す
+	struct BgmEntry
+	{
+		const char* name;
+		const char* file;
+		float rate;
+	};
+	const BgmEntry bgms[] = {
+		{ "Title", "maou_loop_bgm_ethnic26.mp3", kTitleBGMVolumeRate },
+		{ "StageSelect", "maou_bgm_neorock47.mp3", kStageSelectBGMVolumeRate },
+		{ "Stage_Cyber", "maou_loop_bgm_cyber06.mp3", kStageBGMVolumeRate },
+		{ "Stage_Train", "maou_loop_bgm_neorock34.mp3", kStageBGMVolumeRate },
+		{ "Stage_Tutorial", "maou_loop_bgm_cyber17.mp3", kStageBGMVolumeRate },
+		{ "Stage_Demo", "maou_bgm_neorock50.mp3", kStageBGMVolumeRate },
+		{ "Stage_Test", "maou_loop_bgm_cyber39.mp3", kStageBGMVolumeRate },
+		{ "Stage_Training", "maou_loop_bgm_cyber34.mp3", kStageBGMVolumeRate },
+		{ "Boss", "maou_loop_bgm_neorock30.mp3", kBossBGMVolumeRate },
+		{ "GameOver", "maou_bgm_piano22.mp3", kGameOverBGMVolumeRate },
+		{ "Result", "maou_loop_bgm_cyber03.mp3", kResultBGMVolumeRate },
+		{ "SadPiano", "maou_bgm_piano12.mp3", kGameOverBGMVolumeRate },//使う場面は未定
+	};
+	SetCreateSoundDataType(DX_SOUNDDATATYPE_FILE);
+	for (const auto& bgm : bgms)
+	{
+		const std::string path = std::string("data/Sound/BGM/") + bgm.file;
+		const int handle = LoadSoundMem(path.c_str());//無ければ-1(鳴らさないだけ)
+		m_sounds[bgm.name] = handle;
+		m_soundVolumes[bgm.name] = static_cast<int>(m_masterVolume * bgm.rate);
+		m_bgmRates[bgm.name] = bgm.rate;
+		if (handle >= 0) ChangeVolumeSoundMem(m_soundVolumes[bgm.name], handle);
+	}
+	SetCreateSoundDataType(DX_SOUNDDATATYPE_MEMNOPRESS);
 
-	//assert(m_sounds["TitleBGM"] >= 0);
-	//音量の設定
-	m_soundVolumes["TitleBGM"] = m_masterVolume * kTitleBGMVolumeRate;
-	m_soundVolumes["BattleBGM"] = m_masterVolume * kBattleBGMVolumeRate;
-	m_soundVolumes["ResultBGM"] = m_masterVolume * kResultBGMVolumeRate;
-	m_soundVolumes["GameOverBGM"] = m_masterVolume * kGameOverBGMVolumeRate;
-
-	//SEの読み込み(プレイヤー)
-	m_sounds["AttackSwordSE"] = LoadSoundMem("data/Sound/SE/Player/AttackSwordSE.mp3");
-	m_sounds["AttackSwordAirSE"] = LoadSoundMem("data/Sound/SE/Player/AttackSwordAirSE.mp3");
-	m_sounds["AttackSwordHitSE"] = LoadSoundMem("data/Sound/SE/Player/AttackSwordHitSE.mp3");
-	m_sounds["SkillSE"] = LoadSoundMem("data/Sound/SE/Player/SkillSE.mp3");
-	m_sounds["SkillAirSE"] = LoadSoundMem("data/Sound/SE/Player/SkillAirSE.mp3");
-	m_sounds["SkillHitSE"] = LoadSoundMem("data/Sound/SE/Player/SkillHitSE.mp3");
-	m_sounds["UltAttackSE"] = LoadSoundMem("data/Sound/SE/Player/UltAttackSE.mp3");
-	m_sounds["UltAttackHitSE"] = LoadSoundMem("data/Sound/SE/Player/UltAttackHitSE.mp3");
-	m_sounds["JumpUpAndDown"] = LoadSoundMem("data/Sound/SE/Player/JumpUpAndDown.mp3");
-	m_sounds["KickSE"] = LoadSoundMem("data/Sound/SE/Player/KickSE.mp3");
-	m_sounds["KickAirSE"] = LoadSoundMem("data/Sound/SE/Player/KickAirSE.mp3");
-	m_sounds["WalkSE"] = LoadSoundMem("data/Sound/SE/Player/WalkSE.mp3");
+	//SEの読み込み(プレイヤー)。名前はComboChain01.csvのseNameなどで使う
+	struct SeEntry
+	{
+		const char* name;
+		const char* file;
+		float rate;
+	};
+	const SeEntry playerSes[] = {
+		{ "AttackSwordAirSE", "sword_air.mp3", kSwingSEVolumeRate },//振り
+		{ "SkillAirSE", "sword_air.mp3", kSwingSEVolumeRate },
+		{ "KickAirSE", "KickUp.wav", kKickUpSEVolumeRate },//蹴りの振り
+		{ "HitSlash", "HitSlash.wav", kHitSEVolumeRate },
+		{ "HitBlood", "HitBlood.wav", kHeavyHitSEVolumeRate },
+		{ "HeavyLanding", "HeavyLanding.wav", kHeavyLandingSEVolumeRate },
+		{ "ChargeSwing", "ChargeSwing.wav", kChargeSwingSEVolumeRate },
+		{ "ChargeWave", "ChargeWave.wav", kChargeWaveSEVolumeRate },
+		{ "Footstep", "Footstep.wav", kFootstepSEVolumeRate },
+		{ "FootstepFast", "FootstepFast.wav", kFootstepSEVolumeRate },
+		{ "Jump", "Jump.wav", kJumpSEVolumeRate },
+		{ "Land", "Land.wav", kLandSEVolumeRate },
+		{ "WallKick", "WallKick.wav", kWallKickSEVolumeRate },
+		{ "Die", "Die.wav", kDieSEVolumeRate },
+		{ "HeartBeat", "HeartBeat.wav", kHeartBeatSEVolumeRate },
+		{ "Heal", "Heal.wav", kHealSEVolumeRate },
+		{ "GuardHit", "ガードヒットse.mp3", kGuardSEVolumeRate },//敵にガードされた(2つを交互に)
+		{ "GuardHit2", "ガードヒットse (2).mp3", kGuardSEVolumeRate },
+		{ "GuardParry", "ガード弾きse.mp3", kGuardSEVolumeRate },//敵に弾かれた・ガードを割った
+	};
+	for (const auto& se : playerSes)
+	{
+		const std::string path = std::string("data/Sound/SE/Player/") + se.file;
+		m_sounds[se.name] = LoadSoundMem(path.c_str(), kSEBufferNum);//無ければ-1(鳴らさないだけ)
+		m_seVolumes[se.name] = static_cast<int>(m_masterVolume2 * se.rate);
+	}
 
 	//SEの読み込み(システム)
 	m_sounds["CameraSyatterSE"] = LoadSoundMem("data/Sound/SE/System/CameraSyatterSE.mp3");
@@ -96,21 +142,7 @@ void SoundManager::Init()
 	m_sounds["BossSummonVoice"] = LoadSoundMem("data/Sound/SE/BossEnemy/BossSummon.mp3");
 	m_sounds["BossLastVoice"] = LoadSoundMem("data/Sound/SE/BossEnemy/BossLastVoice.mp3");
 
-	//SEの読み込み(プレイヤーの被弾)
-	m_sounds["PlayerHit"] = LoadSoundMem("data/Sound/SE/Player/PlayerHit.mp3");
 	//音量の設定
-	m_seVolumes["AttackSwordSE"] = m_masterVolume2 * kAttackSwordSEVolumeRate;
-	m_seVolumes["AttackSwordAirSE"] = m_masterVolume2 * kAttackSwordAirSEVolumeRate;
-	m_seVolumes["AttackSwordHitSE"] = m_masterVolume2 * kAttackSwordHitSEVolumeRate;
-	m_seVolumes["SkillSE"] = m_masterVolume2 * kSkillSEVolumeRate;
-	m_seVolumes["SkillAirSE"] = m_masterVolume2 * kSkillAirSEVolumeRate;
-	m_seVolumes["SkillHitSE"] = m_masterVolume2 * kSkillHitSEVolumeRate;
-	m_seVolumes["UltAttackSE"] = m_masterVolume2 * kUltAttackSEVolumeRate;
-	m_seVolumes["UltAttackHitSE"] = m_masterVolume2 * kUltAttackHitSEVolumeRate;
-	m_seVolumes["JumpUpAndDown"] = m_masterVolume2 * kJumpUpAndDownVolumeRate;
-	m_seVolumes["KickSE"] = m_masterVolume2 * kKickSEVolumeRate;
-	m_seVolumes["KickAirSE"] = m_masterVolume2 * kKickAirSEVolumeRate;
-	m_seVolumes["WalkSE"] = m_masterVolume2 * kWalkSEVolumeRate;
 	m_seVolumes["CameraSyatterSE"] = m_masterVolume2 * kCameraSyatterSEVolumeRate;
 	m_seVolumes["MascotHitSE"] = m_masterVolume2 * kMascotHitSEVolumeRate;
 	m_seVolumes["AwayMascotSE"] = m_masterVolume2 * kAwayMascotSEVolumeRate;
@@ -122,29 +154,9 @@ void SoundManager::Init()
 	m_seVolumes["BossFireToarchVoice"] = m_masterVolume2 * kBossFireToarchVoiceVolumeRate;
 	m_seVolumes["BossSummonVoice"] = m_masterVolume2 * kBossSummonVoiceVolumeRate;
 	m_seVolumes["BossLastVoice"] = m_masterVolume2 * kBossLastVoiceVolumeRate;
-	m_seVolumes["PlayerHit"] = m_masterVolume2 * kPlayerHitVolumeRate;
 
-	// サウンド名のリスト
-	const std::vector<std::string> soundNames = {
-		"TitleBGM",
-		"BattleBGM",
-		"ResultBGM",
-		"GameOverBGM"
-	};
 	//SEのリスト
 	const std::vector<std::string> seNames = {
-		"AttackSwordSE",
-		"AttackSwordAirSE",
-		"AttackSwordHitSE",
-		"SkillSE",
-		"SkillAirSE",
-		"SkillHitSE",
-		"UltAttackSE",
-		"UltAttackHitSE",
-		"JumpUpAndDown",
-		"KickSE",
-		"KickAirSE",
-		"WalkSE",
 		"CameraSyatterSE",
 		"MascotHitSE",
 		"AwayMascotSE",
@@ -155,59 +167,24 @@ void SoundManager::Init()
 		"BossHadouVoice",
 		"BossFireToarchVoice",
 		"BossSummonVoice",
-		"BossLastVoice",
-		"PlayerHit"
+		"BossLastVoice"
 	};
 
-	//BGMの音量設定
-	for (const auto& key : soundNames)
-	{
-		ChangeVolumeSoundMem(m_soundVolumes[key], m_sounds[key]);
-	}
 	//SEの音量設定
 	for (const auto& key : seNames)
 	{
 		ChangeVolumeSoundMem(m_seVolumes[key], m_sounds[key]);
 	}
-	//3重再生用スロットの初期化(連打されやすい攻撃音を割り当てる)
-	for (int i = 0; i < kAttackSwordSESlotCount; ++i)
-	{
-		int h = LoadSoundMem("data/Sound/SE/Player/AttackSwordSE.mp3");
-		m_seSlots.push_back({ h });
-	}
-
 }
 
 void SoundManager::PlaySE(const std::string& name)
 {
     auto it = m_sounds.find(name);
-    if (it == m_sounds.end()) return;
+    if (it == m_sounds.end() || it->second < 0) return;
 
-    if(name == "AttackSwordSE")
-    {
-        // 3重再生用スロットを探す
-        for (auto& slot : m_seSlots)
-        {
-            if ( CheckSoundMem(slot.handle) == 0)
-            {
-              //二回目が鳴らない
-                ChangeVolumeSoundMem(ApplyMute(m_masterVolume2), slot.handle);
-                PlaySoundMem(slot.handle, DX_PLAYTYPE_BACK);
-                return;
-            }
-        }
-        // 全てのスロットが再生中の場合、最初のスロットを強制的に再生
-        auto& slot = m_seSlots[0];
-        StopSoundMem(slot.handle);
-        ChangeVolumeSoundMem(ApplyMute(m_masterVolume2), slot.handle);
-        PlaySoundMem(slot.handle, DX_PLAYTYPE_BACK);
-        return;
-	}
-    else
-    {
-        ChangeVolumeSoundMem(ApplyMute(m_seVolumes[name]), it->second);
-        PlaySoundMem(it->second, DX_PLAYTYPE_BACK);
-    }
+    //バッファが複数あるので、鳴っている途中でも重ねて鳴る
+    ChangeVolumeSoundMem(ApplyMute(m_seVolumes[name]), it->second);
+    PlaySoundMem(it->second, DX_PLAYTYPE_BACK);
 
 
  
@@ -215,23 +192,31 @@ void SoundManager::PlaySE(const std::string& name)
 
 void SoundManager::PlayBgm(const std::string& name)
 {
+    //同じ曲が鳴っていれば鳴らし直さない(シーンを作り直しても続けて流れる)
+    if (name == m_currentBgmName && m_currentBgm != -1 && CheckSoundMem(m_currentBgm) == 1) return;
+
+    StopBgm();
     auto it = m_sounds.find(name);
-    if (it == m_sounds.end()) return;
+    if (it == m_sounds.end() || it->second < 0) return;//ファイルが無ければ無音
 
-    if (m_currentBgm != -1)
-    {
-        StopSoundMem(m_currentBgm);
-    }
-
-    m_currentBgm = it->second;//ハンドルの番号
-    ChangeVolumeSoundMem(ApplyMute(m_soundVolumes[name]), m_currentBgm);
+    m_currentBgm = it->second;
+    m_currentBgmName = name;
+    //フェードアウト中の同じ曲は、フェードをやめて鳴らし直す
+    std::erase_if(m_seFades, [this](const SeFade& f) { return f.handle == m_currentBgm; });
+    ChangeVolumeSoundMem(ApplyMute(CalcBgmVolume(name)), m_currentBgm);
     PlaySoundMem(m_currentBgm, DX_PLAYTYPE_LOOP);
 }
 
+void SoundManager::ChangeBgm(const std::string& name, int fadeFrames)
+{
+    if (name == m_currentBgmName && m_currentBgm != -1 && CheckSoundMem(m_currentBgm) == 1) return;
+    FadeOutBgm(fadeFrames);
+    PlayBgm(name);
+}
 void SoundManager::PlaySELoop(const std::string& name)
 {
 	auto it = m_sounds.find(name);
-	if (it == m_sounds.end()) return;
+	if (it == m_sounds.end() || it->second < 0) return;
 	//すでに再生中なら、再生しない
 	if (CheckSoundMem(it->second) == 1)return;
 	ChangeVolumeSoundMem(ApplyMute(m_seVolumes[name]), it->second);
@@ -245,6 +230,7 @@ void SoundManager::StopBgm()
         StopSoundMem(m_currentBgm);
         m_currentBgm = -1;
     }
+    m_currentBgmName.clear();
 }
 
 void SoundManager::FadeOutBgm(int frames)
@@ -254,13 +240,14 @@ void SoundManager::FadeOutBgm(int frames)
 
 	SeFade fade;
 	fade.handle = m_currentBgm;
-	fade.startVolume = m_masterVolume;//BGMの音量倍率は現状すべて1.0倍なので、マスター音量をそのまま使う
+	fade.startVolume = ApplyMute(CalcBgmVolume(m_currentBgmName));
 	fade.elapsedFrame = 0;
 	fade.totalFrame = frames > 0 ? frames : 1;
 	m_seFades.push_back(fade);
 
 	//フェード側の管理に移すので、現在のBGMハンドルとしては扱わない(直後にPlayBgmで別のBGMを重ねて再生できる)
 	m_currentBgm = -1;
+	m_currentBgmName.clear();
 }
 
 void SoundManager::StopSE(const std::string& name)
@@ -309,7 +296,7 @@ void SoundManager::Update()
 void SoundManager::SetBgmVolume(int volume)
 {
     m_masterVolume = volume;
-    ChangeVolumeSoundMem(ApplyMute(m_masterVolume), m_currentBgm);
+    if (m_currentBgm != -1) ChangeVolumeSoundMem(ApplyMute(CalcBgmVolume(m_currentBgmName)), m_currentBgm);
 }
 
 void SoundManager::SetSEVolume(int volume)
@@ -327,7 +314,13 @@ void SoundManager::ToggleMute()
 	//(SEは1回鳴らして終わる短い音がほとんどなので、次に再生されたときに自然とミュート状態が反映される)
 	if (m_currentBgm != -1)
 	{
-		ChangeVolumeSoundMem(ApplyMute(m_masterVolume), m_currentBgm);
+		ChangeVolumeSoundMem(ApplyMute(CalcBgmVolume(m_currentBgmName)), m_currentBgm);
 	}
 }
 
+int SoundManager::CalcBgmVolume(const std::string& name) const
+{
+	auto it = m_bgmRates.find(name);
+	const float rate = it != m_bgmRates.end() ? it->second : 1.0f;
+	return static_cast<int>(m_masterVolume * rate);
+}

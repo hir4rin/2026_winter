@@ -27,7 +27,7 @@ private:
 	void AttackFinishProcess();//攻撃が終了したときの処理//コンボの段数を初期化するなど
 	int  SelectAnimInit();//アニメーションの初期化//コンボの段数によってアニメーションを変える
 
-	void SwingSeCheck();//振りのSEを出すタイミング(ComboNodeのseFrameRate/seNameを使う)
+	void SwingSeCheck();//振りのSEを出すタイミング(ComboNodeのswingSesを使う)
 	void UpdateSlashEffect();//CSVの区間の間、刀の軌跡を伸ばす
 	void UpdateRiseEffect();//上昇攻撃の踏み切り・蹴り上げの足の軌跡
 private:
@@ -37,7 +37,6 @@ private:
 	bool m_isSkillAttackReserved = false;//スキル攻撃の予約がされているかどうかのフラグ
 	AttackType m_reservedSkillType = AttackType::SkillHeavyAttack;//予約したスキルの種類//LB+Xで弱、LB+Yで強
 
-	bool m_isSwingSePlayed = false;//振りのSEを再生したかどうか
 	bool m_isRiseTakeoffPlayed = false;//踏み切りのエフェクトを出したかどうか
 
 

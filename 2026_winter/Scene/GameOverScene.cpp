@@ -4,11 +4,13 @@
 #include "DxLib.h"
 #include "Main/Input.h"
 #include "Main/Game.h"
+#include "Main/System.h"
 #include <algorithm>
 #include <cmath>
 
 namespace
 {
+	constexpr int kBgmFadeFrame = 30;//ステージのBGMからの切り替え
 	const char* const kShiPath = "data/UI/Death/shi.png";
 	const char* const kShiDripPath = "data/UI/Death/shi_drip.png";
 	const char* const kVignettePath = "data/UI/bloodUI/ink_vignette.png";
@@ -51,6 +53,7 @@ GameOverScene::GameOverScene(SceneController& controller, StageType stageType, c
 	m_stageType(stageType),
 	m_respawn(respawn)
 {
+	System::GetInstance().GetSoundManager().ChangeBgm("GameOver", kBgmFadeFrame);
 	m_shiHandle = LoadGraph(kShiPath);
 	m_shiDripHandle = LoadGraph(kShiDripPath);
 	m_vignetteHandle = LoadGraph(kVignettePath);

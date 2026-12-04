@@ -41,7 +41,7 @@ void PlayerStateFastRun::Enter()
 	}
 	//切り替わったフレームも止まらないように、今の速度を入れておく(前のステートで0にされているため)
 	player->m_rb.m_vel = player->m_rb.m_moveVel;
-	//System::GetInstance().GetSoundManager().PlaySELoop("WalkSE");
+	System::GetInstance().GetSoundManager().PlaySELoop("FootstepFast");
 
 	//ダッシュの入りの風と、肩の帯からこぼれる光の粒(ループ)//+Zを進む向きに合わせる
 	if (!player->m_isTitleMode)
@@ -130,7 +130,7 @@ void PlayerStateFastRun::Update()
 
 void PlayerStateFastRun::Exit()
 {
-	//System::GetInstance().GetSoundManager().StopSE("WalkSE");
+	System::GetInstance().GetSoundManager().StopSE("FootstepFast");
 	if (m_runEffectHandle != -1) StopEffekseer3DEffect(m_runEffectHandle);
 	m_runEffectHandle = -1;
 }

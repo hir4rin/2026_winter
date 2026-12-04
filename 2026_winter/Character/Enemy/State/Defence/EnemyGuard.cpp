@@ -88,6 +88,7 @@ GuardHitResult EnemyGuard::OnGuardHit()
 		(isSkillLight && data.isLastHit);
 	if (isBreak)
 	{
+		System::GetInstance().GetSoundManager().PlaySE("GuardParry");//割れる音//斬った音も一緒に鳴る
 		owner->m_guardInfo.GurardGauge = 0.0f;//一旦ここ(毎回リセットしたくなったらExitでする
 		owner->ChangeState(CreateGuardBreakState());
 		return GuardHitResult::Blocked;
@@ -96,6 +97,7 @@ GuardHitResult EnemyGuard::OnGuardHit()
 	//スキル弱の途中の当たりはダメージだけ入れてガードのまま
 	if (isSkillLight)
 	{
+		owner->PlayGuardSe(false);
 		owner->m_anim.ChangeAnim(owner->GetAnimName("BlockHit"), true, 0.5f * owner->GetAnimSpeed("BlockHit"));
 		return GuardHitResult::DamageOnly;
 	}
@@ -114,10 +116,12 @@ GuardHitResult EnemyGuard::OnGuardHit()
 	if (owner->m_guardInfo.GurardGauge >= owner->m_status.parryGauge)
 	{
 		owner->m_guardInfo.GurardGauge = 0.0f;//一旦ここ(毎回リセットしたくなったらExitでする
+		owner->PlayGuardSe(true);
 		owner->ChangeState(std::make_shared<EnemyParry>(owner));
 		return GuardHitResult::Blocked;
 	}
 
+	owner->PlayGuardSe(false);
 	owner->m_anim.ChangeAnim(owner->GetAnimName("BlockHit"), true, 0.5f * owner->GetAnimSpeed("BlockHit"));
 	return GuardHitResult::Blocked;
 }

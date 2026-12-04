@@ -44,6 +44,7 @@ void PlayerStateWallKick::Enter()
 
 	//アニメーションの切り替え
 	player->m_anim.Init(player->m_modelHandle,player->GetAnimName("JumpUp"), false, 1.0f,Game::kPlayerAnimJumpUpEndFrame,7.8f);
+	System::GetInstance().GetSoundManager().PlaySE("WallKick");
 
 	//壁キックの法線を保存する
 	player->m_lastKickWallNormal = player->m_wallHitInfo.wallNormal;

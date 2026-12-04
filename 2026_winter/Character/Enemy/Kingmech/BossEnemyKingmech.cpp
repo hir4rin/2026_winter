@@ -724,6 +724,7 @@ void BossEnemyKingmech::OnDamage(Collider& other, AttackData& data)
 				//ガード中ではないなら
 				if (!std::dynamic_pointer_cast<EnemyGuard>(m_currentState))
 				{
+					PlayGuardSe(false);
 					ChangeState(std::make_shared<EnemyGuard>(GetWeakPtr()));
 					return;
 				}

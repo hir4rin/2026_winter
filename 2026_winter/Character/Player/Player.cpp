@@ -1113,8 +1113,24 @@ void Player::InitializeComboChain()
 		node.ownHitStop = tokens[ComboNodeType::OwnHitStop].empty() ? 0.0f : std::stof(tokens[ComboNodeType::OwnHitStop]);
 		node.ownHitStopFrame = tokens[ComboNodeType::OwnHitStopFrame].empty() ? 0.0f : std::stof(tokens[ComboNodeType::OwnHitStopFrame]);
 		node.allTimeScaleFlag = tokens[ComboNodeType::AllTimeScaleFlag] == "1";
-		node.seFrameRate = std::stof(tokens[ComboNodeType::SeFrameRate]);
-		node.seName = tokens[ComboNodeType::SeName];
+		//振りのSE//フレームと名前を;区切りで//名前が1つなら全部同じ音
+		{
+			std::vector<std::string> names;
+			std::istringstream nameSS(tokens[ComboNodeType::SeName]);
+			std::string text;
+			while (std::getline(nameSS, text, ';'))
+			{
+				if (!text.empty()) names.push_back(text);
+			}
+			std::istringstream frameSS(tokens[ComboNodeType::SeFrame]);
+			while (std::getline(frameSS, text, ';'))
+			{
+				if (text.empty() || names.empty()) continue;
+				const size_t i = node.swingSes.size();
+				node.swingSes.push_back({ std::stof(text), names.size() == 1 ? names[0] : names[(std::min)(i, names.size() - 1)] });
+			}
+			assert((names.size() <= 1 || names.size() == node.swingSes.size()) && "seFrameとseNameの数が合ってない");
+		}
 		//当たり判定のフレーム//;で区切って複数書いたら多段ヒット
 		{
 			std::istringstream startSS(tokens[ComboNodeType::AttackColStartFrame]);
@@ -1325,6 +1341,7 @@ void Player::Heal()
 	m_healEffectHandle = PlayEffekseer3DEffect(System::GetInstance().GetHandle(AsyncData::HealEffect));
 	SetScalePlayingEffekseer3DEffect(m_healEffectHandle, kHealEffectScale, kHealEffectScale, kHealEffectScale);
 	HealEffectUpdate();
+	System::GetInstance().GetSoundManager().PlaySE("Heal");
 }
 
 void Player::HealEffectUpdate()

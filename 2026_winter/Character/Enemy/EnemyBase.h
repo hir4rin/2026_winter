@@ -287,6 +287,8 @@ public:
 
 	void OnCollision(Collider& other)override;
 	void OnDamage(Collider& other, AttackData& data)override;
+	void PlayGuardSe(bool isParry);//ガードで受けた音(この当たりは斬った音を鳴らさない)
+	bool TakeHitGuarded();//今の当たりをガードで受けたか(読んだら戻す)
 
 	virtual void OnAssasined();//暗殺確定時
 	virtual void OnAirAssasined();//空中暗殺確定時
@@ -492,6 +494,8 @@ protected:
 
 	float m_attackCoolTime = 0.0f;//攻撃のクールタイム
 	int m_forceHitCount = 0;//残りの確定ヒット数
+	bool m_isHitGuarded = false;//今の当たりをガードで受けた
+	int m_guardSeCount = 0;//ガードの音を交互に鳴らす
 	float m_forceHitTimer = 0.0f;//最後に被弾してからの時間
 	float m_chasingTime = 0.0f;//追いかけている時間
 	float m_cautionUpdateTimer = 0.0f;

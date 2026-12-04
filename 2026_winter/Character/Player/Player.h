@@ -72,8 +72,13 @@ struct ComboNode
 	float ownHitStop = 0.0f;//攻撃した側のヒットストップ
 	float ownHitStopFrame = 0.0f;//攻撃した側のヒットストップの長さ(フレーム)
 	bool allTimeScaleFlag = false;//trueなら個々ではなく全体のタイムスケールでヒットストップ
-	float seFrameRate = -1;//攻撃のSEを鳴らすフレームの割合//アニメーションの再生時間に対する割合で指定
-	std::string seName;//攻撃のSEの名前
+	//振りのSE//CSVはseFrame・seNameを;区切りで(名前が1つなら全部同じ音)
+	struct SwingSe
+	{
+		float frame = 0.0f;//鳴らすフレーム(当たり判定と同じ数え方)
+		std::string name;
+	};
+	std::vector<SwingSe> swingSes;
 	//当たり判定のON/OFFフレーム//StartとEndは同じ番号どうしでペア
 	//複数入れたら多段ヒットになる//CSVはnextAttackと同じで;区切り
 	std::vector<float> attackColStartFrames;//攻撃の当たり判定を有効にするアニメーションのフレーム
@@ -126,7 +131,7 @@ enum ComboNodeType : int
 	OwnHitStop = 18,
 	OwnHitStopFrame = 19,
 	AllTimeScaleFlag = 20,
-	SeFrameRate = 21,
+	SeFrame = 21,
 	SeName = 22,
 	AttackColStartFrame = 23,
 	AttackColEndFrame = 24,

@@ -3346,3 +3346,76 @@
 - 原因: `SceneMain::NormalUpdate` の最初で `SetInputBlocked(GetIsEventPlaying())`(登場演出中なので true)→ 同じフレームの中で演出が終わる → 最後に `CanOpenTutorial()` が通って `TutorialScene` が開く。チュートリアルの間は SceneMain が更新されないので、入力止めが true のまま残り、A・B が効かなかった。
 - 直した(案2): チュートリアルを開く `if` の中、`PushScene` の直前で `Input::GetInstance().SetInputBlocked(false)`。
 - 確認: 一時コードで、チュートリアルが開いている間の入力止めが 直す前 1 → 直した後 0 になったのを記録した。実際にパッドで閉じる確認はまだ。Debug・Release ともビルドした。
+
+### 2026-12-04 LT・RT のボタン画像を赤黒にした・起動の引数 -tutorial
+- `data/UI/button/LT.png`・`RT.png` を LB・A・B と同じ赤黒にした(作り方は `../tools/ButtonIconGen/MakeTriggerLTRT.ps1`)。
+- 起動の引数 `-tutorial=Ult`(Tutorial.csv の id)でチュートリアルだけを開ける(`Application::Run`。前のシーンが無いので `Input::Init` もここで呼ぶ)。
+- 確認: Debug で `-tutorial=Ult`・`-tutorial=LookNext` を開いて撮り、説明文の中の LT・RT がほかのボタンと同じ大きさで読めることを見た。黒い縁は暗い背景だと見えない(A・B も同じ)。
+- 列車ステージの終わりの演出(`EndingUI::DrawSkip`)の Y を、輪の内側にぴったり入る大きさにした。Y.png は 64px のうち丸が 26px で周りが余白なので、その割合(`kButtonYContentRate`)で割って描く大きさを出す。`-bench=3000 -stage=2 -ending` で撮って確認した。
+- 「長押しでスキップ」が右端で切れていたので、文字の右端を `kSkipRightX`(1240)に合わせ、Y の位置は文字の幅から決めるようにした。
+
+### 2026-12-04 ステージセレクトの詳細を「画像を敷いて文字を重ねる」形にした(モックの C 案)
+- 案は `../tools/StageSelectMock/stage_select_mock.html` の C。右のパネルを 460,117〜1210,623(左の一覧と同じ高さ)に広げ、ステージの画像を全面に敷いて、下・左・上を暗くし、名前(32px)・説明・備考を重ねる。
+- `MenuUI` に画像モード(`SetDetailImageMode(true)`)を足した。**使うのはステージセレクトだけ**(ポーズ・トレーニング・チュートリアルなどの MenuUI は今まで通り)。
+  - `SetDetail(見出し, 名前, 説明, 画像)`: 名前が変わると前の画像から斜めに斬って替わる(10F、線が左から右へ進む。`DrawDetailImageSlashed` で新しい画像を斜めの線より左だけポリゴンで描く)。替わった直後12Fは少し白く光り、文字は10Fで右から入る。
+  - `SetDetailNotes({見出し, 中身})`: 画像の下に1行で並べる。今は「目安」(`StageInfo::targetClearSec`)と「自己ベスト」(`ResultScene::LoadBestScore` を public にした。無ければ ―)。
+  - 画像が -1 なら暗い地に網点・薄い大きな名前・NO IMAGE。値は `MenuUI.cpp` 先頭の `kImage〜` / `kSlash〜`。
+- 画像は `data/UI/StageSelect/stage番号.jpg`(番号は StageType、0〜5)。`StageSelectScene` が起動時に全部読み、デストラクタで消す。自己ベストも起動時に1回だけ読む。
+  - ゲームで撮った画面(`-shot=`)から切り出した: テスト=白い格子、デモ=箱の街、列車=車内の敵、ステージ1=屋上と夜の街(登場の演出)、チュートリアル=コンテナの間の操車場、トレーニング=赤い部屋。作り直しは `../tools/StageSelectMock/MakeGameImages.ps1`(撮った画面のパスと切り出す範囲が中に書いてある)。
+- 確認: Release(x64)のビルドは通った(別のセッションのゲームが動いていたので出力は scratchpad。**プロジェクトの exe はまだ前のまま**、Debug はビルドしていない)。タイトルから入力の記録(`-input=`)でステージセレクトに入り、6ステージ順に送って撮った: 画像・文字・備考の見た目と、斬って替わる動きを確認した。**実際にコントローラーで操作しての確認はまだ**。
+
+### 2026-12-04 シーンごとの BGM(魔王魂)
+- 曲は `data/Sound/BGM/` に**配布のファイル名のまま**置く(無い曲は鳴らないだけ。落ちない)。クレジットは「音楽：魔王魂」(まだ画面に出していない)。
+  | 名前 | 場面 | 曲 | ファイル |
+  |---|---|---|---|
+  | Title | タイトル | ガネーシャ | maou_loop_bgm_ethnic26.mp3 |
+  | StageSelect | ステージセレクト | alternative | maou_bgm_neorock47.mp3 |
+  | Stage_Cyber | ステージ1 | 潜入 | maou_loop_bgm_cyber06.mp3 |
+  | Stage_Train | 列車 | survive | maou_loop_bgm_neorock34.mp3 |
+  | Stage_Tutorial | チュートリアル | ミッションを解く鍵 | maou_loop_bgm_cyber17.mp3 |
+  | Stage_Demo | デモ | アポカリプス | maou_bgm_neorock50.mp3 |
+  | Stage_Test | テスト | Under World | maou_loop_bgm_cyber39.mp3 |
+  | Stage_Training | トレーニング | 廻廊 | maou_loop_bgm_cyber34.mp3 |
+  | Boss | ボス戦 | escape | maou_loop_bgm_neorock30.mp3 |
+  | GameOver | ゲームオーバー | 悲しみのモノクロ | maou_bgm_piano22.mp3 |
+  | Result | リザルト | スタンバイ | maou_loop_bgm_cyber03.mp3 |
+  | SadPiano | (未定・鳴らしていない) | mysterious moon | maou_bgm_piano12.mp3 |
+  - ダウンロードは `https://maou.audio/dl/bgm_ethnic26/maou_loop_bgm_ethnic26.mp3` の形(ログインなしは1日5曲まで)。
+- `SoundManager`: BGM は `SetCreateSoundDataType(DX_SOUNDDATATYPE_FILE)` で読む(メモリに展開せずファイルから流す。SE は今まで通り展開)。前の TitleBGM などの4曲は読まなくなった(ファイルも無い)。
+  - `PlayBgm(name)`: 同じ曲が鳴っていれば何もしない(トレーニングの設定変更・リスポーンで SceneMain を作り直しても続く)。フェード中の同じ曲は鳴らし直す。
+  - `ChangeBgm(name, fadeFrames)`: 今の曲をフェードアウトしながら次を鳴らす。曲ごとの音量倍率は Init の表(`kXxxBGMVolumeRate`)。`FadeOutBgm` / `SetBgmVolume` / `ToggleMute` は今の曲の倍率を使う。
+  - `SoundManager::Update`(フェード)は `System::Update` から `Application::Run` の毎フレームへ移した(タイトル・メニュー・ポーズ中も進む)。
+- 鳴らす所: TitleScene / StageSelectScene / ResultScene / GameOverScene のコンストラクタで `ChangeBgm`(30F)。ステージセレクトで決定したら `FadeOutBgm`。
+  SceneMain::Init で `StageInfo::bgm`(追加した欄)を `ChangeBgm`。ボスは `PhaseManager::ApplyBossSettings`(BossAppear で60F、ボス戦の途中からのリスポーンはすぐ)。ポーズ・チュートリアル・トレーニングのメニューはそのまま流す。
+- 確認: Debug・Release(x64)のビルドは通った。曲が無い状態で Release の `-bench=300 -stage=3` は最後まで動いた。
+- (12/04)5曲を入れた: タイトル・ステージセレクト・ステージ1・ボス・リザルト。**残りの7曲(列車・チュートリアル・デモ・テスト・トレーニング・ゲームオーバー・piano12)はまだ**(1日5曲まで)。
+  一時ログで、タイトルとステージ1の曲が読めて再生中になる(長さ127秒・79秒)ことを確認した。耳での確認・ボス・リザルト・フェードはまだ。
+  **Debug の exe はこのとき DxLib_Init で失敗して起動しなかった**(Log.txt は2行だけ。変更前の Release は動いた。今回の変更は DxLib_Init より後なので別の原因)。
+
+### 2026-12-04 プレイヤーのSE(audiostock)
+- 候補の一覧は `tools/AudiostockSearch/player_se_list.md`。ユーザーが選んで自分でダウンロードした WAV(`Downloads\audiostock_<id>.wav`)を
+  `tools/SePrep/PrepPlayerSe.sh`(ffmpeg。前後の無音を切る・ピーク -1dB・44.1kHz 16bit)で `data/Sound/SE/Player/` に書き出した。
+  - HitSlash(斬撃：武器を突き立てる3 850661。最初はザク 1349970)/ HitBlood(ザシュ 1696828)/ KickUp(1737177)/ HeavyLanding(ドオォーン 1395923、1.5秒からフェードして2.5秒で切る)/
+    ChargeSwing(大剣振り下ろし 1738497)/ ChargeWave(衝撃波02 884848)/ Footstep(道路を走る 104457 を 0.27〜6.288秒で切ったループ)/
+    FootstepFast(Footstep を atempo=1.3)/ Jump(1735171)/ Land(スタッ 52495)/ WallKick(1561378)/ Die(ドシャァ 1410662)/ HeartBeat(14477、切らない)/ Heal(ピュルルル 85163)
+- `SoundManager::Init`: プレイヤーのSEは表(名前・ファイル・音量倍率)で読む。`LoadSoundMem(..., 3)` で同じ音を重ねて鳴らせる。前の自前のスロット(`SeSlot`)と古いプレイヤーのSE(AttackSwordSE・WalkSE・PlayerHit など)は消した。`PlaySE`/`PlaySELoop` は読めていない(-1)音は鳴らさない。
+- 鳴らす所: 振り=CSV の seName(`PlayerStateAttack::SwingSeCheck` を戻した。溜め攻撃は `PlayerStateChargeAttack` で1回)/ ヒット=`AttackCol::GetHitSeName`(強・溜め・ガードブレイク・落下系=HitBlood、ほか=HitSlash、必殺技=HitBlood)/
+  落下攻撃の着地=HeavyLanding(弱は Land)/ 登場演出の着地=HeavyLanding / Move・FastRun の間=Footstep・FootstepFast のループ / Jump / Fall の着地=Land / WallKick / 死亡=Die(アニメ 0.5 で。`kFallSeRate` 仮)/
+  `LowHpInkUI` が効いている間=HeartBeat のループ / `Player::Heal`=Heal
+- `ComboChain01.csv` の seName: チャージ攻撃1=ChargeSwing、チャージ攻撃2=ChargeWave、切り上げ攻撃2=KickAirSE(KickUp.wav)。
+- ガードの音(ユーザーが入れた `data/Sound/SE/Player/` の mp3): GuardHit=`ガードヒットse.mp3`・GuardHit2=`ガードヒットse (2).mp3`(交互に)・GuardParry=`ガード弾きse.mp3`。
+  `EnemyBase::PlayGuardSe(isParry)` で鳴らして「この当たりはガードされた」の印を付け、`AttackCol` は `OnDamageInterFace` の後に `TakeHitGuarded()` を見て斬った音(HitSlash など)を鳴らさない。
+  鳴らす所: ガードに入った当たり(EnemyBase・R0・R1・Kingmech の OnDamage)/ `EnemyGuard::OnGuardHit` の受けた・スキル弱の途中=GuardHit、弾き(EnemyParry へ)=GuardParry、ガードブレイク=GuardParry＋斬った音。
+- 振りのSEを回数分鳴らす: CSV の列 `seFrameRate`(割合)を **`seFrame`(フレーム。当たり判定と同じ数え方)** に変え、`seFrame`・`seName` を `;` 区切りで複数書けるようにした(名前が1つなら全部同じ音)。
+  `ComboNode::swingSes`(フレーム＋名前の並び)、`PlayerStateAttackBase::UpdateSwingSe` が `m_nextSwingSe` の番号を進めながら過ぎた分を鳴らす(通常の攻撃・溜め攻撃で共通。段が変わったら 0 に)。
+  今までの割合はアニメの長さ(`data/Player03.mv1` を測った。endFrame があればそこまで)を掛けてフレームに直した。複数回当たる行(強攻撃1・空中弱5・スキル弱1/2・空中スキル弱1・地上弱スキル1〜3・切り上げ攻撃3)は**仮で各当たり判定の2フレーム前**。
+  地上強攻撃2・3 は元の 0.35 を直すと 17.5・20.3 で、当たり判定(6・4)より後に鳴る(前からそう)。
+- 確認: Debug のビルドは通った。**動かしての確認はまだ**(ゲームが無くても DxLib の二重起動の検査で止まった)。見ること: 音量のバランス・死亡の音のタイミング・ポーズ中も心音が鳴り続ける・ガードブレイクに弾きの音でよいか・振りの音のフレーム。
+
+### 2026-12-04 演出中にポーズが開けない理由と、開けるようにするときの注意(調べただけ・コードは未変更)
+- **理由**: 専用の判定は無い。演出(`BattleManager::SetIsEventPlaying(true)`。登場演出・Kingmech のトドメ・列車のエンディング・チュートリアルの締め)の間、`SceneMain::NormalUpdate` の最初で `Input::SetInputBlocked(GetIsEventPlaying())` → `Input::Update` が `m_inputData` を全部 false にする。ポーズの判定(`IsTriggered("Start")`、トレーニングの設定メニューも)はその入力を見るので開かない。
+- **開けるようにする(ユーザーの希望。まだ作っていない)**: Start の判定だけ生の入力(`m_rawInputData`)を見る。
+  - 一緒に止まるので問題ないもの: 4つの演出のタイマー・フェーズは Update の中で数えている(実時間の時計は使っていない)。エフェクト・アニメ・`BossFinisherCamera` も SceneMain の Update の中。演出の中で音・動画は鳴らしていない。リザルトへの暗転(`FadeOutUpdate`)はポーズの判定を通らない。
+  - **直す所1**: `PauseScene::NormalUpdate` は自分で `input.Update()` するが、`m_isInputBlocked` が SceneMain が立てたまま残るので、**演出中に開くとポーズの操作ができず出られない**。ポーズを開くときにフラグを下ろす(閉じれば次のフレームで SceneMain が立て直す)。
+  - **直す所2**: ポーズを開くとき今のカメラの `Exit()` を呼んで `SetPhotoCamera()` している(SceneMain.cpp の Start の所)。`BossFinisherCamera::Exit` は空なので大丈夫。ほかの演出カメラ(登場演出・列車のエンディング・チュートリアルの締め)の Exit はまだ見ていない。
+  - そのほか: 開いた時点で鳴っている SE は最後まで鳴る(ふだんのポーズと同じ)。演出中にフォトモード・ステージ編集にも入れるようになる(演出は止まったままカメラだけ動く)。

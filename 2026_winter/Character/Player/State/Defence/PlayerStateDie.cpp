@@ -1,5 +1,11 @@
 ﻿#include "PlayerStateDie.h"
 #include "Character/Player/Player.h"
+#include "Main/System.h"
+
+namespace
+{
+	constexpr float kFallSeRate = 0.5f;//体が床に着くアニメの進み(仮)
+}
 
 PlayerStateDie::PlayerStateDie(std::weak_ptr<Player> player, CharacterBase::AttackData& data):
 	PlayerState(player)
@@ -42,7 +48,11 @@ void PlayerStateDie::Update()
 		return;
 	}
 
-
+	if (!m_isFallSePlayed && player->m_anim.GetAnimRate() >= kFallSeRate)
+	{
+		System::GetInstance().GetSoundManager().PlaySE("Die");
+		m_isFallSePlayed = true;
+	}
 
 	player->m_anim.Update();
 

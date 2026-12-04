@@ -45,6 +45,9 @@ void PlayerStateChargeAttack::Update()
 
 	AttackMoveMent();
 
+	//振りのSE
+	UpdateSwingSe(player->GetComboNode(player->m_comboInfo.currentComboIndex));
+
 	//1段目が終わったら2段目へ
 	if (m_phase == Phase::First && player->m_anim.GetAnimEndFlag())
 	{
@@ -107,7 +110,7 @@ void PlayerStateChargeAttack::StartPhase(Phase phase)
 	//当たり判定の処理
 	CreateAttackCol(node);
 
-	m_isSwingSePlayed = false;
+	m_nextSwingSe = 0;
 
 	//斬撃のエフェクト//+Zを前にして作っているので、ゲームでは180度回す
 	const Vector3 forward = player->GetTargetVec();

@@ -36,6 +36,7 @@ LowHpInkUI::~LowHpInkUI()
 {
 	DeleteShader(m_shader);
 	for (int handle : m_constantBuffers) DeleteShaderConstantBuffer(handle);
+	if (m_isHeartBeatPlaying) System::GetInstance().GetSoundManager().StopSE("HeartBeat");
 }
 
 void LowHpInkUI::Init()
@@ -52,6 +53,16 @@ void LowHpInkUI::Update()
 	const float follow = (target > m_rate) ? kRateUpFollow : kRateDownFollow;
 	m_rate += (target - m_rate) * follow;
 	if (target <= 0.0f && m_rate < 0.002f) m_rate = 0.0f;
+
+	//HPが低い間は心音をループで鳴らす
+	const bool isHeartBeat = target > 0.0f;
+	if (isHeartBeat != m_isHeartBeatPlaying)
+	{
+		auto& sound = System::GetInstance().GetSoundManager();
+		if (isHeartBeat) sound.PlaySELoop("HeartBeat");
+		else sound.StopSE("HeartBeat");
+		m_isHeartBeatPlaying = isHeartBeat;
+	}
 
 	++m_frame;
 	const float bpm = kBeatMinBpm + (kBeatMaxBpm - kBeatMinBpm) * m_rate;

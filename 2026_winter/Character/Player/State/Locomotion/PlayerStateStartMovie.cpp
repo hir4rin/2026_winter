@@ -200,6 +200,7 @@ void PlayerStateStartMovie::Land(Player& player)
 	//煙の尾は新しく出すのだけ止める(出た煙は残って、着地の煙と一緒に消える)
 	if (m_fallTrailPlaying != -1) GetEffekseer3DManager()->StopRoot(m_fallTrailPlaying);
 	PlayLandEffect();
+	System::GetInstance().GetSoundManager().PlaySE("HeavyLanding");
 	player.SetIsActive(true);
 	player.SetIsFloor(true);
 	player.m_isGround = true;

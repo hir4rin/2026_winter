@@ -25,5 +25,4 @@ private:
 
 private:
 	Phase m_phase = Phase::First;
-	bool m_isSwingSePlayed = false;
 };
