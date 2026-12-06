@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>プレイヤーの被弾エフェクト</title>
+<style>
+:root{--bg:#0d0b0e;--panel:#17141a;--line:#2b2530;--text:#e9e4ea;--sub:#9a909f;--accent:#dc3a48;--accent2:#8a1a24;--good:#e0b45a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Yu Gothic","Meiryo",sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(13,11,14,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{font-family:"Yu Mincho","YuMincho",serif;font-weight:600;font-size:20px;margin:0 0 8px;letter-spacing:.06em}
+h1 small{font-family:"Yu Gothic UI",sans-serif;font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;letter-spacing:0}
+.ctrl{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;font-size:13px}
+.ctrl label{display:flex;align-items:center;gap:6px;color:var(--sub)}
+.ctrl input[type=range]{width:110px;accent-color:var(--accent)}
+.ctrl b{color:var(--text);font-weight:600;min-width:2.6em;display:inline-block}
+.btn{background:#221d26;color:var(--text);border:1px solid #3a3240;border-radius:4px;padding:5px 10px;font-size:13px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.on{background:var(--accent2);border-color:var(--accent)}
+.sep{width:1px;height:20px;background:var(--line)}
+.state{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums}
+main{padding:14px 16px 40px;max-width:1500px;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;cursor:zoom-in}
+.card:hover{border-color:#4a3a50}
+.card.rec{border-color:var(--good)}
+.card canvas{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.info{padding:8px 10px 10px}
+.info .t{display:flex;align-items:baseline;gap:8px;font-size:15px;font-weight:600}
+.no{font-family:"Yu Mincho",serif;color:var(--accent);font-size:17px;min-width:1.4em}
+.rec .no{color:var(--good)}
+.info p{margin:4px 0 0;font-size:12px;color:var(--sub);line-height:1.55}
+.tag{font-size:11px;padding:1px 6px;border-radius:3px;background:#2a2230;color:#c9bfcd;font-weight:400}
+.rec .tag{background:#3a2e14;color:var(--good)}
+.note{margin:18px 0 0;font-size:12px;color:var(--sub);line-height:1.7}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;z-index:10;align-items:center;justify-content:center;flex-direction:column;gap:10px;padding:16px}
+#modal.open{display:flex}
+#modal canvas{max-width:min(96vw,1440px);width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line)}
+#modal .cap{font-size:14px;text-align:center;max-width:1280px}
+#modal .cap span{color:var(--sub);font-size:12px;display:block;margin-top:3px}
+#modal .nav{font-size:12px;color:var(--sub)}
+body.shot header,body.shot .info,body.shot .note{display:none}
+body.shot main{padding:0;max-width:none}
+body.shot .grid{gap:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>プレイヤーの被弾エフェクト<small>剣兵の攻撃が当たる瞬間をくり返す。カードを押すと大きく見られる(←→で切り替え、Escで閉じる)。下のボタンの効果は全部の案に重なる</small></h1>
+  <div class="ctrl">
+    <label>ヒットストップ <input id="hs" type="range" min="0" max="10" value="4"><b id="hsv">4F</b></label>
+    <button class="btn on" id="shake">カメラの揺れ</button>
+    <button class="btn" id="desat">一瞬の色抜け</button>
+    <button class="btn" id="edge">当たった方向の縁</button>
+    <button class="btn" id="sblood">画面に血</button>
+    <button class="btn" id="blink">無敵中の点滅</button>
+    <span class="sep"></span>
+    <label>速さ <select id="spd" class="btn"><option value="1">×1</option><option value="0.5">×1/2</option><option value="0.25">×1/4</option><option value="0.1">×1/10</option></select></label>
+    <button class="btn" id="pause">一時停止</button>
+    <button class="btn" id="prev">◀1F</button>
+    <button class="btn" id="next">1F▶</button>
+    <span class="state" id="state"></span>
+  </div>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+  <p class="note">
+    背景・プレイヤー・剣兵は DxLib で撮ったもの(`hitshot.exe`。トレーニングルーム、プレイヤーの Hit_Combat_F、剣兵の AttackMain)。アニメは 30fps のコマを2回ずつ出している。<br>
+    フレームは当たった瞬間を 0 として数える(60fps)。ヒットストップの間はキャラのコマが止まり、エフェクトはそのまま進む。<br>
+    URL の <code>#A,6</code> でその案のそのフレームに止めて大きく開く。<code>#all,6</code> で全部をそのフレームに止める。<code>#all,6,shot</code> で並べた画面だけにする。
+  </p>
+</main>
+<div id="modal"><canvas id="big" width="960" height="540"></canvas><div class="cap" id="cap"></div><div class="nav">← → 切り替え ・ Space 一時停止 ・ , . で1フレーム ・ Esc 閉じる</div></div>
+
+<script>
+const W = 960, H = 540;
+const PRE = 10, POST = 26, COLS = 6;
+const HIT = {x: 522, y: 262};       // 当たった所
+const CHEST = {x: 536, y: 280};
+const ENEMY = {x: 452, y: 250};
+const DIR = (() => { const x = CHEST.x - ENEMY.x, y = CHEST.y - ENEMY.y - 12; const l = Math.hypot(x, y); return {x: x / l, y: y / l}; })();
+
+const IDEAS = [
+  {id: "now", no: "今", name: "今(アニメだけ)", tag: "", desc: "Hit のアニメだけ。エフェクトなし。"},
+  {id: "A", no: "A", name: "血しぶき", tag: "", desc: "当たった方向の反対へ赤黒い血が飛ぶ。敵を斬ったときと同じ系統で、量を少なく・色を暗く。"},
+  {id: "B", no: "B", name: "墨が散る", tag: "", desc: "血ではなく墨の飛沫。暗殺・低HPの墨、死亡演出の筆と同じ世界観。ふちだけ暗い赤。"},
+  {id: "C", no: "C", name: "白い閃光＋破片", tag: "", desc: "当たった瞬間に白い十字の光、砕けた破片が散る。硬く鋭い手応え。"},
+  {id: "D", no: "D", name: "衝撃の輪", tag: "", desc: "当たった所から歪みの輪が2重に広がる。軽めの攻撃向き。"},
+  {id: "E", no: "E", name: "体が光る", tag: "", desc: "プレイヤーの体が 2F 白く光ってから赤く引いていく。小さく映っていても被弾が分かる。"},
+  {id: "R", no: "★", name: "E＋A(少なめ)＋方向の縁", tag: "おすすめ", rec: true, desc: "体が光る・血しぶきは少なめ・当たった方向の縁が赤くにじむ。ヒットストップは上の設定。"},
+  {id: "F", no: "F", name: "E＋B＋色抜け", tag: "墨の案", desc: "体が光る・墨が散る・1〜2F 色を抜く。墨の世界観で揃えた組み合わせ。"},
+  {id: "G", no: "G", name: "C＋D＋E", tag: "硬い案", desc: "白い閃光と衝撃の輪に体の光。血を出さずに強く見せる。"},
+];
+
+// 設定
+const opt = {hs: 4, shake: true, desat: false, edge: false, sblood: false, blink: false, spd: 1, paused: false};
+let tick = 0, acc = 0;
+
+// 画像
+const img = {};
+function loadImg(k, src) { return new Promise(r => { const i = new Image(); i.onload = () => { img[k] = i; r(); }; i.src = src; }); }
+
+let maskSheet = null; // 白い形、アルファ＝形
+function buildMask() {
+  const m = img.mask, c = document.createElement("canvas");
+  c.width = m.width; c.height = m.height;
+  const x = c.getContext("2d"); x.drawImage(m, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = d.data[i]; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; }
+  x.putImageData(d, 0, 0);
+  maskSheet = c;
+}
+
+// 時間
+function loopLen() { return 30 + PRE * 2 + opt.hs + (POST * 2) + 40; }
+function timing(t) {
+  // t: ループの中のフレーム。戻り値 e=当たってからのフレーム(負＝前)、f=キャラのコマ
+  const start = 30;
+  const e = t - start - PRE * 2;
+  let f;
+  if (e < 0) f = Math.max(0, Math.floor((t - start) / 2));
+  else if (e < opt.hs) f = PRE;
+  else f = Math.min(PRE + POST - 1, PRE + Math.floor((e - opt.hs) / 2));
+  if (t < start) f = 0;
+  return {e, f};
+}
+
+// 乱数
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const ease = t => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+
+// 作業用キャンバス
+const tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H; const tctx = tmp.getContext("2d");
+const mtmp = document.createElement("canvas"); mtmp.width = W / 2; mtmp.height = H / 2; const mctx = mtmp.getContext("2d");
+
+function drawActors(ctx, f) {
+  ctx.drawImage(img.act, (f % COLS) * W, Math.floor(f / COLS) * H, W, H, 0, 0, W, H);
+}
+// プレイヤーの形を色で塗る
+function maskColored(f, color) {
+  mctx.globalCompositeOperation = "source-over";
+  mctx.clearRect(0, 0, W / 2, H / 2);
+  mctx.drawImage(maskSheet, (f % COLS) * W / 2, Math.floor(f / COLS) * H / 2, W / 2, H / 2, 0, 0, W / 2, H / 2);
+  mctx.globalCompositeOperation = "source-in";
+  mctx.fillStyle = color; mctx.fillRect(0, 0, W / 2, H / 2);
+  mctx.globalCompositeOperation = "source-over";
+  return mtmp;
+}
+
+// ---- 各エフェクト ----
+function fxBlood(ctx, e, scale) {
+  if (e < 0 || e > 70) return;
+  const r = rng(11), n = Math.round(64 * scale);
+  // 霧
+  if (e < 14) {
+    const a = (1 - e / 14) * 0.55 * Math.min(1, scale + 0.3), rad = 20 + e * 4.5;
+    const g = ctx.createRadialGradient(HIT.x + DIR.x * e * 2, HIT.y, 0, HIT.x + DIR.x * e * 2, HIT.y, rad);
+    g.addColorStop(0, `rgba(120,8,18,${a})`); g.addColorStop(1, "rgba(60,0,8,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(HIT.x + DIR.x * e * 2, HIT.y, rad, 0, 7); ctx.fill();
+  }
+  for (let i = 0; i < n; i++) {
+    const ang = Math.atan2(DIR.y, DIR.x) + (r() - 0.5) * 1.3 - 0.35;
+    const sp = 4 + r() * 14, sz = 2 + r() * 6, life = 26 + r() * 30, delay = r() * 3;
+    const t = e - delay; if (t < 0 || t > life) { r(); continue; }
+    const vx = Math.cos(ang) * sp, vy = Math.sin(ang) * sp - 2;
+    const drag = Math.pow(0.93, t), dist = (1 - drag) / (1 - 0.93);
+    const x = HIT.x + vx * dist, y = HIT.y + vy * dist + 0.18 * t * t;
+    const cvx = vx * drag, cvy = vy * drag + 0.36 * t, len = Math.max(1, Math.hypot(cvx, cvy));
+    const a = 1 - Math.pow(t / life, 3);
+    const dark = r();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(cvy, cvx));
+    ctx.fillStyle = dark < 0.5 ? `rgba(70,4,10,${a})` : `rgba(150,14,26,${a})`;
+    ctx.beginPath(); ctx.ellipse(0, 0, sz + len * 0.9, sz * 0.7, 0, 0, 7); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function inkBlob(ctx, x, y, rad, r, spikes) {
+  ctx.beginPath();
+  const n = 26;
+  for (let i = 0; i <= n; i++) {
+    const a = i / n * Math.PI * 2;
+    const k = (i % n);
+    const rr = rad * (0.7 + 0.5 * spikes[k]);
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.8;
+    if (i == 0) ctx.moveTo(px, py); else ctx.quadraticCurveTo(x + Math.cos(a - 0.12) * rr * 1.08, y + Math.sin(a - 0.12) * rr * 0.86, px, py);
+  }
+  ctx.closePath();
+}
+function fxInk(ctx, e) {
+  if (e < 0 || e > 60) return;
+  const r = rng(29);
+  const spikes = []; for (let i = 0; i < 26; i++) spikes.push(Math.pow(r(), 2.2));
+  const fade = e < 24 ? 1 : Math.max(0, 1 - (e - 24) / 36);
+  const cx = HIT.x - 4, cy = HIT.y + 6;
+  // 本体
+  const rad = 26 * ease(e / 5);
+  ctx.save();
+  ctx.globalAlpha = fade * 0.92;
+  ctx.fillStyle = "#2a060b"; inkBlob(ctx, cx, cy, rad * 1.1, r, spikes); ctx.fill();
+  ctx.fillStyle = "#070506"; inkBlob(ctx, cx, cy, rad, r, spikes); ctx.fill();
+  ctx.restore();
+  // 飛沫と筋
+  for (let i = 0; i < 26; i++) {
+    const ang = Math.atan2(DIR.y, DIR.x) + (r() - 0.5) * 2.2 - 0.2;
+    const sp = 6 + r() * 9, sz = 2 + r() * 6, t = e;
+    const drag = Math.pow(0.85, t), dist = (1 - drag) / 0.15;
+    const x = cx + Math.cos(ang) * sp * dist, y = cy + Math.sin(ang) * sp * dist + 0.04 * t * t;
+    ctx.globalAlpha = fade * (0.9 - r() * 0.3);
+    ctx.fillStyle = "#070506";
+    ctx.beginPath(); ctx.arc(x, y, sz * (1 - t / 90), 0, 7); ctx.fill();
+    // 尾
+    ctx.strokeStyle = "rgba(7,5,6,.8)"; ctx.lineWidth = sz * 0.6; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(cx + Math.cos(ang) * sp * dist * 0.75, cy + Math.sin(ang) * sp * dist * 0.75); ctx.stroke();
+  }
+  // 垂れ
+  for (let i = 0; i < 5; i++) {
+    const ox = (r() - 0.5) * 40, len = ease((e - 4) / 40) * (14 + r() * 30);
+    if (len <= 0) continue;
+    ctx.globalAlpha = fade * 0.9; ctx.strokeStyle = "#070506"; ctx.lineWidth = 2 + r() * 3;
+    ctx.beginPath(); ctx.moveTo(cx + ox, cy + 12); ctx.lineTo(cx + ox, cy + 12 + len); ctx.stroke();
+    ctx.fillStyle = "#070506"; ctx.beginPath(); ctx.arc(cx + ox, cy + 12 + len, ctx.lineWidth * 0.9, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function fxFlash(ctx, e) {
+  if (e < 0 || e > 30) return;
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  // 十字
+  if (e < 10) {
+    const k = 1 - e / 10, s = ease(e / 3);
+    const g = ctx.createRadialGradient(HIT.x, HIT.y, 0, HIT.x, HIT.y, 70 * s + 10);
+    g.addColorStop(0, `rgba(255,255,255,${k})`); g.addColorStop(0.3, `rgba(255,230,230,${k * 0.6})`); g.addColorStop(1, "rgba(255,200,200,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(HIT.x, HIT.y, 70 * s + 10, 0, 7); ctx.fill();
+    ctx.fillStyle = `rgba(255,255,255,${k})`;
+    const L = 200 * s, w = 5 * k + 1;
+    ctx.save(); ctx.translate(HIT.x, HIT.y); ctx.rotate(-0.25);
+    ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(0, -w); ctx.lineTo(L, 0); ctx.lineTo(0, w); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, -L * 0.45); ctx.lineTo(w * 0.8, 0); ctx.lineTo(0, L * 0.45); ctx.lineTo(-w * 0.8, 0); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  // 破片
+  const r = rng(53);
+  for (let i = 0; i < 16; i++) {
+    const ang = Math.atan2(DIR.y, DIR.x) + (r() - 0.5) * 3.0, sp = 5 + r() * 9, life = 16 + r() * 14, sz = 4 + r() * 8, rot0 = r() * 6, rs = (r() - 0.5) * 0.6;
+    if (e > life) continue;
+    const drag = Math.pow(0.88, e), dist = (1 - drag) / 0.12;
+    const x = HIT.x + Math.cos(ang) * sp * dist, y = HIT.y + Math.sin(ang) * sp * dist + 0.12 * e * e;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot0 + rs * e);
+    ctx.fillStyle = `rgba(240,240,248,${1 - e / life})`;
+    ctx.beginPath(); ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.35, sz * 0.5); ctx.lineTo(-sz * 0.3, sz * 0.4); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function fxRing(ctx, src, e) {
+  if (e < 0 || e > 26) return;
+  for (const [d, maxR, str] of [[0, 150, 1], [5, 110, 0.6]]) {
+    const t = (e - d) / 20; if (t < 0 || t > 1) continue;
+    const R = maxR * ease(t), w = 18 * (1 - t) + 4, a = (1 - t);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(HIT.x, HIT.y, R + w, 0, 7); ctx.arc(HIT.x, HIT.y, Math.max(0, R - w), 0, 7, true); ctx.clip();
+    const s = 1 + 0.06 * a * str;
+    ctx.translate(HIT.x, HIT.y); ctx.scale(s, s); ctx.translate(-HIT.x, -HIT.y);
+    ctx.drawImage(src, 0, 0);
+    ctx.restore();
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = `rgba(255,235,235,${0.45 * a * str})`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(HIT.x, HIT.y, R, 0, 7); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// 輪郭の光(形の外にだけ出るにじみ)
+const rim = document.createElement("canvas"); rim.width = W / 2; rim.height = H / 2; const rctx = rim.getContext("2d");
+function rimGlow(f, color, blur) {
+  const m = maskColored(f, color);
+  rctx.globalCompositeOperation = "source-over";
+  rctx.clearRect(0, 0, W / 2, H / 2);
+  rctx.filter = `blur(${blur}px)`;
+  rctx.drawImage(m, 0, 0); rctx.drawImage(m, 0, 0);
+  rctx.filter = "none";
+  rctx.globalCompositeOperation = "destination-out";
+  rctx.drawImage(maskColored(f, "#fff"), 0, 0);
+  rctx.globalCompositeOperation = "source-over";
+  return rim;
+}
+function fxBody(ctx, e, f) {
+  if (e < 0 || e > 24) return;
+  ctx.save();
+  if (e < 2) {
+    // 2F 白く
+    ctx.globalAlpha = 0.8; ctx.drawImage(maskColored(f, "#ffffff"), 0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 1;
+    ctx.drawImage(rimGlow(f, "#ffd8dc", 4), 0, 0, W, H);
+  } else {
+    // 赤く引いていく(中はうすく、輪郭を強く)
+    const t = (e - 2) / 22, a = (1 - t) * (1 - t);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.35 * a; ctx.drawImage(maskColored(f, "#ff2238"), 0, 0, W, H);
+    ctx.globalAlpha = a; ctx.drawImage(rimGlow(f, "#ff2238", 3), 0, 0, W, H);
+  }
+  ctx.restore();
+}
+
+function fxBlink(ctx, e, f) {
+  // 無敵の間(仮 90F)、8F ごとに薄く赤く
+  if (e < 24 || e > 110) return;
+  const p = (e - 24) % 10; if (p > 3) return;
+  const m = maskColored(f, "#ff4050");
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.28; ctx.drawImage(m, 0, 0, W, H); ctx.restore();
+}
+
+function fxEdge(ctx, e) {
+  if (e < 0 || e > 50) return;
+  const a = e < 3 ? e / 3 : Math.max(0, 1 - (e - 3) / 47);
+  // 当たった方向(左奥)の縁
+  const g = ctx.createRadialGradient(-80, H * 0.42, 40, -80, H * 0.42, 520);
+  g.addColorStop(0, `rgba(150,8,20,${0.85 * a})`); g.addColorStop(0.45, `rgba(90,0,10,${0.45 * a})`); g.addColorStop(1, "rgba(60,0,8,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // 全体のうすい縁
+  const v = ctx.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, W * 0.62);
+  v.addColorStop(0, "rgba(80,0,10,0)"); v.addColorStop(1, `rgba(80,0,10,${0.35 * a})`);
+  ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+}
+
+function fxScreenBlood(ctx, e) {
+  if (e < 1 || e > 80) return;
+  const a = e < 50 ? 1 : 1 - (e - 50) / 30;
+  const r = rng(77);
+  ctx.save(); ctx.globalAlpha = a * 0.85;
+  for (let i = 0; i < 7; i++) {
+    const x = W * (0.72 + r() * 0.3), y = H * (0.55 + r() * 0.5), rad = 10 + r() * 34;
+    const spikes = []; for (let k = 0; k < 26; k++) spikes.push(Math.pow(r(), 2));
+    ctx.fillStyle = r() < 0.5 ? "#5a0810" : "#7d0c18";
+    inkBlob(ctx, x, y, rad * ease(e / 3), r, spikes); ctx.fill();
+    const len = ease((e - 6) / 60) * (20 + r() * 50);
+    if (len > 0) { ctx.strokeStyle = ctx.fillStyle; ctx.lineWidth = 3 + r() * 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + rad * 0.6 + len); ctx.stroke(); }
+  }
+  ctx.restore();
+}
+
+function desat(ctx, src, e) {
+  if (e < 0 || e > 3) return;
+  const a = e < 2 ? 1 : 0.5;
+  ctx.save(); ctx.globalAlpha = a; ctx.filter = "grayscale(1) contrast(1.5) brightness(1.15)";
+  ctx.drawImage(src, 0, 0); ctx.filter = "none"; ctx.restore();
+}
+
+// ---- 1枚描く ----
+function has(id, k) {
+  const sets = {A: "A", B: "B", C: "C", D: "D", E: "E", R: "Ea", F: "EB", G: "CDE", now: ""};
+  return sets[id].includes(k);
+}
+function render(ctx, id, t) {
+  const {e, f} = timing(t);
+  // 揺れ
+  let sx = 0, sy = 0;
+  if (opt.shake && e >= 0 && e < 18) {
+    const k = Math.exp(-e / 5) * 9 * Math.cos(e * 1.15);
+    sx = DIR.x * k; sy = DIR.y * k + Math.sin(e * 1.7) * Math.exp(-e / 5) * 2;
+  }
+  // 場面を tmp に描く
+  tctx.setTransform(1, 0, 0, 1, 0, 0);
+  tctx.clearRect(0, 0, W, H);
+  tctx.drawImage(img.bg, 0, 0);
+  drawActors(tctx, f);
+  if (has(id, "E")) fxBody(tctx, e, f);
+  if (opt.blink) fxBlink(tctx, e, f);
+  if (has(id, "B")) fxInk(tctx, e);
+  if (has(id, "A")) fxBlood(tctx, e, 1);
+  if (has(id, "a")) fxBlood(tctx, e, 0.45);
+  if (has(id, "C")) fxFlash(tctx, e);
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (sx || sy) { ctx.translate(sx, sy); ctx.scale(1.02, 1.02); ctx.translate(-W * 0.01, -H * 0.01); }
+  ctx.drawImage(tmp, 0, 0);
+  if (has(id, "D")) fxRing(ctx, tmp, e);
+  ctx.restore();
+  if (opt.desat || id == "F") desat(ctx, ctx.canvas, e);
+  if (opt.edge || id == "R") fxEdge(ctx, e);
+  if (opt.sblood) fxScreenBlood(ctx, e);
+}
+
+// ---- 画面 ----
+const grid = document.getElementById("grid");
+const cards = [];
+IDEAS.forEach((d, i) => {
+  const el = document.createElement("div");
+  el.className = "card" + (d.rec ? " rec" : "");
+  el.innerHTML = `<canvas width="${W}" height="${H}"></canvas><div class="info"><div class="t"><span class="no">${d.no}</span>${d.name}${d.tag ? `<span class="tag">${d.tag}</span>` : ""}</div><p>${d.desc}</p></div>`;
+  el.onclick = () => openModal(i);
+  grid.appendChild(el);
+  cards.push({d, ctx: el.querySelector("canvas").getContext("2d")});
+});
+const big = document.getElementById("big").getContext("2d");
+let modalIdx = -1;
+function openModal(i) { modalIdx = i; document.getElementById("modal").classList.add("open"); const d = IDEAS[i]; document.getElementById("cap").innerHTML = `${d.no} ${d.name}<span>${d.desc}</span>`; }
+function closeModal() { modalIdx = -1; document.getElementById("modal").classList.remove("open"); }
+document.getElementById("modal").onclick = e => { if (e.target.id == "modal") closeModal(); };
+
+function draw() {
+  const L = loopLen();
+  const t = ((tick % L) + L) % L;
+  if (modalIdx >= 0) render(big, IDEAS[modalIdx].id, t);
+  else cards.forEach(c => render(c.ctx, c.d.id, t));
+  const {e} = timing(t);
+  document.getElementById("state").textContent = `フレーム ${e >= 0 ? "+" : ""}${e}`;
+}
+let last = 0;
+function loop(now) {
+  if (!last) last = now;
+  const dt = Math.min(100, now - last); last = now;
+  if (!opt.paused) { acc += dt * opt.spd / (1000 / 60); while (acc >= 1) { tick++; acc -= 1; } }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// 操作
+function tog(id, key) { const b = document.getElementById(id); b.classList.toggle("on", opt[key]); b.onclick = () => { opt[key] = !opt[key]; b.classList.toggle("on", opt[key]); }; }
+tog("shake", "shake"); tog("desat", "desat"); tog("edge", "edge"); tog("sblood", "sblood"); tog("blink", "blink");
+const hs = document.getElementById("hs");
+hs.oninput = () => { opt.hs = +hs.value; document.getElementById("hsv").textContent = opt.hs + "F"; };
+document.getElementById("spd").onchange = e => opt.spd = +e.target.value;
+const pb = document.getElementById("pause");
+function setPause(p) { opt.paused = p; pb.classList.toggle("on", p); pb.textContent = p ? "再生" : "一時停止"; }
+pb.onclick = () => setPause(!opt.paused);
+document.getElementById("prev").onclick = () => { setPause(true); tick--; };
+document.getElementById("next").onclick = () => { setPause(true); tick++; };
+document.addEventListener("keydown", e => {
+  if (e.key == "Escape") closeModal();
+  else if (e.key == " ") { e.preventDefault(); setPause(!opt.paused); }
+  else if (e.key == ",") { setPause(true); tick--; }
+  else if (e.key == ".") { setPause(true); tick++; }
+  else if (modalIdx >= 0 && e.key == "ArrowRight") openModal((modalIdx + 1) % IDEAS.length);
+  else if (modalIdx >= 0 && e.key == "ArrowLeft") openModal((modalIdx + IDEAS.length - 1) % IDEAS.length);
+});
+
+// #A,6 / #all,6 / #all,6,shot
+function applyHash() {
+  const h = decodeURIComponent(location.hash.slice(1)); if (!h) return;
+  const [k, fr, mode] = h.split(",");
+  if (fr !== undefined) { tick = 30 + PRE * 2 + (+fr); setPause(true); }
+  if (mode == "shot") document.body.classList.add("shot");
+  if (k && k != "all") { const i = IDEAS.findIndex(d => d.id == k || d.no == k); if (i >= 0) openModal(i); }
+}
+
+Promise.all([loadImg("bg", "__BG__"), loadImg("act", "__ACT__"), loadImg("mask", "__MASK__")]).then(() => {
+  buildMask(); applyHash(); requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

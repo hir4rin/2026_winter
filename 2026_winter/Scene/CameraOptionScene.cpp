@@ -168,6 +168,7 @@ void CameraOptionScene::NormalUpdate()
 	//Start・Bでポーズに戻る
 	if (input.IsTriggered("Start") || input.IsTriggered("B"))
 	{
+		System::GetInstance().GetSoundManager().PlaySE("Cancel");
 		m_controller.PopScene();
 		return;
 	}

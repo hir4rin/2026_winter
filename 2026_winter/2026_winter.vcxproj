@@ -363,6 +363,7 @@
     <ClCompile Include="UI\Effect\KessatsuUI.cpp" />
     <ClCompile Include="UI\Effect\ScreenBloodUI.cpp" />
     <ClCompile Include="UI\Effect\LowHpInkUI.cpp" />
+    <ClCompile Include="UI\Effect\DamageEdgeUI.cpp" />
     <ClCompile Include="UI\Effect\LookNextFxUI.cpp" />
     <ClCompile Include="UI\HUD\PlayerHUD.cpp" />
     <ClCompile Include="UI\HUD\SkillButtonUI.cpp" />
@@ -610,6 +611,7 @@
     <ClInclude Include="UI\Effect\KessatsuUI.h" />
     <ClInclude Include="UI\Effect\ScreenBloodUI.h" />
     <ClInclude Include="UI\Effect\LowHpInkUI.h" />
+    <ClInclude Include="UI\Effect\DamageEdgeUI.h" />
     <ClInclude Include="UI\Effect\LookNextFxUI.h" />
     <ClInclude Include="UI\HUD\PlayerHUD.h" />
     <ClInclude Include="UI\HUD\SkillButtonUI.h" />

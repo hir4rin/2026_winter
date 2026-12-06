@@ -23,6 +23,7 @@ namespace
 	constexpr int kSlashFrame = 85;//斬り口の光が走り始める
 	constexpr int kImpactFrame = kSlashFrame + 4;//上がずれる・揺れ・白い光
 	constexpr int kPressFrame = kImpactFrame + 51;
+	constexpr int kAfterBgmFrame = kImpactFrame + 20;//斬った後の曲(少し無音をはさむ)
 
 	constexpr float kShakePower = 9.0f;//タイトルカメラでは設計解像度のピクセル
 	constexpr float kShakeTime = 20.0f;
@@ -37,6 +38,8 @@ TitleScene::TitleScene(SceneController& controller) :Scene(controller)
 	Input::GetInstance().Init();
 	System::GetInstance().SetTimeScale(1.0f);
 	System::GetInstance().GetSoundManager().ChangeBgm("Title", kBgmFadeFrame);
+	System::GetInstance().GetSoundManager().PlaySELoop("TitleFire");
+	System::GetInstance().GetSoundManager().PlaySELoop("TitleWind");
 
 	m_updateFunc = static_cast<UpdateFunc_t>(&TitleScene::FadeInUpdate);
 	m_drawFunc = static_cast<DrawFunc_t>(&TitleScene::FadeInDraw);
@@ -71,6 +74,8 @@ TitleScene::TitleScene(SceneController& controller) :Scene(controller)
 
 TitleScene::~TitleScene()
 {
+	System::GetInstance().GetSoundManager().StopSE("TitleFire");
+	System::GetInstance().GetSoundManager().StopSE("TitleWind");
 }
 
 void TitleScene::Update()
@@ -85,14 +90,20 @@ void TitleScene::Update()
 
 void TitleScene::UpdateDirection()
 {
-	if (m_frame == kSlashFrame)m_logo->Slash();
+	if (m_frame == kSlashFrame)
+	{
+		m_logo->Slash();
+		System::GetInstance().GetSoundManager().PlaySE("TitleSlash");
+	}
 	if (m_frame == kImpactFrame)
 	{
 		m_cameraManager->StartCameraShake(kShakePower, kShakeTime);
 		m_flash->Start();
 		m_player->OnImpact();
 		m_ember->Gust();
+		System::GetInstance().GetSoundManager().StopBgm();
 	}
+	if (m_frame == kAfterBgmFrame)System::GetInstance().GetSoundManager().PlayBgm("TitleAfter");
 	if (m_frame == kPressFrame)m_press->Show();
 }
 
@@ -103,6 +114,7 @@ void TitleScene::SkipDirection()
 	m_logo->Skip();
 	m_press->Show();
 	m_player->Skip();
+	System::GetInstance().GetSoundManager().PlayBgm("TitleAfter");
 }
 
 void TitleScene::FadeInUpdate()
@@ -127,6 +139,8 @@ void TitleScene::NormalUpdate()
 		SkipDirection();
 		return;
 	}
+	System::GetInstance().GetSoundManager().PlaySE("TitlePress");
+	m_press->Decide();
 	m_fadeFrame = 0;
 	m_updateFunc = static_cast<UpdateFunc_t>(&TitleScene::FadeOutUpdate);
 	m_drawFunc = static_cast<DrawFunc_t>(&TitleScene::FadeOutDraw);

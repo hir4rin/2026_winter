@@ -5,6 +5,7 @@
 #include "DxLib.h"
 #include "Main/Game.h"
 #include "UI/UIFont.h"
+#include "Main/System.h"
 
 namespace
 {
@@ -181,12 +182,25 @@ void MenuUI::SetCursor(int cursor)
 	m_prevCursor = m_cursor;
 	m_cursor = cursor;
 	m_selectFrame = 0;
+
+	//開いた直後に合わせるときは鳴らさない
+	if (m_frame <= 0) return;
+	//画像モードは画像の切り替えの音
+	if (m_isDetailImageMode)
+	{
+		System::GetInstance().GetSoundManager().PlaySE("ImageSwitch");
+	}
+	else
+	{
+		System::GetInstance().GetSoundManager().PlaySE("Cursor");
+	}
 }
 
 void MenuUI::StartDecide()
 {
 	if (m_decideFrame >= 0) return;
 	m_decideFrame = 0;
+	System::GetInstance().GetSoundManager().PlaySE("Decide");
 }
 
 float MenuUI::ItemTextOffsetX(int index) const

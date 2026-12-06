@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BGM の候補(場面ごと)</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.now{color:var(--sub);font-size:12px;margin:0 0 4px 11px}
+.aim{font-size:13px;margin:0 0 10px 11px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin:8px 0}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:13px}
+.why b{color:var(--acc2);font-weight:normal}
+.warn{color:#e08a5a}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+.tag{font-size:11px;border:1px solid var(--acc);color:var(--acc);border-radius:10px;padding:1px 8px;margin-left:6px;vertical-align:middle}
+.tag.ok{border-color:var(--ok);color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>BGM の候補(場面ごと)</h1>
+  <div class="hint">audiostock のタイトル・タグ・説明文から選んだ候補。<b>音は聞いて選んでいないので、最後は耳で決めること。</b>「▶ 試聴プレイヤーを出す」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入りの試聴)。気に入ったら「これにする」に印(ブラウザに残る)。</div>
+  <nav id="nav"></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, 値段, 作者, 合う理由, 気をつけること]
+const SCENES = [
+ { id:"title", name:"タイトル", decided:1083450, decided2:1285588, aim2:"<b>決定(12/05): ロゴを斬るまでは 3(ピアノ)、斬った瞬間から 4(和太鼓)に切り替える。</b>", now:"maou_loop_bgm_ethnic26",
+   aim:"夜の街を屋上から見下ろす・ロゴを斬る。静かで妖しく、でも安っぽくない和。ドラムは控えめ。",
+   list:[
+   [1484297,"妖艶でダークな和風Trap","1:50","¥2,420","東風谷 ひゐ","夜の繁華街・裏社会がテーマ。タイトルのぼけた夜の街とそのまま合う。和楽器を使わずシンセで和の音色なので、サイバーと和の中間","Trap のビートがある。静かにしたいなら下の2つ"],
+   [1654643,"和風・壮大・緊張感・ダーク系ダウンテンポ","6:08","¥3,630","音楽家のうさちゃん","和太鼓・三味線・重いベースのダーク。<b>自然にループできる仕様</b>と書いてある。ゆっくりで重いので、ロゴを斬る前の間に合いそう","6分と長い(ファイルは大きい)"],
+   [1083450,"無機質で妖艶な和風ピアノ","4:47","¥2,420","Yuto","説明に「ゲームのタイトル画面などに最適」。無機質・冷たい・絶望のタグ。ピアノだけなので斬るSEが映える","サイバー感は無い"],
+   [1285588,"サイバー近未来的、和風、淡々、和太鼓","2:30","¥3,630","8.864","淡々とした和太鼓のアンビエントで近未来・SF。ローファイ風に歪ませてある","盛り上がりは無い"],
+ ]},
+ { id:"select", name:"ステージセレクト・ポーズ・トレーニング", decided:1134207, now:"maou_bgm_neorock47 / cyber34(トレーニング)",
+   aim:"何度も長く聞く場所。邪魔にならないループで、世界観(夜・サイバー・和)だけ伝える。",
+   list:[
+   [1134207,"SF・サイバーパンク／ループ／退廃的・夜","1:28","¥3,630","寧","アプリ・ゲーム用の<b>ループ版</b>。近未来の下町・夜・退廃。メニューの赤黒と合う","和の要素は無い"],
+   [1538218,"気だるい和風ダブステップ・ゲーム・侍忍者","3:34","¥2,420","K.AKI","<b>ループ仕様</b>。和とダブの不思議な雰囲気で、忍者・妖怪のタグ。トレーニングルームにも","「気だるい」ので緊張感は弱い"],
+   [1412739,"機械都市の背景音楽・サイバーパンク","2:40","¥3,630","ISAo","<b>0:17〜1:08 でループ</b>(区間が書いてある)。機械都市のアンビエント。ポーズ・チュートリアル向き","和の要素は無い"],
+   [1214044,"ダークな和風トラップ・ヒップホップ","2:45","¥3,630","Ninja Muzik Tokyo","琴・三味線のダークなトラップ。トレーニングで何度も繰り返すのに重すぎない",""],
+ ]},
+ { id:"stage1", name:"ステージ1(夜のサイバー街・戦闘)", decided:1572206, now:"maou_loop_bgm_cyber06",
+   aim:"メインのステージ。ネオンの夜の街＋忍者。重低音のあるサイバー × 和楽器。斬撃・血のSEを邪魔しない中低音中心がよい。",
+   list:[
+   [1581305,"サイバーパンク・バトル・重低音・和風","1:53","¥3,630","Chirop","<b>いちばんおすすめ</b>。三味線と<b>刀の音</b>を入れたサイバーパンク(Midtempo・Industrial Bass、BPM100)。近未来・荒廃・忍者・ボス戦のタグ","53秒〜「ah」のコーラスあり"],
+   [1572206,"疾走感、かっこいい和風ドラムンベース","1:35","¥3,630","コトナガ","和太鼓・三味線のキレのある DnB(列車の候補から移した)","<span class='warn'>掛け声(よーお！ハッ！)が入る</span>"],
+   [1549530,"和風＋サイバーパンクのダークなエレクトロ","3:12","¥3,630","K'z Art Storage","般若・鬼・ゴシックのタグの暗い和サイバー。ゲームの赤黒の色とそのまま合う。長さもある",""],
+   [1412098,"【緊迫】サイバー×和風のBGM【壮大】","1:21","¥2,420","TrickSTAR MUSIC","ネオン・近未来・侍忍者。<b>0:00〜1:14 でループ</b>と書いてある。重厚で緊張感","短い(ループ前提)"],
+   [822757,"ダークでクールな和風ダブEDM","3:15","¥3,630","owaissa27","尺八・和太鼓・三味線＋シンセのダークな和風EDM(平家物語風)。和の比重が多め",""],
+   [849928,"クールで近未来的EDM 和風ダブステップ","2:15","¥3,630","コドモサイズ クリエイション","和楽器ほぼ全部＋ダブステップ、疾走・バトル・サイバー。似た曲(939084 / 943534)も同じ作者","明るめかもしれない"],
+ ]},
+ { id:"train", name:"列車ステージ(疾走)", decided:1191122, now:"maou_loop_bgm_neorock34",
+   aim:"トンネルを流れる列車の上。スピード感がいちばん大事 → ドラムンベース・速いロック。",
+   list:[
+   [1191122,"激しい和風ロック・ドラムンベース","2:48","¥3,630","Kiaibeats","ディストーションギター＋琴・尺八の和風 DnB。侍・忍者の戦闘向け。<a href='https://audiostock.jp/audio/1182844' target='_blank'>トランス版</a>もある",""],
+   [140205,"バトルシーン向け和風ドラムンベース","2:56","¥3,630","Kurippertronixxx","尺八＋シンセの和風 DnB。疾走・ホラー・不気味のタグもあり、明るくなりすぎない",""],
+   [1422201,"サイバーパンクなボス戦闘・バトル","3:16","¥3,630","Hiraoka Kotaro","重い低音から軽快なドラムで盛り上がるサイバーな DnB。和は無いが疾走感はある","和の要素は無い"],
+   [1572206,"疾走感、かっこいい和風ドラムンベース","1:35","¥3,630","コトナガ","和太鼓・三味線のキレのある DnB。勢いは一番","<span class='warn'>掛け声(よーお！ハッ！)が入る</span>。ループすると気になるかも"],
+   [1671359,"紅蓮に咲く激情和風モダンラウドロック","3:53","¥3,630","IKUTO","BPM198 の和ロック。とにかく速くて熱い。歌ものの曲のオフボーカル版","メロディが強いので戦闘の音と競るかも"],
+ ]},
+ { id:"boss", name:"ボス(Kingmech・巨大メカ)", decided:152401, now:"maou_loop_bgm_neorock30(Boss)",
+   aim:"今のボスはこれだけ(海賊は使わない)。機械の巨体・ミサイルの雨。冷たい機械感と重さ、最後に向けた盛り上がり。",
+   list:[
+   [1692771,"敵機襲来のサイバーパンク・ループ","2:06","¥3,630","Jille.","無機質な敵機が淡々と迫る重いサイバーパンク(ギター＋シンセ)。メカ・アンドロイド・ボスのタグ。<b>ループ仕様</b>",""],
+   [1691344,"疾走感のあるボス戦・最終戦ドラムンベース","1:52","¥3,630","221","ボス戦・ラストバトル向けの DnB。<b>ループ対応可</b>。クライマックス感","40秒〜「ah」のコーラス"],
+   [1581305,"サイバーパンク・バトル・重低音・和風","1:53","¥3,630","Chirop","ステージ1の候補と同じ。機械・ロボティックのタグもあり、ステージ1を別の曲にするならここ",""],
+   [152401,"和楽器を使ったインダストリアル・メタル","2:16","¥3,630","Kurippertronixxx","インダストリアル(機械)＋三味線・尺八。メカ × 忍者の両方",""],
+ ]},
+ { id:"tutorial", name:"チュートリアル", decided:849928, now:"maou_loop_bgm_cyber17",
+   aim:"操作を覚えるステージ。",
+   list:[
+   [849928,"クールで近未来的EDM 和風ダブステップ","2:15","¥3,630","コドモサイズ クリエイション","和楽器ほぼ全部＋ダブステップ、疾走・バトル・サイバー(ステージ1の候補から移した)","明るめ"],
+ ]},
+ { id:"result", name:"リザルト", decided:174765, now:"maou_loop_bgm_cyber03",
+   aim:"ランクの紋章・筆のアイコンが出る画面。かっこよく、少し落ち着く。",
+   list:[
+   [174765,"対戦ゲーム向けのサイバー和風EDM","2:27","¥3,630","ユアプロ！","説明に「<b>リザルト画面などに最適</b>」。三味線＋攻撃的なダンスビート",""],
+   [1009732,"疾走感のある夜の和風ドラムンベース","2:15","¥3,630","漉餡","夜・切ない・幻想的。勝ったあとの余韻に。同じ作者の 1009629 は厳かに始まる版",""],
+   [1094620,"サイバーな近未来。日本的都会。","2:10","¥3,630","table_1","琴＋シンセのテクノポップ。軽く爽やかなので、重い戦闘のあとに抜ける","明るい"],
+ ]},
+ { id:"gameover", name:"ゲームオーバー", decided:832333, now:"maou_bgm_piano22",
+   aim:"死亡演出(彼岸花・赤い筆の「死」)のあと。短いジングルか、暗い静かな曲。",
+   list:[
+   [832333,"ゲームオーバー、不正解、和風、琴、尺八","0:10","¥2,420","Sheep Dog Studio","琴・和太鼓・尺八の和風ゲームオーバーのジングル。死・ホラーのタグ","10秒のジングル(ループしない)"],
+   [814675,"琴メイン哀愁、ゲームオーバー和風ジングル","0:10","¥3,630","悠ぺぇ","琴の哀愁のジングル","懐かしい寄りで、暗さは弱い"],
+   [1068157,"【尺八生演奏】霊界への入り口","4:24","¥2,420","Kao","生の尺八の奇怪なアンビエント。ジングルのあとに流し続けるなら","ホラー寄り"],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("bgm_picks", {});
+for (const s of SCENES) if (s.decided && !s.list.some(([no]) => picks[s.id + ":" + no])) for (const d of [s.decided, s.decided2].filter(Boolean)) picks[s.id + ":" + d] = s.list.find(([no]) => no === d)[1];
+
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const s of SCENES){
+    const a = document.createElement("a"); a.href = "#" + s.id; a.textContent = s.name + (s.pending ? " ?" : ""); nav.append(a);
+    const sec = document.createElement("section"); sec.id = s.id;
+    sec.innerHTML = `<h2>${s.name}${s.decided ? " <span class=\"tag ok\">決定</span>" : s.pending ? " <span class=\"tag\">悩み中</span>" : ""}</h2><div class="now">今: ${s.now}</div><div class="aim">${s.aim}</div>${s.aim2 ? `<div class="aim">${s.aim2}</div>` : ""}`;
+    s.list.forEach(([no, title, len, price, by, why, warn], i) => {
+      const key = s.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        <span class="meta">No.${no} ／ ${len} ／ ${price} ／ ${by}</span>
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="why">${why}${warn ? `<br><span class="warn">※ ${warn}</span>` : ""}</div>
+        <button class="load">▶ 試聴プレイヤーを出す</button>`;
+      c.querySelector(".load").onclick = e => {
+        const f = document.createElement("iframe");
+        f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no";
+        e.target.replaceWith(f);
+      };
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("bgm_picks", picks); summary();
+      };
+      sec.append(c);
+    });
+    list.append(sec);
+  }
+  summary();
+}
+function summary(){
+  const out = SCENES.map(s => {
+    const p = s.list.filter(([no]) => picks[s.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${s.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

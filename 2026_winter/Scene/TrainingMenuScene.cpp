@@ -4,6 +4,7 @@
 #include "SceneMain.h"
 #include "Main/Input.h"
 #include "Main/Game.h"
+#include "Main/System.h"
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -19,7 +20,7 @@ namespace
 
 	const char* const kItemNames[] =
 	{
-		"敵の種類", "敵の数", "敵の動き", "敵のHP", "敵の欠損", "自分のHP", "ゲージ",
+		"敵の種類", "敵の数", "敵の動き", "敵のHP", "敵の欠損", "敵の油断", "自分のHP", "ゲージ",
 		"トレーニング終了",
 	};
 	//選択肢(TrainingManager::Settings の番号の順)//項目名と重ならないように4文字まで
@@ -30,6 +31,7 @@ namespace
 		{ "立つだけ", "ガード", "攻撃する", "通常" },
 		{ "通常", "無限" },
 		{ "通常", "必ず欠損", "欠損なし" },
+		{ "OFF", "ON" },
 		{ "無限", "通常" },
 		{ "無限", "通常" },
 	};
@@ -40,6 +42,7 @@ namespace
 		"",//敵の動きは選んでいる値ごとに変える(kAiHelps)
 		"無限にすると倒れないので、長いコンボを試せる。",
 		"通常は技ごとの確率で腕が取れる。必ず欠損は攻撃が通るとすぐ取れる(確殺の練習)。ボスは対象外。",
+		"ONにすると敵はこちらに気付いていないので、暗殺の練習ができる。攻撃を当てると気付く。ボスは対象外。",
 		"無限なら敵の攻撃を受けても減らない。",
 		"無限ならスキルと必殺技がいつでも使える。",
 		"トレーニングをやめて、ステージセレクトに戻る。",
@@ -64,6 +67,7 @@ TrainingMenuScene::TrainingMenuScene(SceneController& controller, std::shared_pt
 
 	if (m_training) m_settings = m_training->GetSettings();
 	m_ui.Init();
+	System::GetInstance().GetSoundManager().PlaySE("PauseOpen");
 	m_ui.SetTitle("トレーニング");
 	//値の枠は全部の選択肢でいちばん長い文字に合わせる
 	std::string widest;
@@ -93,6 +97,7 @@ int* TrainingMenuScene::ValueOf(TrainingManager::Settings& settings, MenuItem it
 	case MenuItem::EnemyAi: return &settings.enemyAi;
 	case MenuItem::EnemyHp: return &settings.enemyHp;
 	case MenuItem::PartBreak: return &settings.partBreak;
+	case MenuItem::EnemyUnaware: return &settings.enemyUnaware;
 	case MenuItem::PlayerHp: return &settings.playerHp;
 	case MenuItem::Gauge: return &settings.gauge;
 	default: return nullptr;
@@ -222,6 +227,7 @@ void TrainingMenuScene::NormalUpdate()
 
 void TrainingMenuScene::Close()
 {
+	System::GetInstance().GetSoundManager().PlaySE("PauseClose");
 	//変わっていたら暗くして作り直す
 	if (m_training && !(m_settings == m_training->GetSettings()))
 	{

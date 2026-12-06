@@ -168,7 +168,11 @@ void SkillButtonUI::Update()
 	m_rate = (std::min)(1.0f, static_cast<float>(skill) / cost);
 
 	//1回分たまった瞬間
-	if (m_lastSkill < cost && skill >= cost) m_readyFlash = 1.0f;
+	if (m_lastSkill < cost && skill >= cost)
+	{
+		m_readyFlash = 1.0f;
+		System::GetInstance().GetSoundManager().PlaySE("GaugeFull");
+	}
 	m_lastSkill = skill;
 	m_readyFlash = (std::max)(0.0f, m_readyFlash - kReadyFlashDecay);
 

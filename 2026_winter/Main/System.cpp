@@ -77,6 +77,8 @@ namespace
 	//斬ったときの風
 	const std::string kHitWindEffectPath = "data/Effect/Hit/HitWind.efk";
 	const std::string kSkillHitEffectPath = "data/Effect/Hit/SkillHit.efk";
+	//プレイヤーの被弾(白い閃光＋破片)
+	const std::string kPlayerDamageEffectPath = "data/Effect/Player/PlayerHit.efk";
 	//地上からのジャンプ
 	const std::string kJumpKickEffectPath = "data/Effect/Move/JumpKick.efk";
 	//上昇攻撃の踏み切り
@@ -174,6 +176,7 @@ void System::LoadCommon()
 	m_asyncHandles[AsyncData::GuardBreakShardsEffect] = LoadEffekseerEffect(kGuardBreakShardsEffectPath.c_str());
 	m_asyncHandles[AsyncData::HitWindEffect] = LoadEffekseerEffect(kHitWindEffectPath.c_str());
 	m_asyncHandles[AsyncData::SkillHitEffect] = LoadEffekseerEffect(kSkillHitEffectPath.c_str());
+	m_asyncHandles[AsyncData::PlayerDamageEffect] = LoadEffekseerEffect(kPlayerDamageEffectPath.c_str());
 	m_asyncHandles[AsyncData::JumpKickEffect] = LoadEffekseerEffect(kJumpKickEffectPath.c_str());
 	m_asyncHandles[AsyncData::RiseTakeoffEffect] = LoadEffekseerEffect(kRiseTakeoffEffectPath.c_str());
 	m_asyncHandles[AsyncData::DashStartEffect] = LoadEffekseerEffect(kDashStartEffectPath.c_str());
@@ -424,6 +427,7 @@ void System::Terminate()
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::GuardBreakShardsEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::HitWindEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::SkillHitEffect]);
+	DeleteEffekseerEffect(m_asyncHandles[AsyncData::PlayerDamageEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::JumpKickEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::RiseTakeoffEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::DashStartEffect]);

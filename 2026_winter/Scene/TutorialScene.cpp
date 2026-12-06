@@ -3,6 +3,7 @@
 #include "DxLib.h"
 #include "Main/Input.h"
 #include "Main/Game.h"
+#include "Main/System.h"
 #include "DataLoader/DataManager.h"
 #include "UI/Menu/TutorialUI.h"
 #include <cassert>
@@ -95,6 +96,7 @@ void TutorialScene::NormalUpdate()
 	}
 	if (input.IsTriggered("B"))
 	{
+		System::GetInstance().GetSoundManager().PlaySE("Cancel");
 		StartFadeOut();
 	}
 }
@@ -118,6 +120,7 @@ void TutorialScene::ChangePage(int next, int dir)
 		}
 	}
 	m_pageIndex = next;
+	System::GetInstance().GetSoundManager().PlaySE("PageTurn");
 	//動画は頭からループ
 	for (const auto& media : m_pages[m_pageIndex].media)
 	{

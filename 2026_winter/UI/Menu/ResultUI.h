@@ -32,6 +32,8 @@ private:
 	void DrawGuide();
 	//ランクの紋章の画像を読む
 	static int LoadEmblem(int rank);
+	//演出のフレームに合わせてSEを鳴らす(飛ばしたときは鳴らさない)
+	void PlayTimedSe(int prevFrame);
 
 	//項目のアイコン(出るときに大きく出て縮む)
 	void DrawIcon(float cx, float cy, int handle, int start);

@@ -34,6 +34,14 @@ namespace
     constexpr float kHealSEVolumeRate = 1.5f;
     constexpr float kGuardSEVolumeRate = 1.5f;
 
+    //UIのSEの音量倍率
+    constexpr float kMenuSEVolumeRate = 1.0f;
+    constexpr float kTitleSEVolumeRate = 1.5f;
+    constexpr float kTitleFireSEVolumeRate = 0.6f;
+    constexpr float kTitleWindSEVolumeRate = 0.5f;
+    constexpr float kResultSEVolumeRate = 1.2f;
+    constexpr float kRankSEVolumeRate = 1.5f;
+
     //SE音量倍率(マスター音量に対する倍率。バランス調整はここを変更する)
     constexpr float kCameraSyatterSEVolumeRate = 1.5f;
     constexpr float kMascotHitSEVolumeRate = 1.5f;
@@ -57,26 +65,28 @@ namespace
 
 void SoundManager::Init()
 {
-	//BGM(魔王魂。ファイル名は配布のまま)。メモリに展開せずファイルから流す
+	//BGM(as_〜=audiostock、maou_〜=魔王魂)。メモリに展開せずファイルから流す
 	struct BgmEntry
 	{
 		const char* name;
 		const char* file;
 		float rate;
+		bool isLoop;
 	};
 	const BgmEntry bgms[] = {
-		{ "Title", "maou_loop_bgm_ethnic26.mp3", kTitleBGMVolumeRate },
-		{ "StageSelect", "maou_bgm_neorock47.mp3", kStageSelectBGMVolumeRate },
-		{ "Stage_Cyber", "maou_loop_bgm_cyber06.mp3", kStageBGMVolumeRate },
-		{ "Stage_Train", "maou_loop_bgm_neorock34.mp3", kStageBGMVolumeRate },
-		{ "Stage_Tutorial", "maou_loop_bgm_cyber17.mp3", kStageBGMVolumeRate },
-		{ "Stage_Demo", "maou_bgm_neorock50.mp3", kStageBGMVolumeRate },
-		{ "Stage_Test", "maou_loop_bgm_cyber39.mp3", kStageBGMVolumeRate },
-		{ "Stage_Training", "maou_loop_bgm_cyber34.mp3", kStageBGMVolumeRate },
-		{ "Boss", "maou_loop_bgm_neorock30.mp3", kBossBGMVolumeRate },
-		{ "GameOver", "maou_bgm_piano22.mp3", kGameOverBGMVolumeRate },
-		{ "Result", "maou_loop_bgm_cyber03.mp3", kResultBGMVolumeRate },
-		{ "SadPiano", "maou_bgm_piano12.mp3", kGameOverBGMVolumeRate },//使う場面は未定
+		{ "Title", "as_title_piano_1083450.ogg", kTitleBGMVolumeRate, true },//ロゴを斬るまで
+		{ "TitleAfter", "as_title_taiko_1285588.ogg", kTitleBGMVolumeRate, true },//斬った後
+		{ "StageSelect", "as_select_1134207.ogg", kStageSelectBGMVolumeRate, true },
+		{ "Stage_Cyber", "as_stage_cyber_1572206.ogg", kStageBGMVolumeRate, true },
+		{ "Stage_Train", "as_stage_train_1191122.ogg", kStageBGMVolumeRate, true },
+		{ "Stage_Tutorial", "as_stage_tutorial_849928.ogg", kStageBGMVolumeRate, true },
+		{ "Stage_Demo", "maou_bgm_neorock50.mp3", kStageBGMVolumeRate, true },
+		{ "Stage_Test", "maou_loop_bgm_cyber39.mp3", kStageBGMVolumeRate, true },
+		{ "Stage_Training", "as_select_1134207.ogg", kStageBGMVolumeRate, true },
+		{ "Boss", "as_boss_kingmech_152401.ogg", kBossBGMVolumeRate, true },
+		{ "GameOver", "as_gameover_832333.ogg", kGameOverBGMVolumeRate, false },//ジングル
+		{ "Result", "as_result_174765.ogg", kResultBGMVolumeRate, true },
+		{ "SadPiano", "maou_bgm_piano12.mp3", kGameOverBGMVolumeRate, true },//使う場面は未定
 	};
 	SetCreateSoundDataType(DX_SOUNDDATATYPE_FILE);
 	for (const auto& bgm : bgms)
@@ -86,6 +96,7 @@ void SoundManager::Init()
 		m_sounds[bgm.name] = handle;
 		m_soundVolumes[bgm.name] = static_cast<int>(m_masterVolume * bgm.rate);
 		m_bgmRates[bgm.name] = bgm.rate;
+		m_bgmLoops[bgm.name] = bgm.isLoop;
 		if (handle >= 0) ChangeVolumeSoundMem(m_soundVolumes[bgm.name], handle);
 	}
 	SetCreateSoundDataType(DX_SOUNDDATATYPE_MEMNOPRESS);
@@ -124,6 +135,39 @@ void SoundManager::Init()
 		m_sounds[se.name] = LoadSoundMem(path.c_str(), kSEBufferNum);//無ければ-1(鳴らさないだけ)
 		m_seVolumes[se.name] = static_cast<int>(m_masterVolume2 * se.rate);
 	}
+
+	//SEの読み込み(UI)。tools/SePrep/PrepUiSe.sh で作る
+	const SeEntry uiSes[] = {
+		{ "Cursor", "Cursor.wav", kMenuSEVolumeRate },//カーソル移動
+		{ "Decide", "Decide.wav", kMenuSEVolumeRate },//決定
+		{ "Cancel", "Cancel.wav", kMenuSEVolumeRate },//戻る
+		{ "PauseOpen", "PauseOpen.wav", kMenuSEVolumeRate },
+		{ "PauseClose", "PauseClose.wav", kMenuSEVolumeRate },
+		{ "ValueChange", "ValueChange.wav", kMenuSEVolumeRate },//値を左右で変える
+		{ "Buzzer", "Buzzer.wav", kMenuSEVolumeRate },//選べない
+		{ "ImageSwitch", "ImageSwitch.wav", kMenuSEVolumeRate },//ステージセレクトの画像
+		{ "PageTurn", "PageTurn.wav", kMenuSEVolumeRate },//チュートリアル
+		{ "GaugeFull", "GaugeFull.wav", kMenuSEVolumeRate },//スキル・必殺技がたまった
+		{ "TitleSlash", "TitleSlash.wav", kTitleSEVolumeRate },//ロゴを斬る
+		{ "TitlePress", "TitlePress.wav", kTitleSEVolumeRate },
+		{ "ResultBrush", "ResultBrush.wav", kResultSEVolumeRate },//総合が出る
+		{ "ResultWrite", "ResultWrite.wav", kResultSEVolumeRate },//項目が出る
+		{ "ResultCount", "ResultCount.wav", kResultSEVolumeRate },//数字が止まる
+		{ "RankDrum", "RankDrum.wav", kRankSEVolumeRate },//ランクの紋章
+		{ "RankS", "RankS.wav", kRankSEVolumeRate },//S以上で重ねる
+		{ "GameOver", "GameOver.wav", kMenuSEVolumeRate },
+	};
+	for (const auto& se : uiSes)
+	{
+		const std::string path = std::string("data/Sound/SE/UI/") + se.file;
+		m_sounds[se.name] = LoadSoundMem(path.c_str(), kSEBufferNum);//無ければ-1(鳴らさないだけ)
+		m_seVolumes[se.name] = static_cast<int>(m_masterVolume2 * se.rate);
+	}
+	//焚き火・風は長いので1つだけ
+	m_sounds["TitleFire"] = LoadSoundMem("data/Sound/SE/UI/TitleFire.wav", 1);
+	m_seVolumes["TitleFire"] = static_cast<int>(m_masterVolume2 * kTitleFireSEVolumeRate);
+	m_sounds["TitleWind"] = LoadSoundMem("data/Sound/SE/UI/TitleWind.wav", 1);
+	m_seVolumes["TitleWind"] = static_cast<int>(m_masterVolume2 * kTitleWindSEVolumeRate);
 
 	//SEの読み込み(システム)
 	m_sounds["CameraSyatterSE"] = LoadSoundMem("data/Sound/SE/System/CameraSyatterSE.mp3");
@@ -204,7 +248,14 @@ void SoundManager::PlayBgm(const std::string& name)
     //フェードアウト中の同じ曲は、フェードをやめて鳴らし直す
     std::erase_if(m_seFades, [this](const SeFade& f) { return f.handle == m_currentBgm; });
     ChangeVolumeSoundMem(ApplyMute(CalcBgmVolume(name)), m_currentBgm);
-    PlaySoundMem(m_currentBgm, DX_PLAYTYPE_LOOP);
+    if (m_bgmLoops[name])
+    {
+        PlaySoundMem(m_currentBgm, DX_PLAYTYPE_LOOP);
+    }
+    else
+    {
+        PlaySoundMem(m_currentBgm, DX_PLAYTYPE_BACK);
+    }
 }
 
 void SoundManager::ChangeBgm(const std::string& name, int fadeFrames)

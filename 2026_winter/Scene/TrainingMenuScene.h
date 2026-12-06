@@ -34,6 +34,7 @@ private:
 		EnemyAi,//敵の動き
 		EnemyHp,//敵のHP
 		PartBreak,//部位破壊
+		EnemyUnaware,//敵の油断
 		PlayerHp,//自分のHP
 		Gauge,//スキル・必殺技
 		Quit,//トレーニングをやめる

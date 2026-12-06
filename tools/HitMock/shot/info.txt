@@ -1,0 +1,1 @@
+pre=10 post=26 cols=6 hitLen=25.0

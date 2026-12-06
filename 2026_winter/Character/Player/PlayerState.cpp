@@ -14,6 +14,7 @@ namespace
 	//constexpr float kWallCheckDistance = 50.0f;//壁判定の距離//壁キック時ちょうどよかった
 	constexpr float kWallCheckDistance = 120.0f;//壁判定の距離//壁走り時
 	constexpr float kWallSideCheckDistance = 80.0f;//左右の壁判定の距離//正面より短め
+	constexpr float kOppositeWallDot = -0.7f;//蹴った壁の法線との内積がこれ以下なら向かいの壁
 	constexpr float kWallThreshold = 0.5f;//壁判定の法線のY成分の閾値//Yが大きいものは床か天井なので、壁扱いしない
 }
 
@@ -104,7 +105,7 @@ void PlayerState::UpdateMoveVel(const Vector3& targetVel, float accel)
 	player->m_rb.m_vel = player->m_rb.m_moveVel;
 }
 
-bool PlayerState::CheckWall()
+bool PlayerState::CheckWall(bool isOppositeOnly)
 {
 	auto player = m_owner.lock();
 	if (!player) return false;
@@ -140,6 +141,12 @@ bool PlayerState::CheckWall()
 
 		//壁キックした壁と同じ壁に当たった場合は、壁キックできないようにする
 		if (player->m_lastKickWallNormal.Dot(Vector3::FromDxLibVector(hit.Normal)) > 0.9f)//数字は適当
+		{
+			continue;
+		}
+
+		//蹴った壁と向かい合っていない壁(奥の壁など)は無視する
+		if (isOppositeOnly && player->m_lastKickWallNormal.Dot(Vector3::FromDxLibVector(hit.Normal)) > kOppositeWallDot)
 		{
 			continue;
 		}

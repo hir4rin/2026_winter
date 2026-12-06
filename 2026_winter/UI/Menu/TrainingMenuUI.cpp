@@ -1,5 +1,6 @@
 ﻿#include "TrainingMenuUI.h"
 #include "DxLib.h"
+#include "Main/System.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -63,6 +64,7 @@ void TrainingMenuUI::StartValueChange(int row, int dir)
 	m_changeRow = row;
 	m_changeDir = dir;
 	m_changeFrame = 0;
+	System::GetInstance().GetSoundManager().PlaySE("ValueChange");
 }
 
 void TrainingMenuUI::DrawDescription()

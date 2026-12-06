@@ -3353,6 +3353,9 @@
 - 確認: Debug で `-tutorial=Ult`・`-tutorial=LookNext` を開いて撮り、説明文の中の LT・RT がほかのボタンと同じ大きさで読めることを見た。黒い縁は暗い背景だと見えない(A・B も同じ)。
 - 列車ステージの終わりの演出(`EndingUI::DrawSkip`)の Y を、輪の内側にぴったり入る大きさにした。Y.png は 64px のうち丸が 26px で周りが余白なので、その割合(`kButtonYContentRate`)で割って描く大きさを出す。`-bench=3000 -stage=2 -ending` で撮って確認した。
 - 「長押しでスキップ」が右端で切れていたので、文字の右端を `kSkipRightX`(1240)に合わせ、Y の位置は文字の幅から決めるようにした。
+- (12/04)大きくした Y ががびがびだった(32px のドット絵の Y.png を約1.5倍にニアレストで描いていた)。`data/UI/button/Y_hd.png`(128px、A.png を上下反転して字を Arial Bold の Y に描き替え)と、
+  それを描く大きさ(丸38px)にきれいに縮めた `Y_skip.png`(50px)を作り、`EndingUI` は `Y_skip.png` をほぼ等倍・バイリニアで描く(`kButtonYContentRate` = 97/128)。作り直しは `../tools/ButtonIconGen/MakeButtonY.ps1`。
+  ほかの所(暗殺・確殺UIなど)の `Y.png` はそのまま。Debug・Release をビルドし、`-bench -stage=2 -ending` で撮ってなめらかなのを確認した。
 
 ### 2026-12-04 ステージセレクトの詳細を「画像を敷いて文字を重ねる」形にした(モックの C 案)
 - 案は `../tools/StageSelectMock/stage_select_mock.html` の C。右のパネルを 460,117〜1210,623(左の一覧と同じ高さ)に広げ、ステージの画像を全面に敷いて、下・左・上を暗くし、名前(32px)・説明・備考を重ねる。
@@ -3391,6 +3394,8 @@
 - (12/04)5曲を入れた: タイトル・ステージセレクト・ステージ1・ボス・リザルト。**残りの7曲(列車・チュートリアル・デモ・テスト・トレーニング・ゲームオーバー・piano12)はまだ**(1日5曲まで)。
   一時ログで、タイトルとステージ1の曲が読めて再生中になる(長さ127秒・79秒)ことを確認した。耳での確認・ボス・リザルト・フェードはまだ。
   **Debug の exe はこのとき DxLib_Init で失敗して起動しなかった**(Log.txt は2行だけ。変更前の Release は動いた。今回の変更は DxLib_Init より後なので別の原因)。
+- (12/04 家)さらに5曲を入れた: 列車・チュートリアル・トレーニング・ゲームオーバー・デモ(ユーザーがログインしてブラウザで落とした。curl ではログインなしの上限で HTML が返った)。ffprobe で全部 mp3 として読めた(128・137・98・117・162秒)。
+  **残りはテスト(cyber39)と piano12 の2曲**。ゲームで鳴らしての確認はまだ。
 
 ### 2026-12-04 プレイヤーのSE(audiostock)
 - 候補の一覧は `tools/AudiostockSearch/player_se_list.md`。ユーザーが選んで自分でダウンロードした WAV(`Downloads\audiostock_<id>.wav`)を
@@ -3419,3 +3424,63 @@
   - **直す所1**: `PauseScene::NormalUpdate` は自分で `input.Update()` するが、`m_isInputBlocked` が SceneMain が立てたまま残るので、**演出中に開くとポーズの操作ができず出られない**。ポーズを開くときにフラグを下ろす(閉じれば次のフレームで SceneMain が立て直す)。
   - **直す所2**: ポーズを開くとき今のカメラの `Exit()` を呼んで `SetPhotoCamera()` している(SceneMain.cpp の Start の所)。`BossFinisherCamera::Exit` は空なので大丈夫。ほかの演出カメラ(登場演出・列車のエンディング・チュートリアルの締め)の Exit はまだ見ていない。
   - そのほか: 開いた時点で鳴っている SE は最後まで鳴る(ふだんのポーズと同じ)。演出中にフォトモード・ステージ編集にも入れるようになる(演出は止まったままカメラだけ動く)。
+
+### 2026-12-04 ステージセレクトからテスト・デモを外した
+- `StageSelectScene.cpp` 先頭の `kSelectStages`(列車・ステージ1・チュートリアル・トレーニング)だけを出す。`s_cursor` はこの並びの番号、`GetCursorStage()` で StageType にする。
+- `StageType` の enum・`kStageInfos`・`-stage=番号`・画像 `stage番号.jpg`・自己ベストの番号は今まで通り(テスト・デモのデータも残っている)。
+- Debug(x64)でビルドは通った。Release は exe が起動中でリンクできなかった。ゲームでの確認はまだ。
+
+### 2026-12-05 BGM を audiostock の曲に入れ替えた
+- 選んだ経緯は `../tools/AudiostockSearch/bgm_candidates.html`。ダウンロードした WAV(`Downloads/audiostock_番号.wav`)を ffmpeg で ogg(`-q:a 6`)にして `data/Sound/BGM/as_場面_番号.ogg` に置いた。WAV の元は git に入れていない。
+- `SoundManager::Init` の表: Title=1083450(ピアノ)/ TitleAfter=1285588(和太鼓)/ StageSelect・Stage_Training=1134207 / Stage_Cyber=1572206 / Stage_Train=1191122 / Stage_Tutorial=849928 / Boss=152401 / Result=174765 / GameOver=832333。Stage_Demo・Stage_Test・SadPiano は魔王魂のまま。
+- `BgmEntry::isLoop`(`m_bgmLoops`)を足した。GameOver(10秒のジングル)だけ false で、1回だけ流れる。
+- タイトル: ロゴを斬った瞬間(`kImpactFrame`)に `StopBgm`、20F の無音のあと(`kAfterBgmFrame`)に `TitleAfter`。A で演出を飛ばしたときも `TitleAfter` にする。ピアノが流れるのはフェードインからロゴを斬るまでの約1.5秒だけ。
+- Debug・Release(x64)のビルドは通った。**音は聞いていない(ゲームで鳴るか・音量のバランス・ループのつなぎ目の確認はまだ)**。
+
+### 2026-12-05 血殺の一撃に当たった敵は死ぬ
+- `AttackData::isKessatsu`。`AttackCol` が `OnDamage` を呼ぶ前に `IsKessatsuHit`(必殺技の判定・スキル血殺の一撃。前から血殺を始めていた条件と同じ)で入れる。
+- `EnemyBase::OnDamage`: isKessatsu なら HP を0にして、あとは今までの HP0 の処理(地上はその場で `EnemyDie`、空中・打ち上げは `m_isDieOut` で着地したら死ぬ)。ガード中でも通す。
+- ボス(R0 / R1 / Kingmech)は `OnDamage` を自分で持っているので対象外(一撃では死なない)。
+- Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**。
+
+### 2026-12-05 UI の SE(audiostock)を鳴らすようにした
+- 決めた19件は `../tools/AudiostockSearch/ui_se_list.md` の先頭。19件とも落として `data/Sound/SE/UI/` に置いた(MP3 で落ちたので、スクリプトは WAV が無ければ MP3 を読む)。
+- 落としたら `bash ../tools/SePrep/PrepUiSe.sh`(Downloads の `audiostock_番号.wav` → `data/Sound/SE/UI/名前.wav`。無音を切る・ピーク -1dB。長い物は切る: TitlePress 3秒・ResultBrush 最初の1.2秒・TitleFire 40秒モノラル)。
+- `SoundManager::Init` の `uiSes`(フォルダ `data/Sound/SE/UI/`、音量は .cpp 先頭の `kMenuSEVolumeRate` など)。焚き火(TitleFire)だけ長いのでバッファ1。
+- 鳴らす所:
+  - `MenuUI::SetCursor`(カーソルが変わったら Cursor。画像モード=ステージセレクトは ImageSwitch。`m_frame` が0の間=開いた直後は鳴らさない)・`MenuUI::StartDecide`(Decide)・`TrainingMenuUI::StartValueChange`(ValueChange)。ステージセレクト・ポーズ・トレーニング・カメラ設定は全部これ。
+  - Cancel: ステージセレクトの B・カメラ設定の B/Start・チュートリアルの B。PauseOpen/PauseClose: ポーズ(コンストラクタ / `Decide` の ReturnGame)・トレーニングメニュー(Init / `Close`)。
+  - PageTurn: `TutorialScene::ChangePage`(開いたときも)。
+  - タイトル: TitleFire と TitleWind(風、audiostock 54870。音のある 0.5〜14秒を切って継ぎ目をフェード、13.5秒。音量 `kTitleWindSEVolumeRate` 0.5)をループ(デストラクタで止める)、`kSlashFrame` で TitleSlash、PRESS の後の A で TitlePress。スキップしたときは斬る音は鳴らない。
+  - リザルト: `ResultUI::PlayTimedSe`(1フレームずつ進んだときだけ。Skip で飛んだ分は鳴らさない)。5項目が出る=ResultWrite、総合=ResultBrush、数字が止まる(技・殺・時・総合)=ResultCount、ハンコ(`kStampStart + kStampLen*4/5`)=RankDrum、S以上は RankS も。
+  - ゲームオーバー: コンストラクタで GameOver(BGM と重なる)。
+  - GaugeFull: スキル1回分たまった瞬間(`SkillButtonUI`)・必殺技が満タンになった瞬間(`PlayerHUD::m_lastUlt`)。
+  - Buzzer: `Player::CanSkillAttack(true)` でゲージが足りないとき(LB+X/Y を押したとき)。
+- Debug・Release(x64)のビルドは通った。**ゲームで鳴らしての確認はまだ**(音量・タイトルの斬る音のタイミング)。
+
+### 2026-12-05 プレイヤーの被弾エフェクト(白い閃光＋破片・カメラの揺れ・赤い縁)
+- モック(`../tools/HitMock/`)で C ＋カメラの揺れ＋縁を赤く(当たった方向ではなく画面の縁全体)に決めた。
+- `Player::OnDamage` のダメージが通った所(無敵時間でないとき・死亡の判定の前)で:
+  - `EffectManager::Play(AsyncData::PlayerDamageEffect, 足元+100, 0, 20)`。エフェクトは `data/Effect/Player/PlayerHit.efk`(1/20で作成。白い光の芯・十字の筋2本・白い破片が飛ぶ、約20F)。テクスチャは同じフォルダの `Texture/`(HitGlow / HitStreak / HitShard)。元データは `../EffectTools/PlayerHit/PlayerHit_v1/`、破片の画像は `gen_shard.ps1`。System の LoadCommon で読む。
+  - `CameraManager::StartCameraShake(kCameraShakePower 9, kCameraShakeTime 10)`(`Player.cpp` 先頭。使われていなかった定数を流用した)。
+- 赤い縁 `UI/Effect/DamageEdgeUI.h/.cpp`(UIBase 継承、Front、vcxproj/filters と `UIManager::InGameInit`(LowHpInkUI の後・画面の血と HUD の前)に登録): `Player::GetDamageTakenCount()` が増えたら 3F で濃くなり 47F で消える。画像は `data/UI/HUD/damage_edge.png`(640x360 を画面いっぱいに引き伸ばす。中心は透明、縁ほど暗い赤)。作り直しは `../tools/HitMock/MakeDamageEdge.ps1`(**PowerShell は変数名の大文字小文字を区別しない**ので `$W` と `$w` は同じ変数になる。最初これで画像が空になった)。
+- 確認: Debug・Release(x64)のビルドは通った。一時コードで90Fごとに被弾させてステージ1で撮った(閃光・破片・揺れ・赤い縁。`../tools/HitMock/game/game_hit_2f.png`・`game_hit_24f.png`。一時コードは消した)。**実際に敵の攻撃を受けての確認はまだ**(縁の濃さ・揺れの強さ、ジャスト回避や連続の被弾との重なり)。SE は今もコメントアウトのまま。
+
+### 2026-12-05 タイトルで A を押したときの PRESS A BUTTON の変化
+- 案はモック `../tools/TitlePressMock/` で比べて **A 白く光って抜ける**(メニューの決定 10a と同じ動き)に決めた。
+- `UI/Title/TitlePressUI`: `Decide()` を `TitleScene::NormalUpdate` の決定(SE TitlePress の所)で呼ぶ。16F で 1.22 倍まで大きくなりながら消える(濃さは (1-t)^2)、最初の 6F は強く光る。文字を8方向にずらして加算してにじませ、`data/UI/Menu/glow.png` を横に伸ばして加算で光の帯。画面の暗転(30F)と同時に進む。値は .cpp 先頭。
+- 確認: Debug・Release(x64)のビルドは通った。**ゲームで押して見る確認はまだ**。
+
+### 2026-12-05 起動直後に終わっていた件・一時コード [TEMP_TRAIL] を消した
+- `Application.cpp` で `DxLib_Init()` の行が前の行の `//[TEMP_TRAIL]` のコメントの後ろにつながって1行になり、`{ return false; }` だけが残って起動直後に終了コード -1 で終わっていた(ビルドはエラー・警告なしで通る)。12/04 のコミットの後、今日 Application.cpp を触ったセッションの編集で壊れたらしい(どれかは特定していない)。
+- ダッシュ・ジャンプのエフェクトを撮る一時コード [TEMP_TRAIL] を全部消した: `Player.cpp`(`g_trailCapture`・Update の最初の `-trailtest` / `-dashtest`)、`SceneMain.cpp`(`Log/trail_%03d.png` の保存)、`Application.cpp`(`-dashtest` の二重起動の許可)。`-trailtest` / `-dashtest` はもう使えない。
+- Debug・Release(x64)のビルドは通った。両方 `-bench=180` で起動して正常終了。
+
+### 2026-12-06 トレーニングでもポーズ(カメラ設定・フォトモード)を開けるようにした
+- `SceneMain::NormalUpdate`: トレーニング中は **Start = 設定メニュー(TrainingMenuScene)、View ボタン(入力名 `"="`、キーボードは V)= ポーズ(PauseScene)**。`"="` はそれまでどこからも使われていなかった。
+- フォトモード・ステージ編集中(`isFreeCamera`)は、トレーニングでも Start でポーズを開く(ポーズに戻ってフォトモードを抜けられるように)。
+- Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**。
+- (追記)トレーニングの設定に**「敵の油断」(OFF / ON、最初は OFF)**を足した(敵の欠損の下)。`TrainingManager::Settings::enemyUnaware`、`TrainingMenuScene` の `MenuItem::EnemyUnaware`。
+  - ON なら `TrainingManager::SpawnSlot` で敵を出すたびに `SetIsPlayerFound(false)`(暗殺できる)。**ボス(`IsBoss()`)は対象外**。
+  - 気付くのは攻撃を受けたときだけ(Idle で出すので視界では気付かない)。敵の動きが「攻撃する」「通常」でも、殴るまでは暗殺できる。
+  - Debug・Release(x64)のビルドは通った。**メニューの見た目(9項目)・ゲームでの暗殺の確認はまだ**。

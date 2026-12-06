@@ -284,15 +284,17 @@ void SceneMain::NormalUpdate()
 	//(名前の入力中にPキーでポーズが開いたり、矢印キーでカメラが動いたりしないように)
 	const bool isImGuiTyping = battleMgr->GetStageEditMode() && ImGui::GetIO().WantCaptureKeyboard;
 
-	//トレーニングはStartで設定メニューを積む(ポーズの代わり)
-	if (m_training && input.IsTriggered("Start") && !isImGuiTyping)
+	//トレーニングはStartで設定メニューを積む(フォトモード・ステージ編集中はポーズ)
+	const bool isFreeCamera = battleMgr->GetPhotoMode() || battleMgr->GetStageEditMode();
+	if (m_training && !isFreeCamera && input.IsTriggered("Start") && !isImGuiTyping)
 	{
 		m_controller.PushScene(std::make_shared<TrainingMenuScene>(m_controller, m_training));
 		return;
 	}
 
-	//Startでポーズシーンを積む
-	if (input.IsTriggered("Start") && !isImGuiTyping)
+	//Startでポーズシーンを積む(トレーニングはViewボタン)
+	const bool isPauseTrigger = input.IsTriggered("Start") || (m_training && input.IsTriggered("="));
+	if (isPauseTrigger && !isImGuiTyping)
 	{
 		//フォトモード・ステージ編集中はフリーカメラの位置を保持したままにする
 		if (!battleMgr->GetPhotoMode() && !battleMgr->GetStageEditMode())
@@ -580,18 +582,6 @@ void SceneMain::NormalDraw()
 	Effekseer_Sync3DSetting();
 	DrawEffekseer3D();
 	FrameProfiler::GetInstance().Mark("Draw:Effect");
-	//[TEMP_TRAIL] 確認用
-	{
-		extern int g_trailCapture;
-		if (g_trailCapture > 0 && g_trailCapture <= 70)
-		{
-			char path[64];
-			sprintf_s(path, "Log/trail_%03d.png", g_trailCapture++);
-			int w = 0, h = 0;
-			GetDrawScreenSize(&w, &h);
-			SaveDrawScreenToPNG(0, 0, w, h, path);
-		}
-	}
 
 	
 	m_uiManager->Draw();
@@ -714,3 +704,4 @@ void SceneMain::DrawGrid()
 	endPos = VGet(0.0f, 0.0f, kAxisLength);
 	DrawLine3D(startPos, endPos, kAxisColorZ);
 }
+

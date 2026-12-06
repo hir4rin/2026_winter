@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>タイトル PRESS A BUTTON 押したときの案</title>
+<style>
+  body { margin: 0; background: #111; color: #ddd; font-family: "Yu Gothic UI", sans-serif; font-size: 13px; }
+  #wrap { display: flex; gap: 12px; padding: 10px; }
+  #side { width: 300px; flex: none; }
+  #side button { display: block; width: 100%; margin: 3px 0; padding: 6px 8px; text-align: left; background: #2a2224; color: #ddd; border: 1px solid #444; cursor: pointer; font-size: 13px; }
+  #side button.on { background: #7a1a22; border-color: #d33; color: #fff; }
+  #side .row { display: flex; gap: 4px; margin: 6px 0; }
+  #side .row button { text-align: center; }
+  #side .desc { margin-top: 10px; padding: 8px; background: #1c1c1c; border: 1px solid #333; line-height: 1.6; min-height: 90px; }
+  canvas { background: #000; }
+  #main { width: 1280px; height: 720px; }
+  .hint { color: #888; margin-top: 8px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="side">
+    <div id="list"></div>
+    <div class="row">
+      <button id="press">A を押す (Space)</button>
+    </div>
+    <div class="row">
+      <button id="auto" class="on">自動でくり返す</button>
+      <button id="fade" class="on">暗転あり</button>
+    </div>
+    <div class="row">
+      <button data-speed="1" class="on sp">×1</button>
+      <button data-speed="0.5" class="sp">×1/2</button>
+      <button data-speed="0.25" class="sp">×1/4</button>
+    </div>
+    <div class="desc" id="desc"></div>
+    <div class="hint">押してから画面が暗くなるのはゲームと同じ 30F。<br>#3,8 = 案,押してからのフレームで止まる<br>#all,8 = 全部を並べる</div>
+  </div>
+  <canvas id="main" width="1280" height="720"></canvas>
+</div>
+<script>
+const BG_SRC = "__BG__";
+const W = 1280, H = 720;
+const TEXT = "PRESS  A  BUTTON";
+const CX = 530, CY = 660;
+const FONT = "600 22px 'Yu Mincho', 'YuMincho', '游明朝', serif";
+const SPACE = 8;
+const TEXT_COLOR = "rgb(225,222,218)";
+const RED = [190, 24, 32];
+const FADE_FRAME = 30;
+
+const bg = new Image();
+bg.src = BG_SRC;
+
+// 乱数(案ごとに同じ形になるように)
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const easeOut = t => 1 - (1 - t) * (1 - t);
+const easeOut3 = t => 1 - Math.pow(1 - t, 3);
+
+// 文字の位置
+let layout = null;
+function getLayout(ctx) {
+  if (layout) return layout;
+  ctx.save();
+  ctx.font = FONT;
+  ctx.letterSpacing = SPACE + "px";
+  const width = ctx.measureText(TEXT).width;
+  const left = CX - width / 2;
+  const chars = [];
+  for (let i = 0; i < TEXT.length; i++) {
+    const x = left + ctx.measureText(TEXT.slice(0, i)).width;
+    const w = ctx.measureText(TEXT[i]).width - SPACE;
+    chars.push({ ch: TEXT[i], x, w, cx: x + w / 2 });
+  }
+  ctx.restore();
+  layout = { width, left, right: left + width - SPACE, chars };
+  return layout;
+}
+
+function setText(ctx) {
+  ctx.font = FONT;
+  ctx.letterSpacing = SPACE + "px";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+}
+function drawText(ctx, color, alpha, dx = 0, dy = 0) {
+  ctx.save();
+  setText(ctx);
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.fillText(TEXT, getLayout(ctx).left + dx, CY + dy);
+  ctx.restore();
+}
+function drawChar(ctx, c, color, alpha, dx = 0, dy = 0, scale = 1, rot = 0) {
+  ctx.save();
+  ctx.font = FONT;
+  ctx.letterSpacing = "0px";
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "center";
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.translate(c.cx + dx, CY + dy);
+  ctx.rotate(rot);
+  ctx.scale(scale, scale);
+  ctx.fillText(c.ch, 0, 0);
+  ctx.restore();
+}
+function glowText(ctx, color, alpha, blur, dx = 0, dy = 0) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.shadowColor = color;
+  ctx.shadowBlur = blur;
+  drawText(ctx, color, alpha, dx, dy);
+  ctx.restore();
+}
+
+// 明滅(今のゲームと同じ)
+function blinkAlpha(idle) { return (40 + 215 * (0.5 - 0.5 * Math.cos(idle * 0.06))) / 255; }
+
+// 文字の点(火の粉用)
+let textPoints = null;
+function getTextPoints() {
+  if (textPoints) return textPoints;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = 60;
+  const g = c.getContext("2d");
+  getLayout(g);
+  setText(g);
+  g.fillStyle = "#fff";
+  g.fillText(TEXT, layout.left, 30);
+  const d = g.getImageData(0, 0, W, 60).data;
+  const pts = [];
+  const r = rng(7);
+  for (let y = 0; y < 60; y += 2) for (let x = 0; x < W; x += 2) {
+    const a = d[(y * W + x) * 4 + 3];
+    if (a > 120) pts.push({ x, y: y - 30 + CY, r: r(), r2: r(), r3: r() });
+  }
+  textPoints = pts;
+  return pts;
+}
+
+// 筆の毛(一筆・円相で使う)
+function makeBristles(seed, n) {
+  const r = rng(seed);
+  const b = [];
+  for (let i = 0; i < n; i++) b.push({ o: r() * 2 - 1, w: 0.6 + r() * 1.8, a: 0.35 + r() * 0.65, len: 0.75 + r() * 0.25, gap: r(), gap2: r() });
+  return b;
+}
+const strokeBristles = makeBristles(11, 70);
+const ringBristles = makeBristles(23, 40);
+
+// ---------------- 案 ----------------
+const VARIANTS = [
+  {
+    key: "now", name: "今　斬って割れる",
+    desc: "赤い線が左から走って、文字が上下に割れて消える(今のゲーム)。",
+    draw(ctx, f) {
+      const L = getLayout(ctx);
+      const lineRate = clamp01(f / 4);
+      const split = clamp01((f - 4) / 18);
+      const e = easeOut(split);
+      const a = 1 - split;
+      const dx = 10 * e, dy = 14 * e;
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, CY); ctx.clip();
+      drawText(ctx, "#fff", a, -dx, -dy); glowText(ctx, "#fff", a * 0.5, 0, -dx, -dy); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(0, CY, W, H); ctx.clip();
+      drawText(ctx, "#fff", a, dx, dy); glowText(ctx, "#fff", a * 0.5, 0, dx, dy); ctx.restore();
+      const left = L.left - 40, right = left + (L.width + 80) * lineRate;
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = `rgb(${RED})`; ctx.fillRect(left, CY - 3, right - left, 6);
+      ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = "#fff"; ctx.fillRect(left, CY - 1, right - left, 2); ctx.restore();
+    }
+  },
+  {
+    key: "A", name: "A　白く光って抜ける",
+    desc: "メニューの決定(10a)と同じ。白く光って少し大きくなりながら消える。ほかの画面と決定の気持ちよさがそろう。",
+    draw(ctx, f) {
+      const t = clamp01(f / 16);
+      const s = 1 + 0.22 * easeOut3(t);
+      const a = 1 - easeOut(t);
+      const flash = clamp01(1 - f / 6);
+      ctx.save();
+      ctx.translate(CX, CY); ctx.scale(s, s); ctx.translate(-CX, -CY);
+      drawText(ctx, "#fff", a);
+      glowText(ctx, "#fff", (0.4 + flash * 0.6) * a, 6 + flash * 18);
+      ctx.restore();
+      // 横に伸びる光
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      const gw = 260 + 300 * easeOut3(t);
+      const g = ctx.createRadialGradient(CX, CY, 0, CX, CY, gw);
+      g.addColorStop(0, `rgba(255,255,255,${0.35 * flash + 0.15 * a})`);
+      g.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.translate(CX, CY); ctx.scale(1, 0.08); ctx.translate(-CX, -CY);
+      ctx.fillStyle = g; ctx.fillRect(CX - gw, CY - gw, gw * 2, gw * 2);
+      ctx.restore();
+    }
+  },
+  {
+    key: "B", name: "B　速い点滅",
+    desc: "昔のアーケードのように、白く速く点滅して消える(2Fおきに8回)。分かりやすく軽い。",
+    draw(ctx, f) {
+      if (f >= 16) return;
+      if (Math.floor(f / 2) % 2 === 1) return;
+      drawText(ctx, "#fff", 1);
+      glowText(ctx, "#fff", 0.7, 10);
+    }
+  },
+  {
+    key: "C", name: "C　血に染まって垂れる",
+    desc: "文字が左から赤く染まり、ロゴの「忍」と同じように血が下へ垂れて消える。ロゴとつながる。",
+    draw(ctx, f) {
+      const L = getLayout(ctx);
+      const fill = easeOut(clamp01(f / 6));
+      const fadeA = 1 - clamp01((f - 10) / 16);
+      const edge = L.left - 10 + (L.width + 20) * fill;
+      // 白い文字(まだ染まっていない所)
+      ctx.save(); ctx.beginPath(); ctx.rect(edge, 0, W, H); ctx.clip();
+      drawText(ctx, "#fff", fadeA); ctx.restore();
+      // 赤い文字
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, edge, H); ctx.clip();
+      drawText(ctx, `rgb(${RED})`, fadeA);
+      glowText(ctx, "rgb(255,40,50)", fadeA * 0.35, 8);
+      ctx.restore();
+      // 染まる先の白い光
+      if (fill < 1) {
+        ctx.save(); ctx.globalCompositeOperation = "lighter";
+        const g = ctx.createLinearGradient(edge - 18, 0, edge + 4, 0);
+        g.addColorStop(0, "rgba(255,120,120,0)"); g.addColorStop(1, "rgba(255,230,230,0.9)");
+        ctx.fillStyle = g; ctx.fillRect(edge - 18, CY - 13, 22, 26); ctx.restore();
+      }
+      // 垂れ
+      const r = rng(5);
+      ctx.save();
+      for (const c of L.chars) {
+        if (c.ch === " ") continue;
+        const n = 1 + Math.floor(r() * 2);
+        for (let k = 0; k < n; k++) {
+          const x = c.x + r() * c.w;
+          const start = (x - L.left) / L.width * 6 + 2 + r() * 3;
+          const len = 10 + r() * 34;
+          const t = easeOut(clamp01((f - start) / 16));
+          if (t <= 0) continue;
+          const w = 1.2 + r() * 1.6;
+          const y0 = CY + 7, y1 = y0 + len * t;
+          ctx.globalAlpha = fadeA;
+          const g = ctx.createLinearGradient(0, y0, 0, y1);
+          g.addColorStop(0, `rgb(${RED})`); g.addColorStop(1, "rgb(120,8,16)");
+          ctx.fillStyle = g;
+          ctx.fillRect(x - w / 2, y0, w, y1 - y0);
+          ctx.beginPath(); ctx.arc(x, y1, w * 0.9, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+  },
+  {
+    key: "D", name: "D　朱の一筆で消す",
+    desc: "朱の筆が左から右へ一息に文字を塗りつぶし、かすれた筆の跡がにじんで消える。ロゴの赤い斜めの筆とそろう。",
+    draw(ctx, f) {
+      const L = getLayout(ctx);
+      const prog = easeOut3(clamp01(f / 7));
+      const x0 = L.left - 36, x1 = L.right + 50;
+      const head = x0 + (x1 - x0) * prog;
+      const fadeA = 1 - clamp01((f - 9) / 18);
+      // 文字(筆に隠れていない所)
+      ctx.save(); ctx.beginPath(); ctx.rect(head, 0, W, H); ctx.clip();
+      drawText(ctx, "#fff", 1); ctx.restore();
+      // 筆
+      ctx.save();
+      ctx.globalAlpha = fadeA;
+      ctx.lineCap = "round";
+      strokeBristles.forEach((b, bi) => {
+        const r = rng(100 + bi);
+        const outer = Math.abs(b.o);
+        const end = x0 + (head - x0) * b.len;
+        const seg = 6;
+        const n = Math.ceil((x1 - x0) / seg);
+        let drawing = false;
+        ctx.beginPath();
+        for (let i = 0; i <= n; i++) {
+          const x = x0 + i * seg + outer * 10;
+          const u = i / n;
+          const rv = r();
+          if (x > end) break;
+          // 入りは細く、終わりは毛が割れて広がる
+          const spread = 9 + 6 * Math.sin(u * Math.PI * 0.8) + u * u * 5;
+          const y = CY + b.o * spread + (r() - 0.5) * 1.6 + Math.sin(u * 5 + b.gap * 6) * 1.2;
+          // かすれ(外側の毛ほど・後ろほど途切れる)
+          const dry = rv < outer * outer * 0.7 * (0.3 + u);
+          if (dry) { if (drawing) { ctx.stroke(); ctx.beginPath(); drawing = false; } continue; }
+          if (!drawing) { ctx.moveTo(x, y); drawing = true; } else ctx.lineTo(x, y);
+        }
+        const dark = 0.75 + b.a * 0.25;
+        ctx.strokeStyle = `rgba(${Math.floor(RED[0] * dark + 30 * (1 - outer))},${RED[1]},${RED[2] + 6},${0.5 + b.a * 0.5})`;
+        ctx.lineWidth = b.w * (1.6 - outer * 0.8);
+        ctx.stroke();
+      });
+      ctx.restore();
+    }
+  },
+  {
+    key: "E", name: "E　火の粉になって散る",
+    desc: "文字がほどけて火の粉になり、タイトルの火の粉と同じ向き(右から左・少し上)へ風に流れていく。",
+    draw(ctx, f) {
+      const pts = getTextPoints();
+      const flash = clamp01(1 - f / 5);
+      // 最初の数フレームは文字が光る
+      if (f < 6) { drawText(ctx, "#fff", 1 - f / 6); glowText(ctx, "rgb(255,170,90)", flash, 12); }
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (const p of pts) {
+        const delay = (p.x - (CX - 200)) / 400 * -4 + 4 + p.r * 4; // 右から先にほどける
+        const t = f - Math.max(0, delay);
+        if (t < 0) { continue; }
+        const life = 22 + p.r2 * 14;
+        const k = t / life;
+        if (k >= 1) continue;
+        const vx = -(2.5 + p.r * 5) - t * 0.25;
+        const vy = -(0.5 + p.r3 * 2.2) + Math.sin(t * 0.3 + p.r * 6) * 0.6;
+        const x = p.x + vx * t * 0.8;
+        const y = p.y + vy * t * 0.7;
+        const a = (1 - k) * (0.6 + 0.4 * Math.sin(t * 0.8 + p.r2 * 9));
+        const hot = 1 - k;
+        ctx.fillStyle = `rgba(255,${Math.floor(120 + 120 * hot)},${Math.floor(60 + 140 * hot * hot)},${a})`;
+        const s = 1.2 + p.r3 * 1.4;
+        ctx.fillRect(x - s / 2, y - s / 2, s, s);
+      }
+      ctx.restore();
+    }
+  },
+  {
+    key: "F", name: "F　真ん中から裂ける",
+    desc: "真ん中に白い縦の光が走り、文字が左右へ勢いよく引き裂かれて消える。残像が尾を引く。",
+    draw(ctx, f) {
+      const L = getLayout(ctx);
+      const t = easeOut3(clamp01((f - 2) / 14));
+      const a = 1 - clamp01((f - 4) / 14);
+      // 残像
+      for (let k = 3; k >= 0; k--) {
+        const tt = easeOut3(clamp01((f - 2 - k) / 14));
+        const off = 120 * tt;
+        const aa = a * (k === 0 ? 1 : 0.12 * (4 - k) / 3);
+        ctx.save(); ctx.beginPath(); ctx.rect(0, 0, CX - off, H); ctx.clip();
+        drawText(ctx, "#fff", aa, -off, 0); ctx.restore();
+        ctx.save(); ctx.beginPath(); ctx.rect(CX + off, 0, W, H); ctx.clip();
+        drawText(ctx, "#fff", aa, off, 0); ctx.restore();
+      }
+      // 縦の光
+      const flash = clamp01(1 - f / 10);
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      const h = 10 + 60 * easeOut3(clamp01(f / 4));
+      const g = ctx.createLinearGradient(0, CY - h, 0, CY + h);
+      g.addColorStop(0, "rgba(255,80,90,0)"); g.addColorStop(0.5, `rgba(255,240,240,${flash})`); g.addColorStop(1, "rgba(255,80,90,0)");
+      ctx.fillStyle = g; ctx.fillRect(CX - 1.5 - t * 6, CY - h, 3 + t * 12, h * 2);
+      ctx.restore();
+    }
+  },
+  {
+    key: "G", name: "G　A を円相で囲む",
+    desc: "朱の筆の円相が「A」を一筆で囲み、ほかの文字は先に消える。最後に円相と A が光って消える。リザルトのアイコンの円相とそろう。",
+    draw(ctx, f) {
+      const L = getLayout(ctx);
+      const ac = L.chars.find(c => c.ch === "A");
+      const others = 1 - clamp01(f / 6);
+      for (const c of L.chars) {
+        if (c === ac || c.ch === " ") continue;
+        drawChar(ctx, c, "#fff", others);
+      }
+      const end = 1 - clamp01((f - 16) / 12);
+      const draw = easeOut(clamp01((f - 1) / 9));
+      const flash = clamp01(1 - Math.abs(f - 12) / 5);
+      drawChar(ctx, ac, "#fff", end, 0, 0, 1 + 0.15 * easeOut(clamp01(f / 10)));
+      ctx.save();
+      ctx.globalAlpha = end;
+      const R = 24;
+      const a0 = -Math.PI * 0.62, sweep = Math.PI * 1.85;
+      for (const b of ringBristles) {
+        const r = R + b.o * 4;
+        const aEnd = a0 + sweep * draw * b.len;
+        ctx.strokeStyle = `rgba(${RED[0] + 25 * b.a},${RED[1]},${RED[2]},${b.a})`;
+        ctx.lineWidth = b.w * 1.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        const steps = 30;
+        for (let i = 0; i <= steps; i++) {
+          const an = a0 + (aEnd - a0) * i / steps;
+          const taper = 1 - i / steps * 0.5;
+          const rr = r * (1 + 0.05 * Math.sin(an * 2)) ;
+          const x = ac.cx + Math.cos(an) * rr * 1.05, y = CY + Math.sin(an) * rr * taper * 0 + Math.sin(an) * rr;
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      if (flash > 0) {
+        ctx.save(); ctx.globalCompositeOperation = "lighter";
+        const g = ctx.createRadialGradient(ac.cx, CY, 0, ac.cx, CY, 60);
+        g.addColorStop(0, `rgba(255,220,220,${0.6 * flash})`); g.addColorStop(1, "rgba(255,40,50,0)");
+        ctx.fillStyle = g; ctx.fillRect(ac.cx - 60, CY - 60, 120, 120); ctx.restore();
+      }
+    }
+  },
+  {
+    key: "H", name: "H　一文字ずつ斬られる",
+    desc: "左から右へ、1文字ずつ斜めに斬られて消えていく(1Fに1文字ちょっと)。斬るたびに小さな白い筋が走る。",
+    draw(ctx, f) {
+      const L = getLayout(ctx);
+      const vis = L.chars.filter(c => c.ch !== " ");
+      vis.forEach((c, i) => {
+        const hit = i * 0.8;
+        const t = f - hit;
+        if (t < 0) { drawChar(ctx, c, "#fff", 1); return; }
+        const k = clamp01(t / 10);
+        const e = easeOut(k);
+        // 斜めに割れる
+        const ang = -0.5;
+        const nx = Math.sin(ang), ny = Math.cos(ang);
+        for (const side of [-1, 1]) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.translate(c.cx, CY);
+          ctx.rotate(ang);
+          if (side < 0) ctx.rect(-40, -40, 80, 40); else ctx.rect(-40, 0, 80, 40);
+          ctx.rotate(-ang);
+          ctx.translate(-c.cx, -CY);
+          ctx.clip();
+          drawChar(ctx, c, "#fff", 1 - k, side * nx * 5 * e + side * 3 * e, side * ny * 5 * e);
+          ctx.restore();
+        }
+        // 白い筋
+        if (t < 4) {
+          ctx.save(); ctx.globalCompositeOperation = "lighter";
+          ctx.translate(c.cx, CY); ctx.rotate(ang);
+          ctx.globalAlpha = 1 - t / 4;
+          ctx.fillStyle = "#fff"; ctx.fillRect(-16, -0.8, 32, 1.6);
+          ctx.fillStyle = `rgba(${RED},0.8)`; ctx.fillRect(-20, -2, 40, 4);
+          ctx.restore();
+        }
+      });
+    }
+  },
+];
+
+// ---------------- 再生 ----------------
+const main = document.getElementById("main");
+const mctx = main.getContext("2d");
+let current = 1;
+let auto = true, fadeOn = true, speed = 1;
+let idle = 0, pressFrame = -1; // -1 = まだ押していない
+let acc = 0;
+let frozen = null;
+
+function renderScene(ctx, v, idleF, f, withFade) {
+  ctx.clearRect(0, 0, W, H);
+  if (bg.complete) ctx.drawImage(bg, 0, 0, W, H);
+  if (f < 0) {
+    drawText(ctx, TEXT_COLOR, blinkAlpha(idleF));
+  } else {
+    VARIANTS[v].draw(ctx, f);
+    if (withFade) {
+      ctx.fillStyle = `rgba(0,0,0,${clamp01(f / FADE_FRAME)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+}
+
+function press() { if (pressFrame < 0) pressFrame = 0; }
+function reset() { idle = 0; pressFrame = -1; }
+
+function step() {
+  if (pressFrame < 0) {
+    idle++;
+    if (auto && idle >= 52) pressFrame = 0;
+  } else {
+    pressFrame++;
+    if (pressFrame > FADE_FRAME + 24) reset();
+  }
+}
+
+let last = performance.now();
+function loop(now) {
+  if (!frozen) {
+    acc += (now - last) / (1000 / 60) * speed;
+    last = now;
+    while (acc >= 1) { step(); acc -= 1; }
+    renderScene(mctx, current, idle, pressFrame, fadeOn);
+  }
+  requestAnimationFrame(loop);
+}
+
+// 一覧
+const list = document.getElementById("list");
+VARIANTS.forEach((v, i) => {
+  const b = document.createElement("button");
+  b.textContent = v.name;
+  b.onclick = () => { current = i; frozen = null; reset(); updateUI(); };
+  list.appendChild(b);
+});
+function updateUI() {
+  [...list.children].forEach((b, i) => b.classList.toggle("on", i === current));
+  document.getElementById("desc").textContent = VARIANTS[current].desc;
+  document.getElementById("auto").classList.toggle("on", auto);
+  document.getElementById("fade").classList.toggle("on", fadeOn);
+  document.querySelectorAll(".sp").forEach(b => b.classList.toggle("on", parseFloat(b.dataset.speed) === speed));
+}
+document.getElementById("press").onclick = press;
+document.getElementById("auto").onclick = () => { auto = !auto; updateUI(); };
+document.getElementById("fade").onclick = () => { fadeOn = !fadeOn; updateUI(); };
+document.querySelectorAll(".sp").forEach(b => b.onclick = () => { speed = parseFloat(b.dataset.speed); updateUI(); });
+addEventListener("keydown", e => {
+  if (e.code === "Space") { e.preventDefault(); if (pressFrame < 0) press(); else reset(); }
+  if (e.key === "ArrowDown") { current = (current + 1) % VARIANTS.length; reset(); updateUI(); }
+  if (e.key === "ArrowUp") { current = (current + VARIANTS.length - 1) % VARIANTS.length; reset(); updateUI(); }
+});
+
+// #3,8 / #all,8
+function applyHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h) return;
+  const [a, b, c] = h.split(",");
+  const f = parseInt(b || "8");
+  const fade = c !== "nofade";
+  if (a === "all") {
+    frozen = "all";
+    document.getElementById("side").style.display = "none";
+    const cw = 600, ch = 200, cols = 3;
+    main.width = cw * cols; main.height = ch * Math.ceil(VARIANTS.length / cols);
+    main.style.width = main.width + "px"; main.style.height = main.height + "px";
+    const off = document.createElement("canvas"); off.width = W; off.height = H;
+    const octx = off.getContext("2d");
+    VARIANTS.forEach((v, i) => {
+      renderScene(octx, i, 0, f, fade);
+      const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+      mctx.drawImage(off, CX - cw / 2, CY - 120, cw, ch, x, y, cw, ch);
+      mctx.fillStyle = "rgba(0,0,0,0.6)"; mctx.fillRect(x, y, 200, 22);
+      mctx.fillStyle = "#fff"; mctx.font = "14px 'Yu Gothic UI'"; mctx.fillText(v.name + "  " + f + "F", x + 6, y + 16);
+      mctx.strokeStyle = "#333"; mctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
+    });
+  } else {
+    const idx = VARIANTS.findIndex(v => v.key === a || String(VARIANTS.indexOf(v)) === a);
+    if (idx >= 0) current = idx;
+    frozen = "one";
+    renderScene(mctx, current, 52, f, fade);
+  }
+  updateUI();
+}
+
+if (bg.complete && location.hash) setTimeout(applyHash, 0);
+bg.onload = () => {
+  if (location.hash) applyHash();
+};
+addEventListener("hashchange", () => { frozen = null; applyHash(); });
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

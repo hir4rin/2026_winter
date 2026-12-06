@@ -171,6 +171,8 @@ void AttackCol::PlayerAttackOnCollision(Collider& other)
 				//attackDataの変更//現在経過時間を引いて、敵の移動距離、時間を決める
 				float nowAnimFrame = player->GetAttackFrame();
 				m_attackData->knockBackFrame -= nowAnimFrame;
+				//血殺の一撃なら敵は死ぬ
+				m_attackData->isKessatsu = IsKessatsuHit(*player);
 				//ダメージの受け渡し
 				hitCol->OnDamageInterFace(*this, *m_attackData);
 				if (auto enemy = std::dynamic_pointer_cast<EnemyBase>(hitOwner)) isGuarded = enemy->TakeHitGuarded();
@@ -227,18 +229,10 @@ void AttackCol::PlayerAttackOnCollision(Collider& other)
 			}
 
 			//スキル1・2の最後の一撃、スキル3の着地で血殺
-			const int comboIndex = m_attackData->comboIndex;
-
-			const bool isUltTriggerSkill = comboIndex == ComboIndex::SkillAttack1 ||
-				comboIndex == ComboIndex::AirSkillAttack1 ||
-				comboIndex == ComboIndex::SkillAttack2 ||
-				comboIndex == ComboIndex::SkillLightAttack1 ||
-				m_attackData->attackType == AttackType::ImpactSkillAttack;
-
-			bool isUltimating = player->GetIsUltimating() && m_attackData->isLastHit && isUltTriggerSkill;
+			bool isUltimating = IsSkillKessatsuHit(*player);
 
 			//もしプレイヤーの必殺技攻撃だったら
-			if (GetTag().role == Collider::ColRole::UltAttack || isUltimating)
+			if (IsKessatsuHit(*player))
 			{
 				auto cameraManager = player->GetCameraManager().lock();
 
@@ -425,6 +419,25 @@ void AttackCol::PlayerGaugeUp(Collider& other)
 	}
 
 
+}
+
+bool AttackCol::IsSkillKessatsuHit(Player& player)const
+{
+	if (!player.GetIsUltimating())return false;
+	if (!m_attackData->isLastHit)return false;
+
+	const int comboIndex = m_attackData->comboIndex;
+	return comboIndex == ComboIndex::SkillAttack1 ||
+		comboIndex == ComboIndex::AirSkillAttack1 ||
+		comboIndex == ComboIndex::SkillAttack2 ||
+		comboIndex == ComboIndex::SkillLightAttack1 ||
+		m_attackData->attackType == AttackType::ImpactSkillAttack;
+}
+
+bool AttackCol::IsKessatsuHit(Player& player)const
+{
+	if (GetTag().role == Collider::ColRole::UltAttack)return true;
+	return IsSkillKessatsuHit(player);
 }
 
 std::string AttackCol::GetHitSeName()const

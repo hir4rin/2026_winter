@@ -61,6 +61,7 @@ private:
 
 	int m_lastHp = 0;
 	int m_lastSkill = 0;
+	float m_lastUlt = 0.0f;
 
 	float m_readyFlash = 0.0f;//1回分たまった瞬間
 	float m_useFlash = 0.0f;//使った瞬間

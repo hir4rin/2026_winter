@@ -32,9 +32,11 @@ private:
 	void LoadingUpdate();
 	void LoadingDraw();
 
-	//選択中のステージ(StageTypeのint値)
+	//選択中の項目(kSelectStagesの番号)
 	//シーンを作り直しても前回選んだステージにカーソルを合わせておく
 	static int s_cursor;
+	//カーソルの項目のステージ
+	StageType GetCursorStage() const;
 	int m_fadeFrame = 0;//フェードの経過フレーム
 	//NG4風のメニュー
 	MenuUI m_menu;

@@ -56,6 +56,7 @@ public:
 		bool isKirimomi;//吹っ飛ぶかどうか
 		AttackType attackType = AttackType::None;//弱攻撃か強攻撃か//プレイヤーの通常攻撃以外はNone
 		bool isLastHit = false;//最後の区間か
+		bool isKessatsu = false;//血殺の一撃か//当たったら死ぬ
 		int comboIndex = -1;//コンボの段数
 		bool isCameraShake = false;//当たったときにカメラを揺らすか
 		ShakePower shakePower = ShakePower::Low;//揺れの強さ

@@ -30,6 +30,24 @@ h2{font-size:13px;color:var(--acc2);margin:0 0 6px;font-weight:normal;border-lef
 .chip .x{color:var(--sub);margin-left:6px}
 .hint{color:var(--sub);font-size:12px;margin-top:6px}
 .hist .chip{font-size:12px;padding:2px 8px}
+.cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:#5fbf7a;background:#1a231d}
+.card .head{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
+.card a{color:var(--text);text-decoration:none;font-weight:bold}
+.card a:hover{text-decoration:underline}
+.card .meta{color:var(--sub);font-size:12px}
+.dir{font-size:11px;border-radius:10px;padding:0 7px;border:1px solid var(--sub);color:var(--sub)}
+.dir.A{border-color:var(--acc2);color:var(--acc2)}
+.dir.B{border-color:var(--acc);color:#e2707e}
+.card .note{color:#e08a5a;font-size:12px;margin-top:2px}
+.card .ctl{display:flex;gap:8px;align-items:center;margin-top:6px}
+.card button.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer;font-size:12px}
+.card label.pk{margin-left:auto;cursor:pointer}
+.card iframe{width:100%;height:100px;border:0;display:block;margin-top:6px}
+.legend{color:var(--sub);font-size:12px;margin-bottom:10px;line-height:1.7}
+#summary{color:#5fbf7a;font-size:12px;margin-top:6px;white-space:pre-wrap}
+.filter{display:flex;gap:6px;margin-bottom:10px}
 </style>
 </head>
 <body>
@@ -38,6 +56,7 @@ h2{font-size:13px;color:var(--acc2);margin:0 0 6px;font-weight:normal;border-lef
   <div class="tabs">
     <button class="tab on" data-kind="se">効果音・SE</button>
     <button class="tab" data-kind="bgm">BGM</button>
+    <button class="tab" data-kind="cand">候補: UI・メニュー</button>
   </div>
   <div class="row">
     <input id="q" placeholder="キーワード(スペース区切りで AND)" autocomplete="off">
@@ -82,8 +101,117 @@ const DATA = {
   ],
 };
 
+// UI の SE の候補(12/05。タイトル・長さで選んだ物。中身は ui_se_list.md)
+// [番号, タイトル, 長さ, 方向(A 刀・金属 / B 和楽器 / 他), メモ]
+const CANDS = [
+  ["カーソル移動", [
+    [1696445,"刀の柄に軽く触れてカチャと鳴る単音","0:00","A"],
+    [1696434,"鞘に収まった刀に触れる・装備する単音","0:00","A"],
+    [1067458,"カチャ UI リアルな金属系","0:00","A"],
+    [52727,"カーソル移動(金属的)","0:00","A"],
+    [840252,"タン(和風・進行・クリック音)","0:00","B"],
+    [109086,"カッ！という拍子木の音","0:00","B"],
+    [875603,"セレクト、メニュー等のカーソル移動音","0:00","他"],
+  ]],
+  ["決定", [
+    [1691566,"素早く刀を鞘に収める鋭い納刀音","0:01","A"],
+    [1697538,"刀を鞘に納め、最後にチャキンと鳴る音","0:00","A"],
+    [39730,"スーチン。剣・刀を鞘から抜く音","0:00","A"],
+    [1235973,"重厚感と金属感ある決定音・表示音","0:01","A"],
+    [152593,"神楽鈴 シャン やや力強い","0:00","B"],
+    [249535,"カカッ 拍子木","0:01","B"],
+    [1133376,"メニュー/和風/決定/システムサウンド","0:01","B"],
+    [1058224,"UI ピロリン クールで聞きやすい決定音","0:01","他"],
+  ]],
+  ["キャンセル・戻る", [
+    [1696437,"刀の柄に触れる衣擦れのような音","0:00","A"],
+    [1167056,"日本刀 しまう 納刀 はやめ","0:00","A"],
+    [132906,"キャンセル 和風01","0:02","B","132907〜132911 で 02〜06 もある"],
+    [1277611,"ライトな感じのキャンセル音","0:01","他"],
+  ]],
+  ["ポーズを開く", [
+    [1561564,"刀を鞘から抜く","0:02","A"],
+    [1464709,"メニューを開く・和風","0:03","B"],
+    [1262210,"メニュー開く・和風の音","0:03","B"],
+    [1272926,"ゲーム中断、ポーズ_A","0:01","他","_B は 1272927"],
+    [1465085,"ゲームをポーズする音","0:01","他"],
+  ]],
+  ["ポーズを閉じる", [
+    [1620449,"刀を納める音 納刀","0:01","A","余韻・タメ違いが 1620451〜1620455"],
+    [1464710,"メニューを閉じる・和風","0:03","B"],
+    [1262213,"メニュー閉じる・和風の音","0:04","B"],
+  ]],
+  ["値を左右で変える", [
+    [79401,"シュイン！(カーソル、キー操作、金属的)","0:01","他","カーソル移動と同じ音でもよい"],
+  ]],
+  ["選べない・ゲージ不足", [
+    [1000341,"エラー・失敗・ミス音等に【和風・三味線】","0:02","B"],
+    [1000220,"【エラー・失敗・ミス】和風・琴","0:02","B"],
+    [1718233,"汎用的なUIの選択SE(選択不可)","0:00","他"],
+    [126641,"ブブ2【選択不可、使用不可、エラー】","0:00","他"],
+  ]],
+  ["ステージセレクトの画像の切り替え", [
+    [258696,"トン、シャーーキンッ！(剣をスライド)","0:02","A"],
+    [88317,"シャッ(スワイプ、めくる)","0:00","他"],
+  ]],
+  ["チュートリアル: ページ送り・開く", [
+    [801202,"紙、本、ページをめくる「ペラリ」","0:00","他"],
+    [48966,"紙のページめくり音","0:00","他"],
+    [590047,"巻物:展開、高速","0:01","B"],
+    [1439914,"秘伝の巻物・忍者/和風","0:01","B","開くとき"],
+    [590048,"巻物:展開","0:04","B","開くとき"],
+  ]],
+  ["HUD: スキル・必殺ゲージがたまった", [
+    [83168,"キュピン！(決定音、ゲージ満タン)","0:01","他","スキル"],
+    [83170,"キュピン！(チャージ完了、低め)","0:02","他","必殺技"],
+    [821584,"レベルアップ/ゲージ/MAX","0:01","他"],
+    [172464,"【シュイン】パワーアップ チャージ","0:02","他"],
+  ]],
+  ["タイトル: ロゴを斬る", [
+    [1707708,"映画風斬撃系 カッコイイタイトルロゴ","0:04","A"],
+    [1707368,"重厚でカッコイイ斬撃サウンドロゴ","0:04","A"],
+    [1702546,"重厚でカッコイイ斬撃音 金属系","0:04","A"],
+    [1595321,"重厚な斬撃 衝撃音 バキン系","0:04","A"],
+  ]],
+  ["タイトル: ボタンを押した", [
+    [131964,"斬撃・クリティカル時・剣で一閃","0:00","A"],
+    [1721294,"ガキン 重厚なアタック音 タイトル系","0:06","A"],
+    [1708522,"[ビシューン]UI決定・インパクト(重厚)","0:04","他"],
+    [58595,"ドドン＋カカッ(和風、決定音)","0:03","B"],
+  ]],
+  ["タイトル: 環境音(焚き火)", [
+    [316316,"静かな焚き火の音","1:00","他","BGM の下で小さく。無くてもよい"],
+    [934397,"静かにパチパチとはぜる焚き火音","3:02","他"],
+  ]],
+  ["リザルト: 項目が出る", [
+    [1459406,"筆でサッサッと書く音","0:06","他","切って使う"],
+    [108563,"シュッと言うような字を書く音","0:00","他"],
+    [109086,"カッ！という拍子木の音","0:00","B"],
+  ]],
+  ["リザルト: 数字が回る・止まる", [
+    [153435,"トゥルル(数字カウント音)ループ","0:04","他"],
+    [814180,"ピピピピ！ゲージ・スコアカウント音","0:01","他"],
+    [856298,"和風_小鼓A_連打","0:08","B"],
+    [249535,"カカッ 拍子木","0:01","B","止まる"],
+  ]],
+  ["リザルト: ランクの紋章", [
+    [1616794,"ドン 和太鼓(生演奏)","0:02","B"],
+    [109085,"太鼓のドドン！","0:01","B"],
+    [1059129,"重厚な通知音(ガンドン・下がる)","0:03","他"],
+    [257059,"トンッ(ハンコを押す音)","0:00","他","太鼓に重ねる"],
+    [1616791,"ドドン 和太鼓(生演奏)","0:02","B","SSS"],
+    [1270122,"和風SE 掛け声ハッ 太鼓ドドン","0:04","B","SSS"],
+    [117638,"リザルト効果音Sランク「ピロピロリーン」","0:03","他","ランクごとのシリーズ(C 117635〜)。明るい"],
+  ]],
+  ["ゲームオーバー: 入り", [
+    [944267,"歌舞伎・能◆拍子木 残","0:04","B"],
+    [1684882,"和風 笛と堤 怪談 ジングル","0:07","B"],
+  ]],
+];
+
 const $ = s => document.querySelector(s);
 let kind = "se";
+let dirFilter = "all";
 
 function load(k, d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
 function save(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
@@ -95,7 +223,8 @@ function buildUrl(word){
   if ($("#lmin").value) p.set("audio_search[audio_length_min]", $("#lmin").value);
   if ($("#lmax").value) p.set("audio_search[audio_length_max]", $("#lmax").value);
   if ($("#wav").checked) p.set("audio_search[file_type]", "wav");
-  return `https://audiostock.jp/${kind}?${p}`;
+  const k = kind === "cand" ? "se" : kind;
+  return `https://audiostock.jp/${k}?${p}`;
 }
 
 function search(word){
@@ -126,7 +255,61 @@ function chip(word, onDel){
   return b;
 }
 
+function renderCands(){
+  const list = $("#list");
+  const picks = load("ui_picks", {});
+  list.innerHTML = `<div class="legend">▶ を押すと audiostock の試聴プレイヤーが出る。タイトルを押すと作品のページ。「これにする」はブラウザに残る。<br>
+    方向: <span class="dir A">A 刀・金属</span>(おすすめ) <span class="dir B">B 和楽器</span> <span class="dir">他</span> ／ 候補はタイトル・長さで選んだ物で、まだ聞いていない。</div>
+    <div class="filter"></div><div id="summary"></div>`;
+  const f = list.querySelector(".filter");
+  for (const [v, t] of [["all","全部"],["A","A 刀・金属"],["B","B 和楽器"],["他","他"]]){
+    const b = document.createElement("button");
+    b.className = "tab" + (dirFilter === v ? " on" : ""); b.textContent = t;
+    b.onclick = () => { dirFilter = v; renderCands(); };
+    f.append(b);
+  }
+  for (const [item, rows] of CANDS){
+    const shown = rows.filter(r => dirFilter === "all" || r[3] === dirFilter);
+    if (!shown.length) continue;
+    const sec = document.createElement("section");
+    sec.innerHTML = `<h2>${item}</h2>`;
+    const g = document.createElement("div"); g.className = "cands";
+    for (const [no, title, len, dir, note] of shown){
+      const key = item + ":" + no;
+      const c = document.createElement("div");
+      c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="dir ${dir}">${dir}</span>
+        <a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a>
+        <span class="meta">No.${no} ／ ${len}</span></div>
+        ${note ? `<div class="note">※ ${note}</div>` : ""}
+        <div class="ctl"><button class="load">▶ 試聴</button>
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>`;
+      c.querySelector(".load").onclick = e => {
+        const fr = document.createElement("iframe");
+        fr.src = `https://audiostock.jp/embed?id=${no}`; fr.scrolling = "no";
+        e.target.closest(".ctl").after(fr); e.target.remove();
+      };
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("ui_picks", picks); candSummary(picks);
+      };
+      g.append(c);
+    }
+    sec.append(g); list.append(sec);
+  }
+  candSummary(picks);
+}
+
+function candSummary(picks){
+  const out = CANDS.map(([item, rows]) => {
+    const p = rows.filter(([no]) => picks[item + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${item}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの\n" + out.join("\n") : "";
+}
+
 function render(){
+  if (kind === "cand"){ renderCands(); renderHist(); return; }
   const list = $("#list");
   list.innerHTML = "";
   const mine = load("as_mine_" + kind, []);

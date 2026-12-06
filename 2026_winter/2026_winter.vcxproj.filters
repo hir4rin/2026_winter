@@ -420,6 +420,9 @@
     <ClCompile Include="UI\Effect\ScreenBloodUI.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="UI\Effect\DamageEdgeUI.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="UI\Effect\LowHpInkUI.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -1149,6 +1152,9 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="UI\Effect\ScreenBloodUI.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="UI\Effect\DamageEdgeUI.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="UI\Effect\LowHpInkUI.h">

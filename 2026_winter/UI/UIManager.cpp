@@ -13,6 +13,7 @@
 #include "UI/Effect/LookNextFxUI.h"
 #include "UI/Effect/ScreenBloodUI.h"
 #include "UI/Effect/LowHpInkUI.h"
+#include "UI/Effect/DamageEdgeUI.h"
 #include "UI/Title/TitleBackUI.h"
 #include "UI/HUD/BossHpUI.h"
 
@@ -38,6 +39,8 @@ void UIManager::InGameInit(std::weak_ptr<CameraManager> cameraManager, std::weak
 	Add(std::make_shared<LookNextFxUI>(cameraManager));
 	//HPが低いときの墨(ほかのUIより先に描く)
 	Add(std::make_shared<LowHpInkUI>(player));
+	//被弾したときの赤い縁
+	Add(std::make_shared<DamageEdgeUI>(player));
 	//画面に付く血(HUDより先に描く)
 	Add(std::make_shared<ScreenBloodUI>());
 	//HP・スキル・必殺技ゲージ

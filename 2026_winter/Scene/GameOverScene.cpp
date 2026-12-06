@@ -54,6 +54,7 @@ GameOverScene::GameOverScene(SceneController& controller, StageType stageType, c
 	m_respawn(respawn)
 {
 	System::GetInstance().GetSoundManager().ChangeBgm("GameOver", kBgmFadeFrame);
+	System::GetInstance().GetSoundManager().PlaySE("GameOver");
 	m_shiHandle = LoadGraph(kShiPath);
 	m_shiDripHandle = LoadGraph(kShiDripPath);
 	m_vignetteHandle = LoadGraph(kVignettePath);

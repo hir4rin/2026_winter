@@ -25,6 +25,7 @@ PauseScene::PauseScene(SceneController& controller, const PauseUI::Record& recor
 	m_ui.SetListHeader("メニュー");
 	m_ui.SetRecord(record);
 	RebuildItems();
+	System::GetInstance().GetSoundManager().PlaySE("PauseOpen");
 }
 
 PauseScene::~PauseScene()
@@ -142,6 +143,7 @@ void PauseScene::Decide(MenuItem item)
 		//フォトモード・ステージ編集を解除してSceneMainに戻る
 		battleMgr->SetPhotoMode(false);
 		battleMgr->SetStageEditMode(false);
+		System::GetInstance().GetSoundManager().PlaySE("PauseClose");
 		break;
 	case MenuItem::PhotoMode:
 		battleMgr->SetPhotoMode(true);

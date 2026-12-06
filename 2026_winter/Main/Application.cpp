@@ -66,7 +66,6 @@ bool Application::Init()
 	// DirectX11を使用するようにする。(DirectX9も可、一部機能不可)
 	// Effekseerを使用するには必ず設定する。
 	SetUseDirect3DVersion(DX_DIRECT3D_11);
-	if (strstr(GetCommandLineA(), "-dashtest")) SetDoubleStartValidFlag(TRUE);//[TEMP_TRAIL]
 	if (DxLib_Init() == -1)		// ＤＸライブラリ初期化処理
 	{
 		return false;			// エラーが起きたら直ちに終了

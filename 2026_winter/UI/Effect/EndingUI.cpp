@@ -79,13 +79,13 @@ namespace
 	constexpr int kSpeakerG = 220;
 	constexpr int kSpeakerB = 255;
 	//スキップの案内(右下)
-	const char* const kButtonYPath = "data/UI/button/Y.png";
+	const char* const kButtonYPath = "data/UI/button/Y_skip.png";//この大きさに縮めた Y(作り方は tools/ButtonIconGen/MakeButtonY.ps1)
 	const char* const kSkipText = "長押しでスキップ";
 	constexpr int kSkipFontSize = 20;
 	constexpr float kSkipRightX = 1240.0f;//文字の右端(ここに合わせて Y の位置を決める)
 	constexpr float kSkipIconY = 672.0f;
 	constexpr float kSkipRingRadius = 21.0f;
-	constexpr float kButtonYContentRate = 26.0f / 64.0f;//Y.png の中で丸が占める幅(周りは余白)
+	constexpr float kButtonYContentRate = 97.0f / 128.0f;//画像の中で丸が占める幅(周りは余白)
 	constexpr float kSkipIconGap = 0.5f;//丸と輪の内側のすき間
 	constexpr float kSkipRingThick = 3.0f;
 	constexpr int kSkipRingDiv = 48;
@@ -228,7 +228,9 @@ void EndingUI::DrawSkip(float alpha, float holdRate)
 	}
 
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * alpha));
+	SetDrawMode(DX_DRAWMODE_BILINEAR);
 	DrawExtendGraphF(cx - half, cy - half, cx + half, cy + half, m_buttonYHandle, TRUE);
+	SetDrawMode(DX_DRAWMODE_NEAREST);
 	const float textY = cy - kSkipFontSize * s * 0.5f;
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, baseAlpha);
 	DrawStringFToHandle(cx + kSkipTextGap * s, textY, kSkipText, GetColor(255, 255, 255), m_skipFont, GetColor(0, 0, 0));

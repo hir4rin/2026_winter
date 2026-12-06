@@ -204,6 +204,7 @@ void PlayerHUD::Init()
 	m_trailRate = m_dispHpRate;
 	m_dispSkill = static_cast<float>(m_lastSkill) / player->GetMaxGauge();
 	m_dispUltRate = player->GetUltGauge() / player->GetMaxGauge();
+	m_lastUlt = static_cast<float>(player->GetUltGauge());
 }
 
 void PlayerHUD::Update()
@@ -249,6 +250,10 @@ void PlayerHUD::Update()
 	m_useFlash = (std::max)(0.0f, m_useFlash - kUseFlashDecay);
 
 	m_dispUltRate = Follow(m_dispUltRate, player->GetUltGauge() / maxGauge, kHpFollowRate);
+	//必殺技が満タンになった瞬間
+	const float ult = static_cast<float>(player->GetUltGauge());
+	if (m_lastUlt < maxGauge && ult >= maxGauge) System::GetInstance().GetSoundManager().PlaySE("GaugeFull");
+	m_lastUlt = ult;
 
 	UpdateTassel();
 	UpdateUltActive();

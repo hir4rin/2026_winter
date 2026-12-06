@@ -366,7 +366,9 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 	
 	//ガード中なら//弾く・割る・ダメージだけ・そのままダメージをガードのステートが決める
 	bool isGuardDamageOnly = false;
-	if (auto guard = std::dynamic_pointer_cast<EnemyGuard>(m_currentState))
+	//血殺はガードの上からでも通す
+	auto guard = std::dynamic_pointer_cast<EnemyGuard>(m_currentState);
+	if (guard && !data.isKessatsu)
 	{
 		const GuardHitResult result = guard->OnGuardHit();
 		if (result == GuardHitResult::Blocked)return;
@@ -384,7 +386,12 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 
 	//Playerの攻撃データをもとに被ダメ処理をする
 	m_hp -= static_cast<int>(data.attackPower);
-	
+	//血殺に当たったら死ぬ//空中なら下の処理で着地したときに死ぬ
+	if (data.isKessatsu)
+	{
+		m_hp = 0;
+	}
+
 	//被ダメをしたらplayerを見つけた判定にする
 	m_isPlayerFound = true;
 

@@ -50,7 +50,8 @@ protected:
 	void UpdateMoveVel(const Vector3& targetVel, float accel);
 
 	//壁と当たったかどうかの判定
-	bool CheckWall();
+	//isOppositeOnly: 蹴った壁の向かいの壁だけを見る(壁キック中に奥の壁を拾わないように)
+	bool CheckWall(bool isOppositeOnly = false);
 	//次のフレームで壁と当たるかどうかの判定
 	bool CheckNextFrameWall();
 	//プレイヤーが指定したゾーン(WallKickZone/WallRunZone)の中にいるか

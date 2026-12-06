@@ -5,6 +5,7 @@
 #include "DxLib.h"
 #include "Main/Game.h"
 #include "UI/UIFont.h"
+#include "Main/System.h"
 
 namespace
 {
@@ -81,6 +82,7 @@ namespace
 	constexpr int kGuideStart = 288;
 	constexpr int kEndFrame = 300;
 	constexpr int kPopLen = 13;
+	constexpr int kRankSeS = 3;//この番号(S)以上でランクの音を重ねる
 
 	//紋章(上から押す)
 	constexpr float kStampStartScale = 2.8f;
@@ -174,7 +176,9 @@ int ResultUI::LoadEmblem(int rank)
 
 void ResultUI::Update()
 {
+	const int prevFrame = m_frame;
 	m_frame = (std::min)(m_frame + 1, kEndFrame);
+	PlayTimedSe(prevFrame);
 	//スキップしても背景のドットは飛ばない
 	m_bgFrame++;
 
@@ -190,6 +194,33 @@ void ResultUI::Update()
 	{
 		m_shakeX = 0.0f;
 		m_shakeY = 0.0f;
+	}
+}
+
+void ResultUI::PlayTimedSe(int prevFrame)
+{
+	//1フレームずつ進んだときだけ(Skipで飛んだ分は鳴らさない)
+	if (m_frame != prevFrame + 1) return;
+	auto& sound = System::GetInstance().GetSoundManager();
+	const int f = m_frame;
+
+	//項目が出る
+	if (f == kTechStart || f == kKillStart || f == kTimeStart || f == kItemStart || f == kDeathStart)
+	{
+		sound.PlaySE("ResultWrite");
+	}
+	//総合が出る
+	if (f == kTotalStart) sound.PlaySE("ResultBrush");
+	//数字が止まる
+	if (f == kTechStart + kCountLen || f == kKillStart + kCountLen || f == kTimeStart + kCountLen || f == kTotalCountStart + kTotalCountLen)
+	{
+		sound.PlaySE("ResultCount");
+	}
+	//ハンコが押される(S以上は重ねる)
+	if (f == kStampStart + kStampLen * 4 / 5)
+	{
+		sound.PlaySE("RankDrum");
+		if (m_rank >= kRankSeS) sound.PlaySE("RankS");
 	}
 }
 

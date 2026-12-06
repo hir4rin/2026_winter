@@ -78,7 +78,13 @@ void TrainingManager::SpawnSlot(Slot& slot)
 	auto enemy = enemyMgr->SpawnFromData(data);
 	slot.enemy = enemy;
 	slot.respawnTimer = -1;
-	if (enemy) ApplyAi(*enemy);
+	if (!enemy)return;
+	ApplyAi(*enemy);
+	//油断: プレイヤーに気付いていない(暗殺できる)//ボスは対象外
+	if (m_settings.enemyUnaware == 1 && !enemy->IsBoss())
+	{
+		enemy->SetIsPlayerFound(false);
+	}
 }
 
 void TrainingManager::ApplyAi(EnemyBase& enemy)const

@@ -22,7 +22,7 @@
 #include "Stage/Stage.h"
 #include "Main/Input.h"
 #include "EffekseerForDXLib.h"
-//#include "../Effect/EffectManager.h"
+#include "Render/EffectManager.h"
 #include <cmath>
 #include <algorithm>
 #include <cassert>
@@ -45,8 +45,10 @@ namespace
 	constexpr float kRadius = 40.0f;
 	constexpr float kRadiusHit = 50.0f;
 
-	constexpr float kCameraShakePower = 2.5f;//カメラの揺れの強さ
-	constexpr float kCameraShakeTime = 5.0f;//カメラの揺れの時間
+	constexpr float kCameraShakePower = 9.0f;//被弾のカメラの揺れの強さ
+	constexpr float kCameraShakeTime = 10.0f;//被弾のカメラの揺れの時間
+	constexpr float kDamageEffectHeight = 100.0f;//被弾エフェクトの高さ
+	constexpr float kDamageEffectScale = 20.0f;//被弾エフェクトのスケール//1/20で作っている
 
 	constexpr float kAirHitKnockBackXZ = 3.0f;//空中被弾で横に押される力
 	constexpr float kAirHitKnockBackY = 2.0f;//空中被弾で少しだけ浮く力
@@ -274,28 +276,10 @@ void Player::Init()
 	m_lockOnManager->Init(GetWeakPtr(), m_cameraManager, m_enemyManager);
 }
 
-int g_trailCapture = 0;//[TEMP_TRAIL]
 void Player::Update(Camera& camera)
 {
 	//ライト(雑実装)
 	auto& input = Input::GetInstance();
-
-	//[TEMP_TRAIL] 確認用
-	{
-		static int s_trailFrame = 0;
-		++s_trailFrame;
-		if (strstr(GetCommandLineA(), "-trailtest") && s_trailFrame >= 100 && g_trailCapture == 0 && IsFloor())
-		{
-			ChangeState(std::make_shared<PlayerStateJump>(GetWeakPtr()));
-			g_trailCapture = 1;
-		}
-		if (strstr(GetCommandLineA(), "-dashtest"))
-		{
-			if (s_trailFrame == 100) input.StartRecord({ { 10, { "Up" } }, { 1, { "Up", "L3" } }, { 80, { "Up" } }, { 40, {} } });
-			if (g_trailCapture == 0 && (std::dynamic_pointer_cast<PlayerStateFastRun>(m_currentState) || s_trailFrame == 200)) g_trailCapture = 1;
-			if (s_trailFrame % 10 == 0) { FILE* fp = nullptr; fopen_s(&fp, "Log/dashtest.txt", "a"); if (fp) { fprintf(fp, "f%d %s up=%d floor=%d y=%.1f\n", s_trailFrame, typeid(*m_currentState).name(), input.IsPressed("Up") ? 1 : 0, IsFloor() ? 1 : 0, m_rb.m_pos.y); fclose(fp); } }
-		}
-	}
 
 	//被ダメ後の無敵時間の更新
 	if (m_damageInfo.damageTimer > 0.0f)
@@ -526,7 +510,11 @@ void Player::OnDamage(Collider& other, AttackData& data)
 		m_hp -= static_cast<int>(data.attackPower);
 		//ダメージが入った瞬間にSEとエフェクトを出す
 		//System::GetInstance().GetSoundManager().PlaySE("PlayerHit");
-		//EffectManager::GetInstance().Play(AsyncData::PlayerDamageEffect, m_rb.m_pos + Vector3(0, kPlayerCenter, 0));
+		EffectManager::GetInstance().Play(AsyncData::PlayerDamageEffect, m_rb.m_pos + Vector3(0.0f, kDamageEffectHeight, 0.0f), 0.0f, kDamageEffectScale);
+		if (auto cameraManager = m_cameraManager.lock())
+		{
+			cameraManager->StartCameraShake(kCameraShakePower, kCameraShakeTime);
+		}
 		//無敵時間を設定する
 		m_damageInfo.damageTimer = m_damageInfo.kDamageTime;
 		//リザルト集計用//被弾回数を加算する
@@ -1592,6 +1580,8 @@ bool Player::CanSkillAttack(bool changeGauge)
 		return true;
 	}
 
+	//押したのにゲージが足りない
+	if (changeGauge) System::GetInstance().GetSoundManager().PlaySE("Buzzer");
 	return false;
 }
 
