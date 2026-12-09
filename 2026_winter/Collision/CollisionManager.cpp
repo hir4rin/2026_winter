@@ -1,6 +1,7 @@
 ﻿#include "CollisionManager.h"
 #include "Collider.h"
 #include "CapsuleShape.h"
+#include "AttackCol.h"
 #include"Main/System.h"
 #include "../Stage/Stage.h"
 #include <algorithm>
@@ -299,7 +300,8 @@ void CollisionManager::ApplyAdjustments()
 	{
 		auto collider = weakCollider.lock();
 		if (!collider)continue;
-		if (!collider->GetIsActive())continue;
+		//攻撃判定は無効でも位置だけ追従させる//有効になった最初のフレームに古い位置で当たるため
+		if (!collider->GetIsActive() && !dynamic_cast<AttackCol*>(collider.get()))continue;
 		//staticは無視
 		if (collider->GetTag().faction == Collider::Faction::StaticObject)continue;
 
