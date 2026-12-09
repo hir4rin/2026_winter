@@ -41,6 +41,25 @@
 | 剣を投げる・斬撃を飛ばす | WeaponUse(剣) | [71949](https://audiostock.jp/audio/71949) ナイフをヒュッと投げる 0:00 / [1077227](https://audiostock.jp/audio/1077227) シュイン！(かまいたち) 0:01 / [52517](https://audiostock.jp/audio/52517) 風魔法(かまいたち) 0:01 |
 | バズーカを撃つ | WeaponUse(バズーカ) | [1111352](https://audiostock.jp/audio/1111352) ロケットランチャー(肩にかついで撃つ) 0:03 / [1425928](https://audiostock.jp/audio/1425928) バズーカでミサイルを発射する爆音 0:03 / [60921](https://audiostock.jp/audio/60921) ロケットランチャー発射音 0:01 |
 
+## 確殺(12/09 に探した。タイトルで選んだもので、耳では選んでいない)
+
+鳴らす場所は `PlayerStatePartBrokenKill.cpp`(A = 近距離、B = 遠距離)。③ は首が飛ぶ所(`PlayFloorBlood` の隣)。
+
+**決定(12/10、`kakusatsu_se.html` で選んだ)**: ① 入った瞬間(A・B) 1620460 刀・剣を強く構える音 / ②A 1554185 トドメを刺す えぐる / ②B 131963 剣で一閃 / ③ 643694 斬首・血しぶき(血は重ねない) / B の納刀 1620449 刀を納める音。まだ落としていない・ゲームに入れていない。
+
+| タイミング | 場所 | 候補 |
+|---|---|---|
+| ①A 斬り上げ(入った瞬間) | `Enter` の case A | [1620460](https://audiostock.jp/audio/1620460) 刀・剣を強く構える音 0:01 / [131963](https://audiostock.jp/audio/131963) 斬撃・剣で一閃 0:01 / 振りの音(`AttackSwordAirSE`)を流用 |
+| ①B 構え(入った瞬間) | `Enter` の case B | [1697398](https://audiostock.jp/audio/1697398) 刀を数センチだけ抜き、すぐ鞘に戻す緊張感 0:00 / [1564152](https://audiostock.jp/audio/1564152) シューシャキーン(抜刀) 0:06 / [1620460](https://audiostock.jp/audio/1620460) 刀・剣を強く構える音 0:01 |
+| ②A 胸を突き刺す | Start → Execute(Assasin04 に切り替える所) | [850662](https://audiostock.jp/audio/850662) 斬撃：武器を突き立てる4(1〜5 は 850658〜850663) 0:01 / [945600](https://audiostock.jp/audio/945600) ナイフを刺して血が勢いよく出る音 0:01 / [1554185](https://audiostock.jp/audio/1554185) トドメを刺す 刺さった状態からえぐる 0:00 / [1423857](https://audiostock.jp/audio/1423857) ズサ(肉に刃物を突き刺す) 0:00 |
+| ②B 駆け抜ける一閃 | Start → Execute(`kStartMoveFrame`) | [1288882](https://audiostock.jp/audio/1288882) ズッシュバッ(居合切り・必殺技) 0:00 / [1097552](https://audiostock.jp/audio/1097552) ツバァーン(鋭く斬り裂く剣の一閃) 0:02 / [131963](https://audiostock.jp/audio/131963) 斬撃・クリティカル時・剣で一閃 0:01(長さ違い 131960・131962・131964) |
+| ③ 首が飛ぶ・血 | Execute → End(A・B 共通) | [788454](https://audiostock.jp/audio/788454) 鬼の首を斬る 斬撃 鬼狩り 0:03 / [518788](https://audiostock.jp/audio/518788) 剣で首を切る 0:02 / [643694](https://audiostock.jp/audio/643694) 斬首、剣、強烈なスラスト、血しぶき 0:03 / [517539](https://audiostock.jp/audio/517539) 剣による斬首(4種 517536〜517539) 0:01 / [131999](https://audiostock.jp/audio/131999) 斬撃・剣で一閃・飛沫する血液 0:01 / [1580428](https://audiostock.jp/audio/1580428) 斬撃 時代劇 とどめ ズシャウ 0:01 / [1620441](https://audiostock.jp/audio/1620441) 斬撃音 重(斬り殺す) 0:02 |
+| ③ に重ねる血の噴き出し | 同上 | [1696828](https://audiostock.jp/audio/1696828) 斬撃&血飛沫「ザシュ」 0:01 / [141802](https://audiostock.jp/audio/141802) 血しぶき ビシャッ 0:01 / [1255134](https://audiostock.jp/audio/1255134) 出血 血が飛び散る ビャッ 0:00 / [228394](https://audiostock.jp/audio/228394) ぶしゃーっ 0:00 |
+| ③B の後の納刀(決め) | End の後(アニメの終わり) | [1696450](https://audiostock.jp/audio/1696450) スタイリッシュでかっこいい刀の納刀音 0:00 / [1697538](https://audiostock.jp/audio/1697538) 刀を鞘に納め、最後にチャキンと鳴る 0:00 / [1620449](https://audiostock.jp/audio/1620449) 刀を納める音 納刀 0:01 |
+
+- 「首を斬る」「すれ違い 斬る」「重い斬撃 余韻」は少ない・0件。斬首の 643692〜643697 は「頭が地面に落ちて転がる」まで入った版もある(643696・643697)。
+- 確殺Aはスロー(0.4)の中で首が飛ぶので、③は余韻の長いもの(788454・643694)が合いそう。
+
 ## 移動
 
 | SE | 状態 | 候補 |
@@ -69,3 +88,17 @@
 - 「ガードブレイク」「ガード 崩す」「斬り上げ」「二段ジャンプ」は 0件。
 - 「ジャンプ」「打ち上げ」「ステップ」「ローリング」は、ファミコン風・花火・馬などで合わない。上の表は言い換えで探した物。
 - 声(掛け声・うめき声)は入れていない。
+
+## スキル(12/10 に探した。タイトルで選んだもので、耳では選んでいない)
+
+**決定(12/10、`skill_se.html` で選んだ。弱・強共通)**: スキルを出した音 1160530 魔法効果のある剣の攻撃音(`SkillStart.wav`) / ヒット音 1587691 斬撃 ジャキーン 砕け散る技系(`HitSkill.wav`)。`data/Sound/SE/Player/` に置いた(作り直しは `tools/SePrep/PrepPlayerSe.sh`)。
+
+試聴して選ぶページは `skill_se.html`(選んだ物は localStorage `skill_picks`)。ヒット音は `AttackCol::GetHitSeName`(今は弱・強とも `HitSkill.wav`、無ければ `HitSlash`)。発生音はまだ鳴らす所が無い。
+
+| SE | 候補 |
+|---|---|
+| ヒット音・弱スキル(LB＋X) | [322780](https://audiostock.jp/audio/322780) 氷、光属性の斬撃音 0:01 / [1407812](https://audiostock.jp/audio/1407812) シュバッズシュン(斬撃・衝撃波) 0:00 / [1160530](https://audiostock.jp/audio/1160530) 魔法効果のある剣の攻撃音 0:02 / [1571231](https://audiostock.jp/audio/1571231) エネルギー切断中 ズビッ 0:00 / [1713036](https://audiostock.jp/audio/1713036) 魔法ビームカッター 0:03 / [146974](https://audiostock.jp/audio/146974) シャキーン(クリティカルヒット/斬撃) 0:00 / [1077227](https://audiostock.jp/audio/1077227) シュイン！(かまいたち) 0:01 / [889519](https://audiostock.jp/audio/889519) 斬撃 汎用 バシュキン 0:02 |
+| ヒット音・強スキル(LB＋Y) | [1595321](https://audiostock.jp/audio/1595321) 重厚な斬撃 衝撃音 バキン系 0:04 / [1745507](https://audiostock.jp/audio/1745507) ズビシャッ！重い斬撃音 0:00 / [802644](https://audiostock.jp/audio/802644) 映画風 強攻撃 重いジャキン 0:02 / [1513602](https://audiostock.jp/audio/1513602) 強斬撃 重厚 0:03 / [1616165](https://audiostock.jp/audio/1616165) バキン、ジャキン系斬撃アタック 0:03 / [1587691](https://audiostock.jp/audio/1587691) ジャキーン 砕け散る技系 0:03 / [1346737](https://audiostock.jp/audio/1346737) リアル系斬撃 刀 0:02 / [1322657](https://audiostock.jp/audio/1322657) 爆破剣 0:01 |
+| 発生音・共通 | [1017080](https://audiostock.jp/audio/1017080) 格闘ゲーム/必殺技/発動 0:02 / [20797](https://audiostock.jp/audio/20797) 「シャキン」必殺技発動 0:01 / [980969](https://audiostock.jp/audio/980969) プシュシャキーン(必殺剣・高速) 0:01 / [52491](https://audiostock.jp/audio/52491) 超必殺技発動(シュピイイン) 0:02 / [60297](https://audiostock.jp/audio/60297) キュィィィン！(技発動時) 0:01 / [1465050](https://audiostock.jp/audio/1465050) シャキーン(カットイン) 0:03 / [60929](https://audiostock.jp/audio/60929) シュルリリリッ(技発動) 0:02 |
+| 発生音・弱スキル | [827667](https://audiostock.jp/audio/827667) シュイン！(瞬間移動) 0:01 / [146971](https://audiostock.jp/audio/146971) シュバッ(瞬間移動/斬撃) 0:00 / [1469832](https://audiostock.jp/audio/1469832) ワープ シュオン 高速移動 0:02 / [172462](https://audiostock.jp/audio/172462) 【シュイン】出現 ワープ 発動 0:03 / [1657098](https://audiostock.jp/audio/1657098) 影分身 シュワバババ 0:02 |
+| 発生音・強スキル | [1652089](https://audiostock.jp/audio/1652089) 分身・消失・出現 0:02 / [1529087](https://audiostock.jp/audio/1529087) 忍法 雲隠れの術 0:02 / [1606822](https://audiostock.jp/audio/1606822) 召喚魔法 ヒュルルシャキーン 0:02 / [990205](https://audiostock.jp/audio/990205) タメ攻撃 魔法 技系 0:03 / [1613813](https://audiostock.jp/audio/1613813) 忍法 煙隠れ 0:02 |

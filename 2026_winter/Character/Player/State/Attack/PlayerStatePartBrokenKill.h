@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "Character/Player/PlayerState.h"
 #include "Character/CharacterBase.h"
+#include <vector>
 class PlayerStatePartBrokenKill :
     public PlayerState
 {
@@ -49,10 +50,14 @@ private:
 
     void PatternAUpdate();
     void PatternBUpdate();
+    //アニメのフレームで音を鳴らす
+    void UpdateSe();
 private:
     PartBrokenKill m_state = PartBrokenKill::Start;
     float m_startTimer = 0.0f;
     float m_excuteTimer = 0.0f;
+    int m_animStep = 0;//今何番目のアニメか(パターンAは2つつなぐ)
+    std::vector<bool> m_isSePlayed;//音を鳴らしたか(kSeList の順)
 
     CharacterBase::PartBrokenPattern m_pattern = CharacterBase::PartBrokenPattern::A;
 };

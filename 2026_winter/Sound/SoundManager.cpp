@@ -21,6 +21,8 @@ namespace
     constexpr float kSwingSEVolumeRate = 1.5f;
     constexpr float kHitSEVolumeRate = 1.5f;
     constexpr float kHeavyHitSEVolumeRate = 1.5f;
+    constexpr float kSkillHitSEVolumeRate = 1.5f;
+    constexpr float kSkillStartSEVolumeRate = 1.5f;
     constexpr float kKickUpSEVolumeRate = 1.5f;
     constexpr float kHeavyLandingSEVolumeRate = 1.5f;
     constexpr float kChargeSwingSEVolumeRate = 1.5f;
@@ -33,12 +35,13 @@ namespace
     constexpr float kHeartBeatSEVolumeRate = 1.0f;
     constexpr float kHealSEVolumeRate = 1.5f;
     constexpr float kGuardSEVolumeRate = 1.5f;
+    constexpr float kPartBrokenSEVolumeRate = 1.5f;//確殺
 
     //UIのSEの音量倍率
     constexpr float kMenuSEVolumeRate = 1.0f;
     constexpr float kTitleSEVolumeRate = 1.5f;
-    constexpr float kTitleFireSEVolumeRate = 0.6f;
-    constexpr float kTitleWindSEVolumeRate = 0.5f;
+    constexpr float kTitleFireSEVolumeRate = 0.8f;
+    constexpr float kTitleWindSEVolumeRate = 0.7f;
     constexpr float kResultSEVolumeRate = 1.2f;
     constexpr float kRankSEVolumeRate = 1.5f;
 
@@ -110,10 +113,11 @@ void SoundManager::Init()
 	};
 	const SeEntry playerSes[] = {
 		{ "AttackSwordAirSE", "sword_air.mp3", kSwingSEVolumeRate },//振り
-		{ "SkillAirSE", "sword_air.mp3", kSwingSEVolumeRate },
+		{ "SkillStart", "SkillStart.wav", kSkillStartSEVolumeRate },//スキルを出した瞬間
 		{ "KickAirSE", "KickUp.wav", kKickUpSEVolumeRate },//蹴りの振り
 		{ "HitSlash", "HitSlash.wav", kHitSEVolumeRate },
 		{ "HitBlood", "HitBlood.wav", kHeavyHitSEVolumeRate },
+		{ "HitSkill", "HitSkill.wav", kSkillHitSEVolumeRate },//スキル攻撃のヒット//無ければHitSlash
 		{ "HeavyLanding", "HeavyLanding.wav", kHeavyLandingSEVolumeRate },
 		{ "ChargeSwing", "ChargeSwing.wav", kChargeSwingSEVolumeRate },
 		{ "ChargeWave", "ChargeWave.wav", kChargeWaveSEVolumeRate },
@@ -128,6 +132,11 @@ void SoundManager::Init()
 		{ "GuardHit", "ガードヒットse.mp3", kGuardSEVolumeRate },//敵にガードされた(2つを交互に)
 		{ "GuardHit2", "ガードヒットse (2).mp3", kGuardSEVolumeRate },
 		{ "GuardParry", "ガード弾きse.mp3", kGuardSEVolumeRate },//敵に弾かれた・ガードを割った
+		{ "PartBrokenReady", "PartBrokenReady.wav", kPartBrokenSEVolumeRate },//確殺に入った瞬間
+		{ "PartBrokenStab", "PartBrokenStab.wav", kPartBrokenSEVolumeRate },//確殺A 突き刺す
+		{ "PartBrokenDash", "PartBrokenDash.wav", kPartBrokenSEVolumeRate },//確殺B 駆け抜ける
+		{ "PartBrokenHead", "PartBrokenHead.wav", kPartBrokenSEVolumeRate },//確殺 首が飛ぶ
+		{ "PartBrokenEndSwing", "PartBrokenEndSwing.wav", kPartBrokenSEVolumeRate },//確殺B 最後の振り直し
 	};
 	for (const auto& se : playerSes)
 	{
@@ -232,6 +241,13 @@ void SoundManager::PlaySE(const std::string& name)
 
 
  
+}
+
+bool SoundManager::HasSE(const std::string& name)const
+{
+	auto it = m_sounds.find(name);
+	if (it == m_sounds.end())return false;
+	return it->second >= 0;
 }
 
 void SoundManager::PlayBgm(const std::string& name)

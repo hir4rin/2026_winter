@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スキルの SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>スキルの SE の候補(ヒット音・発生音)</h1>
+  <div class="hint">12/10 に audiostock のタイトルで選んだ候補。<b>耳では選んでいない</b>。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。ヒット音は <code>AttackCol::GetHitSeName</code>、ファイルは <code>data/Sound/SE/Player/HitSkill.wav</code>。一覧は <code>player_se_list.md</code> の「スキル」。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"hitw", name:"ヒット音: 弱スキル(LB＋X・白青の光の瞬歩)", aim:"AttackCol::GetHitSeName の SkillLightAttack。多段で何度も鳴るので、短く鋭い物が合いそう。今は HitSkill(弱・強共通)なので、分けるなら HitSkillLight を足す。",
+   list:[
+   [322780,"氷、光属性の斬撃音『ズシャア！！』","0:01","光の斬撃",1],
+   [1407812,"シュバッズシュン（斬撃・刀・衝撃波）","0:00","短い",1],
+   [1160530,"魔法効果のある剣の攻撃音","0:02","",1],
+   [1571231,"魔法 エネルギー切断中 ズビッ","0:00","短い",0],
+   [1713036,"魔法ビームカッター ビーンシャキーン","0:03","",0],
+   [146974,"シャキーン(クリティカルヒット/斬撃)","0:00","忍者のシリーズ(146968〜146987)",0],
+   [1077227,"シュイン！(風、かまいたち、風魔法)","0:01","斬り抜けの風",0],
+   [889519,"攻撃音 斬撃 ゲーム 汎用 バシュキン","0:02","",0],
+ ]},
+ { id:"hith", name:"ヒット音: 強スキル(LB＋Y・打ち上げ・分身の多段)", aim:"AttackCol::GetHitSeName の SkillHeavyAttack。分身の判定で2回、そのあと着地の衝撃(ImpactSkillAttack は今は HitBlood)。",
+   list:[
+   [1595321,"重厚な斬撃 衝撃音 バキン系","0:04","",1],
+   [1745507,"ズビシャッ！デフォルメ感のある重い斬撃音","0:00","短い。同じシリーズ 1745517・1745522〜1745524",1],
+   [802644,"斬撃 映画風 強攻撃 重いジャキン","0:02","",1],
+   [1513602,"強斬撃 重厚な斬撃音","0:03","",0],
+   [1616165,"バキン、ジャキン系斬撃アタック音です！","0:03","",0],
+   [1587691,"斬撃 ジャキーン 砕け散る技系","0:03","",0],
+   [1346737,"リアル系斬撃 刀 カッコイイ系","0:02","",0],
+   [1322657,"シュパボウンボン（爆破剣・攻撃・魔法剣）","0:01","",0],
+ ]},
+ { id:"start", name:"発生音: スキル共通(LB＋X・Y を押した瞬間)", aim:"ゲージを使ってスキルが出た合図。弱・強で同じ音にするならここから1つ。",
+   list:[
+   [1017080,"格闘ゲーム/必殺技/発動/キャンセル","0:02","同じシリーズ 1017067・1017075・1017083・1017084・1017087",1],
+   [20797,"「シャキン」必殺技発動や魔法発動など。","0:01","短い",1],
+   [980969,"プシュシャキーン（必殺剣・必殺技・高速）","0:01","",1],
+   [52491,"超必殺技発動（シュピイイン）","0:02","",0],
+   [60297,"キュィィィン！(パワーアップ、技発動時)","0:01","",0],
+   [1465050,"シャキーン（カットインっぽい音）","0:03","",0],
+   [60929,"シュルリリリッ(ワープ、出現、技発動)","0:02","",0],
+ ]},
+ { id:"startw", name:"発生音: 弱スキル(瞬歩・光)", aim:"弱と強で音を分けるなら。瞬間移動する感じ。12/04 の候補(1029945・369875)もある。",
+   list:[
+   [827667,"シュイン！(瞬間移動する音)","0:01","",1],
+   [146971,"シュバッ(瞬間移動/ジャンプ/斬撃)","0:00","短い",1],
+   [1469832,"衝撃音 ワープ シュオン 高速移動","0:02","",0],
+   [172462,"【シュイン】出現 ワープ 発動 瞬間移動","0:03","短い版 171339・171341",0],
+   [1657098,"瞬間移動 影分身 シュワバババババ","0:02","12/04 の候補",0],
+ ]},
+ { id:"starth", name:"発生音: 強スキル(打ち上げ・分身)", aim:"分身が出る・力をためて打ち上げる感じ。12/04 の候補(1652089・944415)もある。",
+   list:[
+   [1652089,"逃走・分身・消失・出現","0:02","12/04 の候補",1],
+   [1529087,"忍法 雲隠れの術 バババシュバッ","0:02","",1],
+   [1606822,"召喚魔法 中 ヒュルルシャキーン","0:02","",0],
+   [990205,"リアル系戦闘用 タメ攻撃 魔法 技系","0:03","",0],
+   [1613813,"忍法 煙隠れ キュボワンボワン","0:02","",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("skill_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("skill_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

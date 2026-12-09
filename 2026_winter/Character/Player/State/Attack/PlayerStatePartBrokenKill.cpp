@@ -9,6 +9,7 @@
 #include "Battle/BattleManager.h"
 #include "Battle/ResultRecorder.h"
 #include <algorithm>
+#include <iterator>
 
 namespace
 {
@@ -50,6 +51,26 @@ namespace
 	//実行中の動く速度(パターンB)
 	constexpr float kExecuteSpeedB = 20.0f;
 
+	//音を鳴らすタイミング(何番目のアニメの何フレームか)
+	//パターンA: 0=Combo_Attack_01_01 1=Assasin04(StabChest)、パターンB: 0=Assasin01(RunSlashFinisher)
+	struct PartBrokenSe
+	{
+		CharacterBase::PartBrokenPattern pattern;
+		int animStep;
+		float animFrame;
+		const char* name;
+	};
+	const PartBrokenSe kSeList[] = {
+		{ CharacterBase::PartBrokenPattern::A, 0, 5.0f, "PartBrokenReady" },//踏み込んで斬る振りの始まり(刀の先が速くなる6〜10F)
+		{ CharacterBase::PartBrokenPattern::A, 1, 21.0f, "PartBrokenStab" },//突き刺す(刀が前に出きるのが22F、止まるのが25F)
+		{ CharacterBase::PartBrokenPattern::A, 1, kPatternAHeadBrokenAnimFrame, "PartBrokenHead" },//首が飛ぶ
+		{ CharacterBase::PartBrokenPattern::B, 0, 9.0f, "PartBrokenReady" },//刀を下ろして構える(9〜12F)
+		{ CharacterBase::PartBrokenPattern::B, 0, 22.0f, "PartBrokenDash" },//一閃(刀の先が一番速いのが23F)
+		{ CharacterBase::PartBrokenPattern::B, 0, kEndMoveFrame, "PartBrokenHead" },//首が飛ぶ
+		{ CharacterBase::PartBrokenPattern::B, 0, 82.0f, "PartBrokenEndSwing" },//血振り(64〜76F)の後の振り直し(82〜93F、刀の先が一番速いのが87〜88F。音の一番強い所は頭から約0.1秒)
+	};
+	constexpr int kSeNum = static_cast<int>(std::size(kSeList));
+
 }
 
 PlayerStatePartBrokenKill::PlayerStatePartBrokenKill(std::weak_ptr<Player> player):PlayerState(player)
@@ -76,6 +97,8 @@ void PlayerStatePartBrokenKill::Enter()
 
 	//パターン分岐//もっと細かく分けてもいい
 	SelectedPattern();
+	m_animStep = 0;
+	m_isSePlayed.assign(kSeNum, false);
 
 	//確殺対象を固定する
 	player->SetIsPartBrokenKilling(true);
@@ -160,6 +183,25 @@ void PlayerStatePartBrokenKill::Update()
 	}
 
 	player->m_anim.Update();
+	UpdateSe();
+}
+
+void PlayerStatePartBrokenKill::UpdateSe()
+{
+	auto player = m_owner.lock();
+	if (!player) return;
+
+	const float frame = player->m_anim.GetNowAnimFrame();
+	for (int i = 0; i < kSeNum; ++i)
+	{
+		const auto& se = kSeList[i];
+		if (m_isSePlayed[i]) continue;
+		if (se.pattern != m_pattern || se.animStep != m_animStep) continue;
+		if (frame < se.animFrame) continue;
+
+		System::GetInstance().GetSoundManager().PlaySE(se.name);
+		m_isSePlayed[i] = true;
+	}
 }
 
 void PlayerStatePartBrokenKill::Exit()
@@ -266,6 +308,7 @@ void PlayerStatePartBrokenKill::PatternAUpdate()
 		{
 			m_state = PartBrokenKill::Execute;
 			player->m_anim.ChangeAnimWithModelHandle(player->m_modelHandle, player->GetAnimName("Assasin04"), false, 1.0f);
+			m_animStep = 1;
 			System::GetInstance().SetTimeScale(1.0f);
 			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenACamera);
 		}

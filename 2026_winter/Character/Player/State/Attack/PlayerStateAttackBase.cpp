@@ -544,6 +544,11 @@ void PlayerStateAttackBase::ReleaseAttackCol()
 		m_attackCol->SetLifeTimeLimited();
 		m_attackCol.reset();
 	}
+	ReleaseDropAttackCol();
+}
+
+void PlayerStateAttackBase::ReleaseDropAttackCol()
+{
 	//下降攻撃の追加ヒット用も同じ消し方
 	if (m_dropAttackCol)
 	{

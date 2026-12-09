@@ -268,7 +268,7 @@ void AttackCol::PlayerAttackOnCollision(Collider& other)
 				}
 				if (m_hitIds.empty())
 				{
-					System::GetInstance().GetSoundManager().PlaySE("HitBlood");
+					System::GetInstance().GetSoundManager().PlaySE("HitSlash");
 				}
 
 
@@ -451,7 +451,15 @@ std::string AttackCol::GetHitSeName()const
 	case AttackType::ImpactAttack:
 	case AttackType::ImpactSkillAttack:
 		return "HitBlood";
-	default:
+	case AttackType::SkillHeavyAttack:
+	case AttackType::SkillLightAttack:
+		//スキルの音が無ければ普通の音
+		if (System::GetInstance().GetSoundManager().HasSE("HitSkill"))
+		{
+			return "HitSkill";
+		}
 		return "HitSlash";
+	default:
+		return "HitBlood";
 	}
 }

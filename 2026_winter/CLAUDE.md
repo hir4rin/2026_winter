@@ -3491,3 +3491,29 @@
 - 直したこと: `ApplyAdjustments` で、無効でも `AttackCol`(と派生: FixedAttackCol・SkillAttackCol)は `ApplyPos` を呼ぶ。キャラの体は今まで通り無効なら動かさない(登場演出などで体を無効にして SetPos で動かしているため)。
 - 判定は半径150・前へ50+30なので、それでも体の後ろに約70はみ出す(前からの作り)。
 - Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**。
+
+### 2026-12-09 スキル攻撃のヒット音を分けた
+- `AttackCol::GetHitSeName`: `SkillHeavyAttack`(LB+Y・空中スキル)・`SkillLightAttack`(LB+X)は `HitSkill`。`SoundManager::HasSE` で読めていなければ今まで通り `HitSlash`。
+- `SoundManager` のプレイヤーのSEの表に `HitSkill` = `data/Sound/SE/Player/HitSkill.wav`(音量 `kSkillHitSEVolumeRate` 1.5)。**ファイルはまだ無い**(入れれば鳴る)。
+- スキルの着地の衝撃(`ImpactSkillAttack`)と血殺の一撃は今まで通り `HitBlood`。
+- Debug・Release(x64)のビルドは通った。音は聞いていない。
+- **強スキルのヒット音が変になる原因(推定・未修正)**: スキル弱1(index 16)は上昇(moveSpeedY 30)で区間が2つなので `m_dropAttackCol` が作られ、上昇中は `AttackMoveMent` が毎フレーム `UpdateDropAttackWindow` を呼ぶ。これは区間0を見ないので `m_lastAttackWindow` を毎フレーム -1 に戻す。
+  そのあと `UpdateSkillAttackCol` → `UpdateAttackWindow(m_skillAttackCol)` が区間0(9.6〜19)を毎フレーム「新しい区間」と見て `ClearHitIds` するので、**区間0の間ずっと毎フレーム当たり直す**(ダメージもヒット音も毎フレーム。音は3つのバッファで鳴らし直しになる)。
+- (追記)**直した**: `PlayerStateSkillAttack::Enter` で、スキル弱1(16)だけ `CreateSkillAttackCol` の後に `ReleaseDropAttackCol()` で `m_dropAttackCol` を消す(多段は分身の判定 `m_skillAttackCol` が出す)。`ReleaseDropAttackCol` は `ReleaseAttackCol` から切り出した。
+  区間0で毎フレーム当たっていた分がなくなるので、**この段のダメージは減る**。Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**。
+
+### 2026-12-10 確殺の音(アニメのフレームで鳴らす)・ヒット音の入れ替え
+- 確殺の SE 5つ(`data/Sound/SE/Player/PartBrokenReady / Stab / Dash / Head / EndSwing.wav`、元は audiostock の 1620460 / 1554185 / 131963 / 643694 / 1620463。`tools/SePrep/PrepPlayerSe.sh` で整えた)を `SoundManager` の `playerSes[]` に登録(音量 `kPartBrokenSEVolumeRate` 1.5)。
+- `PlayerStatePartBrokenKill.cpp` 先頭の `kSeList`(パターン・何番目のアニメか・アニメのフレーム・SE名)で鳴らす。`UpdateSe()` がアニメの Update の後で見る。パターンAは2つのアニメをつなぐので `m_animStep`(0=Combo_Attack_01_01、1=Assasin04)。
+- フレームは刀の先・手の動きを1フレームずつ測って決めた(scratchpad の setiming。probe と同じ刀の先の位置):
+  - A: 構え 5F(Combo_Attack_01_01 の振りは 6〜10F が速い) / 突き刺す 21F(Assasin04。刀が前に出きるのが22F、止まるのが25F) / 首 37F
+  - B(RunSlashFinisher): 構え 9F(刀を下ろす 9〜12F) / 一閃 22F(刀の先が一番速いのが23F) / 首 39F / 終わり際 82F(このアニメに納刀は無い。64〜76F で血振り、82〜93F で振り直し。最初は納刀の音 1620449 を 88F→92F で鳴らしていたが、振り直しの風切り 1620463(刀を振る音 弱・余韻あり)に替えた。音の一番強い所が頭から約0.1秒なので、刀の先が一番速い 87〜88F に合うよう 82F)
+- 必殺技・血殺のヒット音を HitSlash に、`GetHitSeName` の default(弱攻撃など)を HitBlood にした(強攻撃などは HitBlood のまま)。
+- Debug・Release(x64)のビルドは通った。**音は聞いていない**。
+
+### 2026-12-10 スキルを出した音・スキルのヒット音を決めた
+- `tools/AudiostockSearch/skill_se.html` で選んだ(弱・強共通): スキルを出した音 = audiostock 1160530「魔法効果のある剣の攻撃音」→ `SkillStart.wav`、ヒット音 = 1587691「斬撃 ジャキーン 砕け散る技系」→ `HitSkill.wav`。
+- (12/10)ファイルを置いた(`SkillStart.wav` 1.40秒・`HitSkill.wav` 1.75秒)。作り直すときは `Downloads` に `audiostock_1160530` / `audiostock_1587691`(wav か mp3)を落として `bash tools/SePrep/PrepPlayerSe.sh` を流すと `data/Sound/SE/Player/` にできる(2行を足した)。
+- `SoundManager`: 使っていなかった `SkillAirSE` を `SkillStart`(`SkillStart.wav`、音量 `kSkillStartSEVolumeRate` 1.5)に置き換えた。ファイルが無い間は鳴らないだけ。
+- `PlayerStateSkillAttack::Enter` で `SkillStart` を鳴らす。打ち上げから自動でつながるスキル1(16)では鳴らさない(LB＋Y は打ち上げのときに1回)。弱スキルは段ごと(押すたび)に鳴る。
+- Debug・Release(x64)のビルドは通った。音は聞いていない。

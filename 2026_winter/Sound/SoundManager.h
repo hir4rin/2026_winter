@@ -28,6 +28,7 @@ public:
 	void Update();
 
 	void PlaySE(const std::string& name);
+	bool HasSE(const std::string& name)const;//読めている音か
 	void PlayBgm(const std::string& name);//同じ曲が鳴っていれば何もしない
 	void ChangeBgm(const std::string& name, int fadeFrames);//今の曲をフェードアウトしながら切り替える
 	void PlaySELoop(const std::string& name);

@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>確殺の SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>確殺の SE の候補(A 近距離・B 遠距離)</h1>
+  <div class="hint">12/09 に audiostock のタイトルで選んだ候補。<b>耳では選んでいない</b>。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。鳴らす場所は <code>PlayerStatePartBrokenKill.cpp</code>。一覧は <code>player_se_list.md</code> の「確殺」。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"head", name:"③ 首が飛ぶ(A・B 共通)", aim:"Execute → End、PlayFloorBlood の隣。いちばん大事な音。A はスロー(0.4)の中なので余韻の長いものが合いそう。",
+   list:[
+   [788454,"鬼の首を斬る 斬撃 鬼狩り","0:03","余韻が長い",1],
+   [643694,"斬首、剣、強烈なスラスト、血しぶき","0:03","643692〜643697 のシリーズ。643696・643697 は頭が落ちて転がる音まで入る",1],
+   [643696,"斬首(頭が落ちて転がる版)","","上の同じシリーズ",0],
+   [518788,"剣で首を切る","0:02","",0],
+   [517539,"剣による斬首","0:01","4種 517536〜517539",0],
+   [131999,"斬撃・剣で一閃・飛沫する血液","0:01","",0],
+   [1580428,"斬撃 時代劇 とどめ ズシャウ","0:01","",0],
+   [1620441,"斬撃音 重(斬り殺す)","0:02","",0],
+ ]},
+ { id:"blood", name:"③ に重ねる血の噴き出し", aim:"首が飛ぶ音に重ねる用。",
+   list:[
+   [1696828,"斬撃&血飛沫「ザシュ」","0:01","",1],
+   [141802,"血しぶき ビシャッ","0:01","",1],
+   [1255134,"出血 血が飛び散る ビャッ","0:00","",0],
+   [228394,"ぶしゃーっ","0:00","",0],
+ ]},
+ { id:"stab", name:"②A 胸を突き刺す", aim:"Start → Execute(Assasin04 に切り替える所)。",
+   list:[
+   [850662,"斬撃：武器を突き立てる4","0:01","1〜5 は 850658〜850663",1],
+   [945600,"ナイフを刺して血が勢いよく出る音","0:01","",1],
+   [1554185,"トドメを刺す 刺さった状態からえぐる","0:00","",0],
+   [1423857,"ズサ(肉に刃物を突き刺す)","0:00","",0],
+ ]},
+ { id:"dash", name:"②B 駆け抜ける一閃", aim:"Start → Execute(kStartMoveFrame)。",
+   list:[
+   [1288882,"ズッシュバッ(居合切り・必殺技)","0:00","",1],
+   [1097552,"ツバァーン(鋭く斬り裂く剣の一閃)","0:02","",1],
+   [131963,"斬撃・クリティカル時・剣で一閃","0:01","長さ違い 131960・131962・131964",0],
+ ]},
+ { id:"enter", name:"① 入った瞬間(A 斬り上げ・B 構え)", aim:"Enter の case A / case B。A は振りの音(AttackSwordAirSE)を流用してもよい。",
+   list:[
+   [1697398,"刀を数センチだけ抜き、すぐ鞘に戻す緊張感","0:00","B 向き",1],
+   [1620460,"刀・剣を強く構える音","0:01","A・B どちらも",1],
+   [1564152,"シューシャキーン(抜刀)","0:06","B 向き",0],
+   [131963,"斬撃・剣で一閃","0:01","A 向き(②B と同じ)",0],
+ ]},
+ { id:"sheath", name:"B の最後の納刀(決め)", aim:"End の後(アニメの終わり)。",
+   list:[
+   [1696450,"スタイリッシュでかっこいい刀の納刀音","0:00","",1],
+   [1697538,"刀を鞘に納め、最後にチャキンと鳴る","0:00","",1],
+   [1620449,"刀を納める音 納刀","0:01","12/04 の候補にもある。<b>今ゲームに入っている</b>",0],
+ ]},
+ { id:"end2", name:"B の終わり際(12/10 に足した別の候補)", aim:"アニメには納刀が無く、64〜76F で血振り → 82〜93F で振り直して刀を立てて止まる。今は 92F で鳴らす。振り直しの風切り(82F あたり)と止まる所の金属音(92F)を2つ重ねてもよい。",
+   list:[
+   [1696455,"刀を構え直し、刃が鋭く鳴る力強い金属音","","止まる所(92F)。動きにいちばん近い名前",1],
+   [86978,"刀、剣を構える音。「チャキ」","","止まる所(92F)",1],
+   [52459,"刀を構える(チャキッ)","","止まる所(92F)",0],
+   [1620457,"刀・剣を構える音","","止まる所(92F)。入った瞬間の音(1620460)と同じシリーズ",0],
+   [1697391,"刀を動かした際に鳴る、カチャッとした繊細な音","","止まる所(92F)。小さめ",0],
+   [1277480,"刀～剣～構える～戦闘～キン カキン 01","","止まる所(92F)。01〜05(1277480〜1277485)",0],
+   [1668609,"刀、納刀強め・ガキーン・キンッ","","止まる所(92F)。強め",0],
+   [1620467,"刀を振る音 強(余韻あり)","","振り直し(82F あたり)の風切り",1],
+   [1620463,"刀を振る音 弱(余韻あり)","","振り直し(82F あたり)の風切り。弱め",0],
+   [108570,"刀を振り払うような時代劇音","","血振り(64F あたり)",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("kakusatsu_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("kakusatsu_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

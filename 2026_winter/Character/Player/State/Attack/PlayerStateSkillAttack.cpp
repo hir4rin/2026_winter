@@ -60,6 +60,11 @@ void PlayerStateSkillAttack::Enter()
 	//スキル攻撃の何段目を再生するか決める
 	int currentComboIndex = SelectAnimInit();
 	const ComboNode& node = player->m_comboChain[currentComboIndex];
+	//スキルを出した音//打ち上げから自動でつながるスキル1は鳴らさない
+	if (currentComboIndex != ComboIndex::SkillAttack1)
+	{
+		System::GetInstance().GetSoundManager().PlaySE("SkillStart");
+	}
 	//スキル1,2は分身の姿勢で止めておく
 	if (IsSkillAttack1(currentComboIndex) || currentComboIndex == ComboIndex::SkillAttack2 || currentComboIndex == ComboIndex::SkillLightAttack1
 		|| currentComboIndex == ComboIndex::SkillLightAttack2)
@@ -103,7 +108,12 @@ void PlayerStateSkillAttack::Enter()
 	CreateAttackCol(node);
 	//地上スキル1だけ分身のところに判定を出す//m_attackDataを使うのでCreateAttackColの後
 	//空中版は上昇しないので普通のm_attackColでいい(多段ヒットもAttackMoveMentのほうでやってる)
-	if (currentComboIndex == ComboIndex::SkillAttack1)CreateSkillAttackCol();
+	if (currentComboIndex == ComboIndex::SkillAttack1)
+	{
+		CreateSkillAttackCol();
+		//分身の判定が多段を出すので要らない//m_lastAttackWindowを取り合って毎フレーム当たり直す
+		ReleaseDropAttackCol();
+	}
 }
 
 void PlayerStateSkillAttack::Update()
