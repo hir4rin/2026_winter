@@ -58,6 +58,11 @@ namespace
 	constexpr float kItemPitch = 44.0f;
 	constexpr float kItemHeight = 36.0f;
 	constexpr float kSelectX1 = 66.0f, kSelectX2 = 412.0f;
+	constexpr float kItemPitchLabeled = 66.0f;//札があるときの項目の間隔
+	constexpr float kItemHeightLabeled = 58.0f;
+	constexpr float kItemNameOffsetY = 22.0f;//札の下の名前のずれ
+	constexpr float kItemLabelOffsetY = -3.0f;//札を少し上へ
+	constexpr float kItemClipRight = 404.0f;//これより右は描かない
 
 	//右のパネル
 	constexpr float kDetailX1 = 460.0f, kDetailY1 = 117.0f, kDetailX2 = 1037.0f, kDetailY2 = 493.0f;
@@ -221,9 +226,9 @@ float MenuUI::ItemTextOffsetX(int index) const
 
 float MenuUI::SelectBarY() const
 {
-	const float y = kItemStartY + kItemPitch * m_cursor;
+	const float y = kItemStartY + ItemPitch() * m_cursor;
 	if (m_prevCursor < 0) return y;
-	const float prevY = kItemStartY + kItemPitch * m_prevCursor;
+	const float prevY = kItemStartY + ItemPitch() * m_prevCursor;
 	const float t = (std::min)(1.0f, static_cast<float>(m_selectFrame) / kSlideFrame);
 	const float inv = 1.0f - t;
 	return y + (prevY - y) * inv * inv * inv;
@@ -325,13 +330,13 @@ void MenuUI::DrawListPanel()
 	for (int i = 0; i < static_cast<int>(m_items.size()); ++i)
 	{
 		if (i == m_cursor) continue;
-		const float y = kItemStartY + kItemPitch * i;
+		const float y = kItemStartY + ItemPitch() * i;
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(static_cast<int>(200 * dim)));
 		SetDrawBright(kRedR, kRedG, kRedB);
-		DrawExtendGraph(ToScreenX(kItemBracketX), ToScreenY(y), ToScreenX(kItemBracketX + 12.0f), ToScreenY(y + kItemHeight), m_bracketHandle, TRUE);
+		DrawExtendGraph(ToScreenX(kItemBracketX), ToScreenY(y), ToScreenX(kItemBracketX + 12.0f), ToScreenY(y + ItemHeight()), m_bracketHandle, TRUE);
 		SetDrawBright(255, 255, 255);
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(static_cast<int>(255 * dim)));
-		DrawStringToHandle(ToScreenX(kItemX + ItemTextOffsetX(i)), ToScreenY(y + 6.0f), m_items[i].c_str(), red, m_itemFont);
+		DrawItemText(i, kItemX + ItemTextOffsetX(i), y + 6.0f, red, GetColor(170, 40, 58));
 	}
 
 	if (m_cursor < 0 || m_cursor >= static_cast<int>(m_items.size())) return;
@@ -354,20 +359,69 @@ void MenuUI::DrawListPanel()
 	}
 
 	const float barY = SelectBarY();
-	DrawSelectBar(kSelectX1 + outX, barY, kSelectX2 - kSelectX1, kItemHeight);
+	DrawSelectBar(kSelectX1 + outX, barY, kSelectX2 - kSelectX1, ItemHeight());
 	if (flash > 0.0f)
 	{
 		SetDrawBlendMode(DX_BLENDMODE_ADD, Alpha(static_cast<int>(255 * flash)));
-		DrawBox(ToScreenX(kSelectX1 + outX), ToScreenY(barY), ToScreenX(kSelectX2 + outX), ToScreenY(barY + kItemHeight), GetColor(255, 220, 228), TRUE);
+		DrawBox(ToScreenX(kSelectX1 + outX), ToScreenY(barY), ToScreenX(kSelectX2 + outX), ToScreenY(barY + ItemHeight()), GetColor(255, 220, 228), TRUE);
 	}
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
-	DrawStringToHandle(ToScreenX(kItemX + ItemTextOffsetX(m_cursor) + outX), ToScreenY(barY + 6.0f), m_items[m_cursor].c_str(), GetColor(255, 236, 238), m_itemFont);
+	DrawItemText(m_cursor, kItemX + ItemTextOffsetX(m_cursor) + outX, barY + 6.0f, GetColor(255, 236, 238), GetColor(255, 180, 190));
 
 	if (m_decideFrame >= 0)
 	{
 		m_alpha = alphaBackup;
 		SetDrawAreaFull();
 	}
+}
+
+bool MenuUI::HasItemLabels() const
+{
+	for (const std::string& label : m_itemLabels)
+	{
+		if (!label.empty()) return true;
+	}
+	return false;
+}
+
+float MenuUI::ItemPitch() const
+{
+	if (HasItemLabels())
+	{
+		return kItemPitchLabeled;
+	}
+	return kItemPitch;
+}
+
+float MenuUI::ItemHeight() const
+{
+	if (HasItemLabels())
+	{
+		return kItemHeightLabeled;
+	}
+	return kItemHeight;
+}
+
+void MenuUI::DrawItemText(int index, float x, float y, unsigned int color, unsigned int labelColor)
+{
+	//枠からはみ出さないように切る
+	RECT area;
+	GetDrawArea(&area);
+	SetDrawArea(area.left, area.top, (std::min)(static_cast<int>(area.right), ToScreenX(kItemClipRight)), area.bottom);
+
+	//札があるときは上に札、下に名前
+	float nameY = y;
+	if (HasItemLabels())
+	{
+		nameY += kItemNameOffsetY;
+	}
+	if (index < static_cast<int>(m_itemLabels.size()) && !m_itemLabels[index].empty())
+	{
+		DrawStringToHandle(ToScreenX(x), ToScreenY(y + kItemLabelOffsetY), m_itemLabels[index].c_str(), labelColor, m_smallFont);
+	}
+	DrawStringToHandle(ToScreenX(x), ToScreenY(nameY), m_items[index].c_str(), color, m_itemFont);
+
+	SetDrawArea(area.left, area.top, area.right, area.bottom);
 }
 
 void MenuUI::DrawSelectBar(float x, float y, float w, float h)
@@ -728,6 +782,16 @@ void MenuUI::DrawWrapText(float x, float y, float width, float lineHeight, const
 	{
 		//Shift-JISの2バイト文字
 		const unsigned char c = static_cast<unsigned char>(text[pos]);
+		//改行
+		if (c == '\n')
+		{
+			const std::string str = text.substr(lineStart, pos - lineStart);
+			DrawStringToHandle(ToScreenX(x), ToScreenY(y + lineHeight * line), str.c_str(), color, font);
+			line++;
+			pos++;
+			lineStart = pos;
+			continue;
+		}
 		const size_t len = ((c >= 0x81 && c <= 0x9F) || (c >= 0xE0 && c <= 0xFC)) ? 2 : 1;
 		const size_t next = (std::min)(pos + len, text.size());
 		const int w = GetDrawStringWidthToHandle(text.c_str() + lineStart, static_cast<int>(next - lineStart), font);

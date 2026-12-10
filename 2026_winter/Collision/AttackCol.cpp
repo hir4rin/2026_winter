@@ -268,7 +268,7 @@ void AttackCol::PlayerAttackOnCollision(Collider& other)
 				}
 				if (m_hitIds.empty())
 				{
-					System::GetInstance().GetSoundManager().PlaySE("HitSlash");
+					System::GetInstance().GetSoundManager().PlaySE("KessatsuHit");
 				}
 
 

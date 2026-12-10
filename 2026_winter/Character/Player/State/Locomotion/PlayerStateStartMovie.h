@@ -29,6 +29,7 @@ private:
     };
 
     void UpdateLeap(Player& player);
+    void UpdateLeapSound();
     void UpdateFall(Player& player);
     void StartAttackAnim(Player& player);
     void UpdatePlunge(Player& player);
@@ -43,6 +44,8 @@ private:
     Phase m_phase = Phase::Roof;
     float m_frameCount = 0.0f;
     bool m_isAttackAnim = false;
+    bool m_isLiftOffSe = false;//踏み切りの音を鳴らしたか
+    bool m_isLeapWhooshSe = false;//跳び上がる風切りの音を鳴らしたか
     int m_fallTrailEffect = -1;
     int m_fallTrailPlaying = -1;
     int m_landEffect = -1;

@@ -18,6 +18,8 @@ public:
 	void SetTitle(const std::string& title) { m_title = title; }
 	void SetListHeader(const std::string& header) { m_listHeader = header; }
 	void SetItems(const std::vector<std::string>& items) { m_items = items; }
+	//項目の上に小さい字で出す札(空なら出さない)。名前はその下に出す
+	void SetItemLabels(const std::vector<std::string>& labels) { m_itemLabels = labels; }
 	//カーソルが変わったら選択帯のアニメをやり直す
 	void SetCursor(int cursor);
 	//image: 画像モードのときに敷く画像(-1 なら画像なし)。名前が変わると前の画像から斬って替わる
@@ -49,6 +51,12 @@ protected:
 	float ItemTextOffsetX(int index) const;
 	//選択帯のY(前の項目から滑ってくる)
 	float SelectBarY() const;
+	//項目の札と名前を描く(枠からはみ出す分は切る)
+	void DrawItemText(int index, float x, float y, unsigned int color, unsigned int labelColor);
+	//札がある項目があるか(あれば項目を2段にする)
+	bool HasItemLabels() const;
+	float ItemPitch() const;
+	float ItemHeight() const;
 	//「詳細」のような見出しと右へ伸びる線
 	void DrawHeaderLine(float x1, float y, float x2, const std::string& label);
 	//線が左から右へ薄くなる横線
@@ -69,6 +77,7 @@ protected:
 	std::string m_title;
 	std::string m_listHeader;
 	std::vector<std::string> m_items;
+	std::vector<std::string> m_itemLabels;
 	std::string m_detailHeader;
 	std::string m_detailName;
 	std::string m_detailText;

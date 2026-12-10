@@ -35,6 +35,9 @@ struct StageInfo
 	int targetClearSec = 300;//リザルトのタイムが満点になる秒数(仮)
 	StageType nextStage = StageType::Num;//リザルトの「次へ」で進むステージ(Numならステージセレクトへ)
 	const char* bgm = nullptr;//ステージのBGM(SoundManagerの名前)
+	const char* chapter = nullptr;//チャプター番号の表示(無ければチャプターではない)
+	const char* highlight = nullptr;//ステージセレクトの備考に出す見どころ(無ければ出さない)
+	const char* chapterLabel = nullptr;//ステージセレクトの一覧で名前の左に小さく出す札
 };
 
 
@@ -45,10 +48,10 @@ namespace StageData
 	{ {
 		{ "テストステージ", "今までの動作確認用ステージ", AsyncData::TitleStageModel, AsyncData::TitleStageModel, false, 1, 1, false, nullptr, 300, StageType::Num, "Stage_Test" },
 		{ "デモステージ", "屋上 → 通り → 高架道路 → ボス広場(壁走り・壁キックで進む)", AsyncData::DemoStageModel, AsyncData::DemoStageModel, false, 3, 3, false, nullptr, 300, StageType::Num, "Stage_Demo" },
-		{ "列車ステージ", "トンネルを走るDDO列車の上で戦う。平台車 → 車内 → スロープで屋根 → 車内 → 最後尾", AsyncData::TrainStageModel, AsyncData::TrainStageColModel, true, 4, 4, false, nullptr, 300, StageType::Tutorial, "Stage_Train" },
-		{ "ステージ1", "雨の街 → ピラミッド前の広場 → 壁走りで溝を越える → 閉じた部屋 → ボス広場", AsyncData::CyberStageModel, AsyncData::CyberStageColModel, false, 5, 5, true, "data/Stage/CyberStage/Sky", 300, StageType::Num, "Stage_Cyber" },
-		{ "チュートリアル", "操車場 → 壁キック → 壁走り → 倉庫で暗殺 → 街で連続壁走りと空中暗殺 → 戦闘 → 長い縦穴", AsyncData::TutorialStageModel, AsyncData::TutorialStageColModel, false, 6, 6, true, "data/Stage/CyberStage/Sky", 180, StageType::Cyber, "Stage_Tutorial" },
-		{ "トレーニング", "四角い部屋。西の壁で壁走り、北東の縦穴を壁キックで登る、真ん中の広場で戦う", AsyncData::TrainingRoomModel, AsyncData::TrainingRoomColModel, false, 7, 7, false, nullptr, 300, StageType::Num, "Stage_Training" },
+		{ "闇路の鉄棺", "闇のトンネルを疾走する装甲列車。\n車両に潜む刺客を斬り伏せ、最後尾まで駆け抜けろ。", AsyncData::TrainStageModel, AsyncData::TrainStageColModel, true, 4, 4, false, nullptr, 300, StageType::Tutorial, "Stage_Train", "チャプター0", "基本的な戦闘", "CHAPTER 0" },
+		{ "紅雨の機巧都市", "紅い雨が降りしきる夜の機巧都市。\n摩天楼の奥で、鋼の王が目を覚ます。", AsyncData::CyberStageModel, AsyncData::CyberStageColModel, false, 5, 5, true, "data/Stage/CyberStage/Sky", 300, StageType::Num, "Stage_Cyber", "チャプター2", "強敵 キングメカ", "CHAPTER 2" },
+		{ "影渡りの操車場", "操車場に響くのは、己の足音だけ。\n影を渡り、気づかれる前に斬れ。", AsyncData::TutorialStageModel, AsyncData::TutorialStageColModel, false, 6, 6, true, "data/Stage/CyberStage/Sky", 180, StageType::Cyber, "Stage_Tutorial", "チャプター1", "壁キック・壁走り・暗殺", "CHAPTER 1" },
+		{ "トレーニング", "思うままに技を試せる鍛錬の間。\n敵の数や動きを変えて、腕を磨け。", AsyncData::TrainingRoomModel, AsyncData::TrainingRoomColModel, false, 7, 7, false, nullptr, 300, StageType::Num, "Stage_Training", nullptr, "敵や設定を変えて練習" },
 	} };
 
 	inline const StageInfo& GetInfo(StageType type)

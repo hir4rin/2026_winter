@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kingmech のトドメの SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kingmech のトドメの SE の候補(曲は止めて SE だけ)</h1>
+  <div class="hint">12/10 に audiostock のタイトルで選んだ候補。<b>耳では選んでいない</b>。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。鳴らす場所は <code>KingmechFinisher.cpp</code>(段ごと)。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"stagger", name:"① 膝をつく(Stagger)", aim:"HPが0になった瞬間。スロー(0.35)の中で膝をつく。機械が止まる音＋重い金属の音を重ねるとよさそう。",
+   list:[
+   [1156256,"シャットダウン　スリープ　ロボット　停止","0:04","機械が止まる",1],
+   [825646,"（シューン）機械のパワーダウン 01","0:09","長い。02 は 821549",1],
+   [961041,"機械ダウン、壊れるA０７","0:04","同じシリーズ 961040 など",0],
+   [1010839,"効果音｜巨大ロボットの衝撃音 A","0:04","膝が床に着く所",1],
+   [1092996,"大きな金属 鉄骨 崩れる ぶつかる 事故","0:05","膝が床に着く所。シリーズが多い",0],
+   [1694339,"体重で鉄がギギギと軋む、壊れそうな音","0:01","膝をつくときの軋み",0],
+ ]},
+ { id:"stance", name:"② 長い刀で構える(Stance)", aim:"刀身が伸びて、血を吸い込む(45F で伸びきる)。溜めの音。",
+   list:[
+   [191123,"ヒュイィィ(力や気を溜める音) 03","0:03","01〜03(191121〜191123)",1],
+   [1275633,"力を溜める、チャージ_B","0:04","_A は 1275632",0],
+   [1117114,"オーラ　気　謎のアイテム　光　剣サーベル","0:05","刀が光る感じ",1],
+   [1697398,"刀を数センチだけ抜き、すぐ鞘に戻す緊張感","0:00","構えの最初に",0],
+ ]},
+ { id:"rise", name:"③ 跳ぶ・急降下(Rise → Dive)", aim:"真上へ跳ぶ → 頂点で止まる → 急降下。跳ぶ所は今のジャンプの SE(Jump・KickAirSE)を流用してもよい。",
+   list:[
+   [469791,"忍者の跳躍やキャラ消失","0:02","跳ぶ所",1],
+   [1737526,"素早く跳躍する衣擦れ音133","0:01","跳ぶ所。軽め",0],
+   [758330,"大彗星の急降下","0:03","急降下",1],
+   [1098116,"ビューンと左から急降下(戦闘機５)","0:02","急降下。左右に動くかも",0],
+ ]},
+ { id:"strike", name:"④ 着地しながら斬る(Strike → Kessatsu)", aim:"いちばん大事な音。着地の瞬間に止めて血殺(タイムスケール 0.02)。重い一閃＋止まる瞬間の音。",
+   list:[
+   [1506040,"斬撃音・敵を一刀両断する音","0:03","シリーズ 1505695〜1505701・1506040〜1506043",1],
+   [1411267,"攻撃音_大型の剣で真っ二つ（m1114）","0:03","",1],
+   [1653386,"必殺・破壊力抜群の重い一撃#3","0:03","#1・#2 は 1653384・1653385",1],
+   [802638,"斬撃　大剣　映画風　重く広がりのある音","0:02","",0],
+   [1595321,"重厚な斬撃　衝撃音　バキン系","0:04","金属を斬った感じ",0],
+   [94809,"ショックで時が止まるような演出_その1","0:04","止め絵に入る所に重ねる",1],
+ ]},
+ { id:"split", name:"⑤ 左右に割れる(Split)", aim:"止め絵が終わって上半身がずれて割れる(60F)。金属が軋んで、ずれて、崩れる。",
+   list:[
+   [1424543,"金属の軋む音_03","0:04","短い。ほかは 10秒以上",1],
+   [1092984,"大きな金属 鉄骨 崩れる ぶつかる 事故","0:04","割れて倒れる所",1],
+   [1452031,"破壊　アーマー　ヒュンドンバカーン","0:02","",0],
+   [1576034,"モーション　スライド06-3(遅い)","0:01","ずれる所。06-1〜06-6",0],
+   [1526357,"複合大爆発　ビギーンギギゴッドガーン","0:12","爆発させるなら(今の演出は爆発しない)",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("finisher_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("finisher_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

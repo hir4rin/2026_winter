@@ -5,6 +5,7 @@
 #include "Scene/ResultScene.h"
 #include "Scene/SceneMain.h"
 #include "Scene/TutorialScene.h"
+#include "Scene/StageSelectScene.h"
 #include "Input.h"
 #include <algorithm>
 #include <cstring>
@@ -152,6 +153,13 @@ void Application::Run()
 		id = id.substr(0, id.find(' '));
 		Input::GetInstance().Init();//ふだんは前のシーンで済ませている
 		sceneController.ResetScene<TutorialScene>(id);
+	}
+	//-select でステージセレクトだけを音なしで開く(見た目の確認用)
+	else if (strstr(GetCommandLineA(), "-select"))
+	{
+		Input::GetInstance().Init();
+		System::GetInstance().GetSoundManager().ToggleMute();
+		sceneController.ResetScene<StageSelectScene>();
 	}
 	else if (isBench)
 	{

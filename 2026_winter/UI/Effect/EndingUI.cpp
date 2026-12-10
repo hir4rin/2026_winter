@@ -239,12 +239,11 @@ void EndingUI::DrawSkip(float alpha, float holdRate)
 
 void EndingUI::DrawCredit(int index, int frame)
 {
-	//中身は仮
+	//枚数は TunnelEnding の kCreditNum と合わせる
 	static const char* const kCredits[][2] =
 	{
-		{ "Presented by", "SHINOBI PROJECT" },
-		{ "Original Concept by", "TEAM WINTER 2026" },
-		{ "Developed by", "KAGE NO STUDIO" },
+		{ "Chapter 0", "YAMIJI NO TEKKAN" },
+		{ "Developed by", "TAIKI HIRAO" },
 	};
 	constexpr int kCreditNum = static_cast<int>(sizeof(kCredits) / sizeof(kCredits[0]));
 	if (index >= kCreditNum || frame >= kCreditEndFrame)return;
@@ -294,19 +293,12 @@ void EndingUI::DrawCreditLine(const char* text, float centerX, float y, int font
 		DrawGlyph(xX, xY, "X", font, kXScale, flicker);
 	}
 
-	//横線のノイズ(暗い走査線と、はみ出す赤い線)
+	//暗い走査線
 	const float scale = Game::GetScale();
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, kScanlineAlpha);
 	for (float lineY = y; lineY < y + height; lineY += 3.0f * scale)
 	{
 		DrawBoxAA(startX, lineY, startX + width, lineY + scale, 0x000000, TRUE);
-	}
-	SetDrawBlendMode(DX_BLENDMODE_ADD, static_cast<int>(60 + 60 * Random01(seed, frame / 3, 7)));
-	for (int i = 0; i < 2; ++i)
-	{
-		const float lineY = y + height * (0.3f + 0.4f * Random01(seed, i, 11));
-		const float extend = width * (0.1f + 0.25f * Random01(seed, i, 13));
-		DrawBoxAA(startX - extend, lineY, startX + width + extend, lineY + scale, GetColor(150, 20, 30), TRUE);
 	}
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }

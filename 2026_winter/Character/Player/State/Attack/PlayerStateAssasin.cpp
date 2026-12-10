@@ -2,6 +2,7 @@
 #include "Character/Player/Player.h"
 #include "Character/Enemy/EnemyBase.h"
 #include "Main/System.h"
+#include "Sound/SoundManager.h"
 #include "Battle/BattleManager.h"
 #include "Battle/ResultRecorder.h"
 #include "../Camera/CameraManager.h"
@@ -17,6 +18,21 @@ namespace
 	constexpr float kExecuteSpeed = 8.0f;
 	//実行中のフレーム
 	constexpr float kExecuteTimer = 25.0f;
+
+	//音を鳴らすタイミング(Execution_02 のフレーム。スロー中はゲームの1フレームでアニメが0.49進む)//今ある音の組み合わせ
+	struct AssasinSe
+	{
+		float animFrame;
+		const char* name;
+	};
+	const AssasinSe kSeList[] = {
+		{ 7.0f, "PartBrokenHead" },//首が飛ぶ(頭が取れるのは14F。音の一番強い所は頭から約0.3秒)
+		{ 8.0f, "AirAssasinLeap" },//高く跳び上がる(13〜15F。音の一番強い所は頭から約0.2秒)
+		{ 19.0f, "AirAssasinGrab" },//敵が崩れ落ちる
+		{ 25.0f, "PartBrokenStab" },//振り下ろす(26〜29F)
+		{ 29.0f, "Land" },//着地
+	};
+	constexpr int kSeNum = static_cast<int>(std::size(kSeList));
 }
 
 PlayerStateAssasin::PlayerStateAssasin(std::weak_ptr<Player> player) :PlayerState(player)
@@ -33,6 +49,7 @@ void PlayerStateAssasin::Enter()
 {
 	auto player = m_owner.lock();
 	if (!player) return;
+	System::GetInstance().GetSoundManager().PlaySE("ExecutePress");//Yを押した瞬間
 	//落下禁止を有効化
 	player->SetPreventFall(true);
 	if (auto recorder = System::GetInstance().GetBattleMgr()->GetResultRecorder().lock()) recorder->AddTechnique(ResultData::Technique::Assasin);
@@ -136,6 +153,20 @@ void PlayerStateAssasin::Update()
 		return;
 	}
 	player->m_anim.Update();
+	UpdateSe();
+}
+
+void PlayerStateAssasin::UpdateSe()
+{
+	auto player = m_owner.lock();
+	if (!player) return;
+
+	const float frame = player->m_anim.GetNowAnimFrame();
+	while (m_seIndex < kSeNum && frame >= kSeList[m_seIndex].animFrame)
+	{
+		System::GetInstance().GetSoundManager().PlaySE(kSeList[m_seIndex].name);
+		++m_seIndex;
+	}
 }
 
 void PlayerStateAssasin::Exit()

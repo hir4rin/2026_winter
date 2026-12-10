@@ -68,12 +68,13 @@ namespace
 	constexpr float kPullBackFrame = 48.0f;//後ろへ引くフレーム数
 
 	//クレジット
-	constexpr int kCreditNum = 3;
+	constexpr int kCreditNum = 2;//EndingUIの kCredits の数と合わせる
 	constexpr int kCreditStartFrame = 60;//カメラが引いてから最初のクレジットまで
 	constexpr int kCreditLength = 216;//1枚が出ている長さ(EndingUIと同じにする)
 	constexpr int kCreditGap = 42;//次の1枚まで
 	constexpr int kLogoDelay = 30;//最後のクレジットからロゴまで
 	constexpr int kLogoLength = 366;//ロゴが出ている長さ(EndingUIと同じにする)
+	constexpr int kLogoSlashSeFrame = 30;//斬る音(EndingUIの kLogoCutStart と合わせる)
 	constexpr int kWalkFrame = 150;//ロゴが消えてから囲まれるまで歩ける長さ
 
 	//跳ぶ向き(床の端)を探す
@@ -144,6 +145,10 @@ namespace
 	constexpr int kSkipPromptFade = 20;
 	constexpr int kSkipBlackFrame = 30;//飛ばしてから真っ黒になるまで
 
+	//BGM
+	constexpr int kBossBgmFadeFrame = 120;//出口が見えたらボスの曲を消していく
+	constexpr const char* kEndingBgm = "Ending";//トンネルを抜けた瞬間から流す
+
 	constexpr int kRadioAmbush = 0;//無線の字幕の番号(EndingUIの文と合わせる)
 	constexpr int kRadioBeat = 1;
 }
@@ -177,6 +182,14 @@ TunnelEnding::~TunnelEnding()
 	if (m_fallTrailPlaying != -1) StopEffekseer3DEffect(m_fallTrailPlaying);
 	DeleteEffekseerEffect(m_leapBurstEffect);
 	DeleteEffekseerEffect(m_fallTrailEffect);
+	System::GetInstance().GetSoundManager().StopSE("FallWind");
+	System::GetInstance().GetSoundManager().StopSE("FallRush");
+}
+
+void TunnelEnding::FadeOutFallSound(int frames)
+{
+	System::GetInstance().GetSoundManager().FadeOutSE("FallWind", frames);
+	System::GetInstance().GetSoundManager().FadeOutSE("FallRush", frames);
 }
 
 void TunnelEnding::Update()
@@ -206,6 +219,7 @@ void TunnelEnding::Update()
 			stage->SetTunnelSpeedScale((std::max)(1.0f, m_exitStartDistance / (stage->GetTunnelSpeed() * kApproachFrame)));
 			ChangePhase(Phase::Approach);
 			m_skipPromptFrame = 0;//飛ばせることを知らせる
+			System::GetInstance().GetSoundManager().FadeOutBgm(kBossBgmFadeFrame);
 		}
 		break;
 	case Phase::Approach:
@@ -213,6 +227,7 @@ void TunnelEnding::Update()
 		{
 			stage->SetTunnelSpeedScale(1.0f);
 			ChangePhase(Phase::WhiteOut);
+			System::GetInstance().GetSoundManager().PlayBgm(kEndingBgm);
 		}
 		break;
 	case Phase::WhiteOut:
@@ -247,6 +262,7 @@ void TunnelEnding::Update()
 		if (m_frame >= kCreditStartFrame + kCreditNum * (kCreditLength + kCreditGap) + kLogoDelay) ChangePhase(Phase::Logo);
 		break;
 	case Phase::Logo:
+		if (m_frame == kLogoSlashSeFrame) System::GetInstance().GetSoundManager().PlaySE("TitleSlash");
 		if (m_frame >= kLogoLength) ChangePhase(Phase::Walk);
 		break;
 	case Phase::Walk:
@@ -266,6 +282,8 @@ void TunnelEnding::Update()
 				SetPosPlayingEffekseer3DEffect(m_fallTrailPlaying, foot.x, foot.y, foot.z);
 			}
 		}
+		//暗転に合わせて風と落下の音を消す
+		if (m_frame == kJumpBlackStart) FadeOutFallSound(kJumpBlackFrame);
 		if (m_frame == kFollowStartFrame)
 		{
 			//クレーンの位置から、落ちていくプレイヤーの横へ寄っていく
@@ -323,6 +341,8 @@ void TunnelEnding::StartSkip()
 	if (!battle)return;
 	m_skipFrame = 0;
 	battle->SetIsEventPlaying(true);
+	System::GetInstance().GetSoundManager().FadeOutBgm(kSkipBlackFrame);
+	FadeOutFallSound(kSkipBlackFrame);
 	if (auto player = m_player.lock())
 	{
 		player->SetHidden(false);
@@ -469,6 +489,9 @@ void TunnelEnding::StartJump()
 	SetRotationPlayingEffekseer3DEffect(burst, 0.0f, atan2f(m_jumpOutDir.x, m_jumpOutDir.z), 0.0f);
 	//落ちる間の煙の尾・火の粉・風の筋(位置は Jump の間ずっとプレイヤーに合わせる)
 	m_fallTrailPlaying = PlayEffect(m_fallTrailEffect, player->GetRigidBody().GetPos(), kTrainEffectScale);
+	//落ちる間の風と落下の音
+	System::GetInstance().GetSoundManager().PlaySELoop("FallWind");
+	System::GetInstance().GetSoundManager().PlaySE("FallRush");
 	ChangePhase(Phase::Jump);
 }
 

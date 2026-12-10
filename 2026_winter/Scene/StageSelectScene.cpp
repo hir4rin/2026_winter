@@ -24,8 +24,8 @@ namespace
 	constexpr StageType kSelectStages[] =
 	{
 		StageType::Train,
-		StageType::Cyber,
 		StageType::Tutorial,
+		StageType::Cyber,
 		StageType::Training,
 	};
 	constexpr int kSelectStageNum = static_cast<int>(std::size(kSelectStages));
@@ -54,11 +54,22 @@ StageSelectScene::StageSelectScene(SceneController& controller) :Scene(controlle
 	m_menu.SetTitle("ステージセレクト");
 	m_menu.SetListHeader("ステージ一覧");
 	std::vector<std::string> items;
+	std::vector<std::string> labels;
 	for (StageType type : kSelectStages)
 	{
-		items.push_back(StageData::GetInfo(type).name);
+		const StageInfo& info = StageData::GetInfo(type);
+		items.push_back(info.name);
+		if (info.chapterLabel == nullptr)
+		{
+			labels.push_back("");
+		}
+		else
+		{
+			labels.push_back(info.chapterLabel);
+		}
 	}
 	m_menu.SetItems(items);
+	m_menu.SetItemLabels(labels);
 	if (s_cursor < 0 || s_cursor >= kSelectStageNum)
 	{
 		s_cursor = 0;
@@ -76,13 +87,28 @@ void StageSelectScene::ApplyCursor()
 	const int stageNo = static_cast<int>(GetCursorStage());
 	const StageInfo& info = StageData::GetInfo(GetCursorStage());
 	m_menu.SetCursor(s_cursor);
-	m_menu.SetDetail("詳細", info.name, info.description, m_stageImages[stageNo]);
+	//見出しはチャプター番号(チャプターでなければ「詳細」)
+	std::string header = "詳細";
+	if (info.chapter != nullptr)
+	{
+		header = info.chapter;
+	}
+	m_menu.SetDetail(header, info.name, info.description, m_stageImages[stageNo]);
 
-	//備考: クリアの目安と自己ベスト
+	//備考: 見どころと自己ベスト
+	std::vector<std::pair<std::string, std::string>> notes;
+	if (info.highlight != nullptr)
+	{
+		notes.push_back({ "見どころ", info.highlight });
+	}
 	const int best = m_bestScores[stageNo];
-	m_menu.SetDetailNotes({
-		{ "目安", std::format("{}:{:02}", info.targetClearSec / 60, info.targetClearSec % 60) },
-		{ "自己ベスト", best > 0 ? std::to_string(best) : "―" } });
+	std::string bestText = "―";
+	if (best > 0)
+	{
+		bestText = std::to_string(best);
+	}
+	notes.push_back({ "自己ベスト", bestText });
+	m_menu.SetDetailNotes(notes);
 }
 
 StageSelectScene::~StageSelectScene()

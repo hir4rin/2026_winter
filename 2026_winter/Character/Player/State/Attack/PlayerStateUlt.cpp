@@ -65,7 +65,7 @@ void PlayerStateUlt::Enter()
 	player->m_weapon->SetUltWeapon(true);
 	//溜めの間に伸ばすので、最初は通常の刀の長さ
 	player->m_weapon->SetUltBladeRate(0.0f);
-	//System::GetInstance().GetSoundManager().PlaySE("UltAttackSE");
+	System::GetInstance().GetSoundManager().PlaySE("UltChargeAbsorb");//溜める(一番大きい所が本体の一撃に来る)
 
 	//周りの血を刀の根元へ吸い込む
 	{
@@ -230,6 +230,7 @@ void PlayerStateUlt::UpdateBladeGrow()
 	if (frame >= kBladeGrowStart && !m_isBladeGrowStarted)
 	{
 		m_isBladeGrowStarted = true;
+		System::GetInstance().GetSoundManager().PlaySE("UltChargeBlade");//刀が伸びる
 		if (auto cameraManager = player->GetCameraManager().lock())
 		{
 			cameraManager->StartCameraShake(kBladeGrowShakePower, kBladeGrowShakeTime);

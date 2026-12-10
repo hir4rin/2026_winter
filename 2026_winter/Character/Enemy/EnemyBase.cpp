@@ -408,6 +408,7 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 		OnPartBreak();
 		if (auto recorder = System::GetInstance().GetBattleMgr()->GetResultRecorder().lock()) recorder->AddTechnique(ResultData::Technique::PartBreak);
 		PlayPartBreakBlood();
+		System::GetInstance().GetSoundManager().PlaySE("PartBreak");
 		PlayFloorBlood(BloodAmount::Small);
 	}
 

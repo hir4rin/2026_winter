@@ -40,6 +40,26 @@ one 14477   HeartBeat "anull"    # 心臓の鼓動(ループするので切ら�
 
 # 確殺(PlayerStatePartBrokenKill)
 one 1620460 PartBrokenReady      # 刀・剣を強く構える音(入った瞬間 A・B)
+one 18957   ExecutePress         # シャキーン(斬撃音、決定音)(暗殺・確殺で Y を押した瞬間。前は 83171 チャキーン)
+
+# 空中暗殺(PlayerStateAirAssasin)
+one 1737050 AirAssasinLeap       # 素早く掴みかかる勢いのある衣擦れ音77(敵へ飛びつく)
+one 1657031 AirAssasinGrab       # ドシャァ！勢いよく地面に倒れる(敵に取りつく)
+one 643692  AirAssasinKill       # 斬首、剣、素早い恐怖(首を落とす)
+
+# 部位破壊(EnemyBase::OnDamage)
+one 326878  PartBreak            # ナイフでグショッと突き刺す
+
+# 必殺技の発動(Player::StartBloodWingActivate。血を吸い込む 0〜40F → 弾ける → 翼)
+one 1611507 UltAbsorb            "$TRIM,atrim=start=1.25,asetpts=PTS-STARTPTS,afade=t=in:d=0.08,afade=t=out:st=0.95:d=0.55,atrim=0:1.5"  # エネルギーを吸収する技の音(頭の無音を切った後の1.25秒から。高まりが落ちる所(切った後の0.65秒)を弾ける0.67秒に合わせた)
+one 1654872 UltBurst             # [シャキーン・ゴワーン]剣閃・剣戟(闇)(弾ける。翼と同時)
+
+# 血殺・真血殺が当たった音(AttackCol の IsKessatsuHit)
+one 1681468 KessatsuHit          # [ジャキーン]刀剣・閃光(剣戟・鋭い)(前は普通のヒットと同じ HitSlash)
+one 1587030 UltWing              # 「ばさっ」と傘や翼を広げる音 3(翼が出る)
+one 806515  UltChargeAbsorb      "$TRIM,afade=t=out:st=1.35:d=0.45,atrim=0:1.8"  # チャージ、エネルギーが溜まる音(真血殺の溜め。押してから鳴らし、一番大きい所(約1.1〜1.4秒)が本体の一撃(1.33秒)に来る)
+one 1235979 UltChargeBlade       "$TRIM,afade=t=out:st=0.55:d=0.3,atrim=0:0.85"  # 剣をかざす音・光る音(真血殺の刀が伸びる。2回鳴るうちの1回目だけ)
+
 one 1554185 PartBrokenStab       # トドメを刺す えぐる(A 突き刺す)
 one 131963  PartBrokenDash       # 剣で一閃(B 駆け抜ける)
 one 643694  PartBrokenHead       # 斬首・血しぶき(首が飛ぶ A・B)
@@ -48,6 +68,13 @@ one 1620463 PartBrokenEndSwing   # 刀を振る音 弱(余韻あり)(B の最後
 # スキル(弱・強共通)
 one 1160530 SkillStart           # 魔法効果のある剣の攻撃音(スキルを出した瞬間)
 one 1587691 HitSkill             # 斬撃 ジャキーン 砕け散る技系(スキルのヒット)
+
+# Kingmech のトドメ(KingmechFinisher。曲は止めて SE だけ)
+one 825646  FinisherPowerDown "$TRIM,afade=t=out:st=0.6:d=0.6,atrim=0:1.2"  # 機械のパワーダウン 01(膝をつく0.5秒。構えの溜めと重ならないよう1.2秒で消す)
+one 191123  FinisherCharge "$TRIM,atrim=start=1.35,asetpts=PTS-STARTPTS"  # 力や気を溜める音 03(構え1.17秒。頭を切って、いちばん高まる所を跳ぶ瞬間に合わせる)
+one 1737526 FinisherJump         # 素早く跳躍する衣擦れ音133(跳ぶ)
+one 758330  FinisherSplit        # 大彗星の急降下(左右に分かれる。急降下の音はやめた)
+one 1653386 FinisherSlash        # 必殺・破壊力抜群の重い一撃#3(斬る。振り始めで鳴らす。前は 1506040 一刀両断)
 
 # 足音(道路を走る)。足音が約0.25秒おきなので、24歩ぶんを切り出してループにする
 LOOP="atrim=0.27:6.288,asetpts=PTS-STARTPTS"

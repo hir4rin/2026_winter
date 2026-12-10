@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>必殺技の発動の SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>必殺技の発動(LT)の SE の候補(場面ごと)</h1>
+  <div class="hint">12/10 に audiostock のタイトルで選んだ候補。<b>耳では選んでいない</b>。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。LT で必殺技の状態に入るときの演出(<code>BloodWingActivate</code>)は 吸い込み 0〜40F(0.67秒)→ 40F で白い閃光・血が弾ける・赤い斬撃 → 翼が出る。鳴らす場所は <code>Player::StartBloodWingActivate</code>。①は 1611507、③は 1587030 に決めてゲームに入れた。②を探し直した。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"absorb", name:"① LT を押した瞬間〜血を吸い込む(0〜0.67秒)", aim:"まわりの血しぶきの塊が渦を巻いて背中(翼の付け根)へ吸い込まれる(40F)。押した瞬間から鳴り始めて、0.67秒で弾ける所へつながる音。吸い込む・溜める・闇の気が集まる。",
+   list:[
+   [1611507,"エネルギーを吸収する技の音","0:04","",1],
+   [15754,"光、エネルギーなどを吸い込むイメージで…","0:02","",1],
+   [1090682,"エネルギーチャージ、吸い込み、吸収、回復","0:02","",0],
+   [69625,"エナジードレイン　エネルギー系の音　魔法","0:03","",0],
+   [104655,"闇の魔法/重力/引力/ブラックホール","0:01","短い",0],
+   [236664,"ヒュロルルル（消去・排除・吸収・落下）","0:01","短い",0],
+   [1275632,"力を溜める、チャージ_A","0:04","_B は 1275633",0],
+   [906735,"吸い込む-素早く","0:10","長い。頭だけ使う",0],
+ ]},
+ { id:"burst2", name:"② 弾ける(0.67秒。白い閃光 → 血の塊が弾ける → 赤い斬撃の線)【探し直し】", aim:"前の候補(魔法・パワーアップ寄り)は合わなかったので、「斬撃＋衝撃＋血」の方向で探し直した。吸い込みの音(1611507)が0.67秒でスッと落ちた所に、重い一撃が入るイメージ。",
+   list:[
+   [1654872,"[シャキーン・ゴワーン]剣閃・剣戟(闇)","0:01","闇の剣閃",1],
+   [1601751,"斬撃血しぶき　ズバシビーン","0:01","斬撃＋血",1],
+   [1595321,"重厚な斬撃　衝撃音　バキン系","0:04","",1],
+   [1596868,"必殺技系　斬撃音　崩れる音付き","0:04","",0],
+   [802638,"斬撃　大剣　映画風　重く広がりのある音","0:02","強攻撃・重いジャキン 802644",0],
+   [1597565,"重くカッコイイ斬撃音　刀系","0:03","",0],
+   [1681468,"[ジャキーン]刀剣・閃光(剣戟・鋭い)","0:03","シュキーン 1681467",0],
+   [1411265,"炸裂する光りインパクト（m1112）","0:04","光の炸裂。斬撃なし",0],
+   [1322657,"シュパボウンボン（爆破剣・攻撃・魔法剣）","0:01","",0],
+   [1620441,"斬撃音 重(斬り殺す)","0:02","",0],
+   [1696470,"斬撃&血飛沫「ザシュ」","0:01","血だけ足す用",0],
+   [157648,"ブーン…ザンッ（溜め技・斬撃系必殺技）","0:06","溜めから斬るまで入っている。①ごと替える案",0],
+ ]},
+ { id:"wing", name:"③ 翼が出る(弾けた直後)", aim:"背中に血の翼が広がる。大きな布・翼を「バサッ」と広げる音。②に重ねて鳴らすので、短く低めのものがよい。いらなければ選ばなくてよい。",
+   list:[
+   [1726588,"厚手の服がバサッと翻るアニメ風の決め音","0:02","決め音",1],
+   [1004191,"大きな翼が羽ばたく効果音 残響音なし","0:05","残響あり 1004195",1],
+   [1663194,"羽を広げる（バサッ）37","0:01","23・24 は 1663152・1663153",0],
+   [1587030,"「ばさっ」と傘や翼を広げる音 3","0:00","4〜6 は 1587033・1587036・1587043",0],
+   [1707052,"厚手の服やマントが素早く翻るバサバサ音","0:02","",0],
+   [57334,"羽ばたき2（竜などの大きな生き物）","0:04","",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("ult_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("ult_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

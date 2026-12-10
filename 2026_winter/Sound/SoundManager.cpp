@@ -16,6 +16,8 @@ namespace
     constexpr float kBossBGMVolumeRate = 1.0f;
     constexpr float kResultBGMVolumeRate = 1.0f;
     constexpr float kGameOverBGMVolumeRate = 1.0f;
+    constexpr float kEndingBGMVolumeRate = 1.0f;
+    constexpr int kEndingBgmStartMs = 75000;//列車のエンディングは盛り上がり(79秒)の4秒前から//霧が半分晴れる所で盛り上がる
 
     //プレイヤーのSEの音量倍率(マスター音量に対する倍率)
     constexpr float kSwingSEVolumeRate = 1.5f;
@@ -42,6 +44,9 @@ namespace
     constexpr float kTitleSEVolumeRate = 1.5f;
     constexpr float kTitleFireSEVolumeRate = 0.8f;
     constexpr float kTitleWindSEVolumeRate = 0.7f;
+    constexpr float kFallWindSEVolumeRate = 0.8f;//登場・エンディングの風
+    constexpr float kFallRushSEVolumeRate = 0.7f;//落下中
+    constexpr float kFinisherSEVolumeRate = 1.0f;//Kingmech のトドメ
     constexpr float kResultSEVolumeRate = 1.2f;
     constexpr float kRankSEVolumeRate = 1.5f;
 
@@ -75,6 +80,7 @@ void SoundManager::Init()
 		const char* file;
 		float rate;
 		bool isLoop;
+		int startMs = 0;//流し始める位置(ループもここに戻る)
 	};
 	const BgmEntry bgms[] = {
 		{ "Title", "as_title_piano_1083450.ogg", kTitleBGMVolumeRate, true },//ロゴを斬るまで
@@ -90,6 +96,7 @@ void SoundManager::Init()
 		{ "GameOver", "as_gameover_832333.ogg", kGameOverBGMVolumeRate, false },//ジングル
 		{ "Result", "as_result_174765.ogg", kResultBGMVolumeRate, true },
 		{ "SadPiano", "maou_bgm_piano12.mp3", kGameOverBGMVolumeRate, true },//使う場面は未定
+		{ "Ending", "as_ending_1654703.ogg", kEndingBGMVolumeRate, true, kEndingBgmStartMs },//列車のエンディング
 	};
 	SetCreateSoundDataType(DX_SOUNDDATATYPE_FILE);
 	for (const auto& bgm : bgms)
@@ -100,6 +107,7 @@ void SoundManager::Init()
 		m_soundVolumes[bgm.name] = static_cast<int>(m_masterVolume * bgm.rate);
 		m_bgmRates[bgm.name] = bgm.rate;
 		m_bgmLoops[bgm.name] = bgm.isLoop;
+		m_bgmStartMs[bgm.name] = bgm.startMs;
 		if (handle >= 0) ChangeVolumeSoundMem(m_soundVolumes[bgm.name], handle);
 	}
 	SetCreateSoundDataType(DX_SOUNDDATATYPE_MEMNOPRESS);
@@ -116,6 +124,7 @@ void SoundManager::Init()
 		{ "SkillStart", "SkillStart.wav", kSkillStartSEVolumeRate },//スキルを出した瞬間
 		{ "KickAirSE", "KickUp.wav", kKickUpSEVolumeRate },//蹴りの振り
 		{ "HitSlash", "HitSlash.wav", kHitSEVolumeRate },
+		{ "KessatsuHit", "KessatsuHit.wav", kHitSEVolumeRate },//血殺・真血殺が当たった
 		{ "HitBlood", "HitBlood.wav", kHeavyHitSEVolumeRate },
 		{ "HitSkill", "HitSkill.wav", kSkillHitSEVolumeRate },//スキル攻撃のヒット//無ければHitSlash
 		{ "HeavyLanding", "HeavyLanding.wav", kHeavyLandingSEVolumeRate },
@@ -133,10 +142,26 @@ void SoundManager::Init()
 		{ "GuardHit2", "ガードヒットse (2).mp3", kGuardSEVolumeRate },
 		{ "GuardParry", "ガード弾きse.mp3", kGuardSEVolumeRate },//敵に弾かれた・ガードを割った
 		{ "PartBrokenReady", "PartBrokenReady.wav", kPartBrokenSEVolumeRate },//確殺に入った瞬間
+		{ "ExecutePress", "ExecutePress.wav", kPartBrokenSEVolumeRate },//暗殺・確殺で Y を押した瞬間
+		{ "AirAssasinLeap", "AirAssasinLeap.wav", kPartBrokenSEVolumeRate },//空中暗殺 敵へ飛びつく
+		{ "AirAssasinGrab", "AirAssasinGrab.wav", kPartBrokenSEVolumeRate },//空中暗殺 敵に取りつく
+		{ "AirAssasinKill", "AirAssasinKill.wav", kPartBrokenSEVolumeRate },//空中暗殺 首を落とす
+		{ "PartBreak", "PartBreak.wav", kHeavyHitSEVolumeRate },//部位破壊
+		{ "UltAbsorb", "UltAbsorb.wav", kSkillStartSEVolumeRate },//必殺技の発動 血を吸い込む(0.67秒で落ちる)
+		{ "UltBurst", "UltBurst.wav", kSkillStartSEVolumeRate },//必殺技の発動 弾ける(音が大きくなるまで約0.2秒)
+		{ "UltWing", "UltWing.wav", kSkillStartSEVolumeRate },//必殺技の発動 翼が出る
+		{ "UltChargeAbsorb", "UltChargeAbsorb.wav", kSkillStartSEVolumeRate },//真血殺の溜め
+		{ "UltChargeBlade", "UltChargeBlade.wav", kSkillStartSEVolumeRate },//真血殺 刀が伸びる
 		{ "PartBrokenStab", "PartBrokenStab.wav", kPartBrokenSEVolumeRate },//確殺A 突き刺す
 		{ "PartBrokenDash", "PartBrokenDash.wav", kPartBrokenSEVolumeRate },//確殺B 駆け抜ける
 		{ "PartBrokenHead", "PartBrokenHead.wav", kPartBrokenSEVolumeRate },//確殺 首が飛ぶ
 		{ "PartBrokenEndSwing", "PartBrokenEndSwing.wav", kPartBrokenSEVolumeRate },//確殺B 最後の振り直し
+		{ "FallRush", "FallRush.wav", kFallRushSEVolumeRate },//登場・エンディングの落下中(tools/SePrep/MakeFallSe.sh)
+		{ "FinisherPowerDown", "FinisherPowerDown.wav", kFinisherSEVolumeRate },//トドメ 膝をつく
+		{ "FinisherCharge", "FinisherCharge.wav", kFinisherSEVolumeRate },//トドメ 構えて溜める
+		{ "FinisherJump", "FinisherJump.wav", kFinisherSEVolumeRate },//トドメ 跳ぶ
+		{ "FinisherSplit", "FinisherSplit.wav", kFinisherSEVolumeRate },//トドメ 左右に分かれる
+		{ "FinisherSlash", "FinisherSlash.wav", kFinisherSEVolumeRate },//トドメ 着地して斬る
 	};
 	for (const auto& se : playerSes)
 	{
@@ -177,6 +202,9 @@ void SoundManager::Init()
 	m_seVolumes["TitleFire"] = static_cast<int>(m_masterVolume2 * kTitleFireSEVolumeRate);
 	m_sounds["TitleWind"] = LoadSoundMem("data/Sound/SE/UI/TitleWind.wav", 1);
 	m_seVolumes["TitleWind"] = static_cast<int>(m_masterVolume2 * kTitleWindSEVolumeRate);
+	//登場・エンディングの風(タイトルと同じ音。タイトルの止める処理とぶつからないように別に読む)
+	m_sounds["FallWind"] = LoadSoundMem("data/Sound/SE/UI/TitleWind.wav", 1);
+	m_seVolumes["FallWind"] = static_cast<int>(m_masterVolume2 * kFallWindSEVolumeRate);
 
 	//SEの読み込み(システム)
 	m_sounds["CameraSyatterSE"] = LoadSoundMem("data/Sound/SE/System/CameraSyatterSE.mp3");
@@ -264,13 +292,20 @@ void SoundManager::PlayBgm(const std::string& name)
     //フェードアウト中の同じ曲は、フェードをやめて鳴らし直す
     std::erase_if(m_seFades, [this](const SeFade& f) { return f.handle == m_currentBgm; });
     ChangeVolumeSoundMem(ApplyMute(CalcBgmVolume(name)), m_currentBgm);
+    //途中から流す曲は位置を決めてから鳴らす(頭に戻さない)
+    const int startMs = m_bgmStartMs[name];
+    SetSoundCurrentTime(startMs, m_currentBgm);
     if (m_bgmLoops[name])
     {
-        PlaySoundMem(m_currentBgm, DX_PLAYTYPE_LOOP);
+        if (startMs > 0)
+        {
+            SetLoopPosSoundMem(startMs, m_currentBgm);
+        }
+        PlaySoundMem(m_currentBgm, DX_PLAYTYPE_LOOP, FALSE);
     }
     else
     {
-        PlaySoundMem(m_currentBgm, DX_PLAYTYPE_BACK);
+        PlaySoundMem(m_currentBgm, DX_PLAYTYPE_BACK, FALSE);
     }
 }
 

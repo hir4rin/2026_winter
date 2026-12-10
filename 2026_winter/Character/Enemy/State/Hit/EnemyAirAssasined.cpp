@@ -12,6 +12,8 @@ namespace
 	constexpr float kMoveSpeed = 24.0f;
 	//一緒に移動するフレーム(プレイヤーと合わせる)
 	constexpr float kMoveFrame = 14.0f;
+	//止まってから頭が取れるまで//プレイヤーが刀を振り下ろした所(Assasin02 の26F)
+	constexpr float kHeadBreakFrame = 12.0f;
 }
 
 EnemyAirAssasined::EnemyAirAssasined(std::weak_ptr<EnemyBase> owner):EnemyStateBase(owner)
@@ -81,6 +83,7 @@ void EnemyAirAssasined::Update()
 	case AssasinState::Execute:
 		//頭破壊
 		owner->m_rb.m_vel = Vector3(0.0f, 0.0f, 0.0f);
+		if (m_timer <= kHeadBreakFrame)break;
 		owner->OnHeadBreak();
 		owner->PlayHeadBreakBlood(AsyncData::BloodAssassinEffect);
 		m_state = AssasinState::End;

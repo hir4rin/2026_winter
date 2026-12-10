@@ -52,6 +52,7 @@ private:
 	void UpdateAmbush();
 	void UpdateMissiles();
 	void StartJump();
+	void FadeOutFallSound(int frames);//落ちる間の風と落下の音を消していく
 	//エフェクトを置いて再生する(1/20で作ったものは scale 20)
 	static int PlayEffect(int effect, const Vector3& pos, float scale);
 	//プレイヤーの足元から左右へ床の端を探して、跳ぶ向きを決める

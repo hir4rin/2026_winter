@@ -190,7 +190,17 @@ void SceneMain::Init()
 	DataManager::GetInstance().LoadEnemySpawnData(stageInfo.enemySpawnNumber);
 	const auto& spawnData = DataManager::GetInstance().GetEnemySpawnData();
 	//ステージのBGM(ボス戦の途中から始めるときは、この後の PhaseManager::Init でボスの曲に変わる)
-	if (stageInfo.bgm != nullptr) System::GetInstance().GetSoundManager().ChangeBgm(stageInfo.bgm, kBgmFadeFrame);
+	//登場演出の間は無音にして、終わったら流す
+	const bool hasStartMovie = !m_respawn && (m_stageType == StageType::Cyber || m_stageType == StageType::Tutorial);
+	if (hasStartMovie)
+	{
+		System::GetInstance().GetSoundManager().FadeOutBgm(kBgmFadeFrame);
+		m_startMovieBgm = stageInfo.bgm;
+	}
+	else if (stageInfo.bgm != nullptr)
+	{
+		System::GetInstance().GetSoundManager().ChangeBgm(stageInfo.bgm, kBgmFadeFrame);
+	}
 	m_phaseManager = std::make_shared<PhaseManager>();
 	if (!spawnData.empty())
 	{
@@ -279,6 +289,13 @@ void SceneMain::NormalUpdate()
 
 	auto& input = Input::GetInstance();
 	auto battleMgr = System::GetInstance().GetBattleMgr();
+
+	//登場演出が終わったらステージの曲を流す
+	if (m_startMovieBgm != nullptr && !m_battleManager->GetIsEventPlaying())
+	{
+		System::GetInstance().GetSoundManager().PlayBgm(m_startMovieBgm);
+		m_startMovieBgm = nullptr;
+	}
 
 	//ステージ編集中にImGuiの文字入力をしているときは、キー入力をゲーム側で使わない
 	//(名前の入力中にPキーでポーズが開いたり、矢印キーでカメラが動いたりしないように)

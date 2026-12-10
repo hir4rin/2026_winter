@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>空中暗殺の SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>空中暗殺の SE の候補(場面ごと)</h1>
+  <div class="hint">12/10 に audiostock のタイトルで選んだ候補。<b>耳では選んでいない</b>。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。鳴らす場所は <code>PlayerStateAirAssasin.cpp</code>。押した瞬間の「チャキーン」(83171)は入っている。演出はスロー(0.7倍)なので、時間は実時間。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"leap", name:"① 敵へ飛びつく(押した瞬間〜0.27秒)", aim:"空中から敵へ一気に寄る(11F)。押した瞬間の「チャキーン」と同時に鳴る。風を切って飛びかかる短い音。今は仮で刀の風切り(AttackSwordAirSE)。",
+   list:[
+   [1729523,"ヒュンと空気を裂く力強い衣擦れ演出音","0:01","",1],
+   [1737050,"素早く掴みかかる勢いのある衣擦れ音77","0:01","掴みかかる",1],
+   [1644261,"モーション　俊敏14-1(中)","0:01","ディレイ版 1644262・リバーブ版 1644263",0],
+   [469791,"忍者の跳躍やキャラ消失","0:02","",0],
+   [1694336,"シュッと飛び退く素早い跳躍や瞬間移動の音","0:01","",0],
+   [1573346,"モーション　スピード線04-4(短)","0:01","",0],
+ ]},
+ { id:"grab", name:"② 敵に取りつく(約0.27秒)", aim:"敵に乗りかかって、一緒に横へ流れる(14F)。体がぶつかる重い「ドサッ」。今は仮で着地の「スタッ」(Land)。",
+   list:[
+   [1652229,"ドサッ！全身の重みが地面に響く転倒音","0:00","",1],
+   [1566701,"ぶつかる/掴む/倒れる","0:00","掴む感じ",1],
+   [1648988,"ドサッ！地面に倒れ込む衝撃音","0:00","",0],
+   [888142,"倒れる 人、物など (ドシャッ)","0:00","バタッ 888144・ドタタッ 888143",0],
+   [1657031,"ドシャァ！勢いよく地面に倒れる","0:01","1657032 も同じ",0],
+   [1620853,"人が倒れる　倒す音　ダウン","0:01","",0],
+   [125612,"ドスン（重い　着地　倒れる）","0:00","",0],
+ ]},
+ { id:"kill", name:"③ 首を落とす(約0.6秒)", aim:"敵の頭が取れる瞬間(ここで止まる 19F)。刀で突き刺す・首を斬る音。骨の音を重ねてもよい。今は仮で確殺の「えぐる」(PartBrokenStab)。",
+   list:[
+   [517539,"剣による斬首、4つのバージョン","0:01","4種 517536〜517539",1],
+   [850662,"斬撃：武器を突き立てる4","0:01","1〜5 は 850658〜850663",1],
+   [326878,"ナイフでグショッと突き刺す","0:01","",0],
+   [221779,"斬撃・刺す「ズギャッ」","0:01","",0],
+   [685204,"斬首！","0:01","",0],
+   [643692,"斬首、剣、素早い恐怖、恐怖、武器ヒ...","0:01","",0],
+   [512700,"首が折れ、骨が折れる。切断、体の切...","0:01","骨の音。重ねる用。512701・512702 も",0],
+ ]},
+ { id:"blood", name:"④ 血が噴き出す(約1.05秒)", aim:"床と画面に血が付く所。スローが解けて通常の速さに戻る。今は仮で「ザシュ」(HitBlood、確殺・ヒットと共通)。",
+   list:[
+   [141802,"血しぶき （血が散る） ビシャッ","0:01","",1],
+   [228394,"ぶしゃーっ","0:00","",1],
+   [643693,"剣、血しぶき、ホラー、武器で頭部を...","0:01","",0],
+   [1703623,"ザシュッ！生々しい斬撃ヒット音","0:01","1703626 も",0],
+   [894689,"ブシャガウ（退治・討伐・刺す・斬る）","0:00","",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("airassasin_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("airassasin_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

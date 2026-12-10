@@ -60,6 +60,7 @@ private:
 	std::unordered_map<std::string, int>m_seVolumes;//名前と音量を紐づける
 	std::unordered_map<std::string, float>m_bgmRates;//BGMの音量倍率
 	std::unordered_map<std::string, bool>m_bgmLoops;//BGMをループするか
+	std::unordered_map<std::string, int>m_bgmStartMs;//BGMを流し始める位置(ミリ秒)
 	//内部的なもの
 #ifdef _DEBUG
 	int m_masterVolume = kDebugBgmMasterVolumeDefault;//255が最大

@@ -22,7 +22,10 @@ public:
     void DebugDraw() override;
     bool IsInvincible()const override { return true; }//無敵
 private:
+    void UpdateSe();//アニメのフレームで音を鳴らす
+
     AssasinState m_state;
+    int m_seIndex = 0;//次に鳴らす音
     float m_startTimer = 0.0f;
     float m_excuteTimer = 0.0f;
 };

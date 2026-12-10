@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>暗殺・確殺を押したときの SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>暗殺・確殺で Y を押したときの SE の候補</h1>
+  <div class="hint">12/10 に audiostock のタイトルで選んだ候補。<b>耳では選んでいない</b>。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。鳴らす場所は暗殺・空中暗殺・確殺のステートの Enter(押した瞬間)。①か②から1つ、合えば③を重ねる。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"press", name:"① Yを押した瞬間(暗殺・確殺 共通)", aim:"押した瞬間に1回だけ鳴らす短い合図。マーク(UI)が白く光って弾ける約0.3秒に合わせる。短く鋭い金属の「キンッ」「シャキーン」が向いていそう。確殺はこの後 5F(A)/9F(B)で構える音 1620460 が鳴るので、重ならない短いもの。",
+   list:[
+   [146975,"カキーン(決定音/刀/和風/アプリ)","0:00","決定音として作られた刀の音。短い",1],
+   [18957,"シャキーン(斬撃音、決定音)","0:01","決定音",1],
+   [83171,"チャキーン！(斬撃、決定音、派手)","0:02","派手め",0],
+   [1691563,"刀を抜く「シャキーン」という鋭い金属音","0:01","",1],
+   [1199847,"リアル系　斬撃音　刀　シャキン","0:01","",0],
+   [179645,"キンッ！　刀が交わる音　金属音","0:01","",0],
+   [1510842,"刀がキラーン","0:01","光る感じ",0],
+   [218040,"シャキン/キラキラ/タイトル","0:02","キラキラが付く",0],
+   [106636,"シュピーン（金属的な音）","0:01","",0],
+   [917298,"刀　刃　剣　カキーン　シャキーン　０１","0:02","01〜10 の10種(917298〜917317)",0],
+ ]},
+ { id:"ready", name:"② 押した瞬間・静かな版(鯉口・握る)", aim:"派手にせず、刀を握る・鯉口を切る小さな音で「入った」と分かる形。暗殺の忍び込む感じに合いそう。",
+   list:[
+   [1697390,"刀の鯉口を切り、わずかに刀身を出す緊張感","0:01","",1],
+   [1697398,"刀を数センチだけ抜き、すぐ鞘に戻す緊張感","0:00","",0],
+   [1696436,"刀を抜く直前に柄を力強く握る金属音","0:00","",0],
+   [1697387,"日本刀を構える際の、柄の握り込みと鍔の微","0:00","重め版は 1697388",0],
+   [52459,"刀を構える（チャキッ）","0:01","",0],
+   [86978,"刀、剣を構える音。「チャキ」","0:00","",0],
+ ]},
+ { id:"slow", name:"③ 重ねる音(時が止まる・スローに入る)", aim:"①か②に重ねる低い音・吸い込む音。演出のカメラとスローに入る感じを足す。無くてもよい。",
+   list:[
+   [87877,"ブ～ン（時を止める瞬間の音）","0:01","",1],
+   [75031,"時間が止まるような音(金属、魔法)","0:01","金属の響きが入る",1],
+   [109656,"シュイビシューン(風の音）停止あり","0:01","",0],
+   [1460004,"暗黒魔法・スローモーション・発動01","0:04","02・03 は 1460005・1460006",0],
+   [818315,"ハリウッド映画でよく聞く低音の効果音１","0:03","低いドーン",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("execpress_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("execpress_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

@@ -54,7 +54,6 @@ namespace
 	constexpr float kIconOffsetY = 22.0f;
 	constexpr float kIconSize = 80.0f;//アイコンの画像を描く大きさ(画像は正方形)
 	constexpr float kLabelOffsetY = 48.0f, kSubOffsetY = 78.0f;
-	constexpr float kFormulaY = 586.0f;
 	constexpr float kPanelX1 = 932.0f, kPanelY1 = 146.0f, kPanelX2 = 1246.0f, kPanelY2 = 632.0f;
 	constexpr float kPanelPad = 18.0f;
 	constexpr float kDetailRowY = 262.0f, kDetailPitch = 46.0f;
@@ -308,8 +307,6 @@ void ResultUI::DrawAddRows()
 	DrawIcon(kRailLX, kTimeY + kIconOffsetY, m_iconTimeHandle, kTimeStart);
 	DrawRowText(textX, kTimeY, FormatNumber(CountUp(m_data.CalcTimeScore(), kTimeStart, kCountLen)), " / " + FormatNumber(ResultData::GetTimeScoreMax()),
 		"【クリアタイム】", FormatTime(m_data.clearFrame), kTimeStart, false);
-
-	DrawLabel(textX, kFormulaY, "( 技 + 殺 + 時 ) × 道 × 死", kDim, m_smallFont, FadeAlpha(kTotalStart));
 }
 
 void ResultUI::DrawRateRows()

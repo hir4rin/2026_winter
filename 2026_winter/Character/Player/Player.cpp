@@ -65,6 +65,7 @@ namespace
 	constexpr float kBloodWingTiltFollowRate = 0.5f;//体の傾きに翼を追従させる割合(0で向きだけ、1でボーンと同じだけ傾く)
 	constexpr float kBloodWingBackLean = -15.0f * DX_PI_F / 180.0f;//翼を背中側(カメラ側)に倒す角度//マイナスで後ろに倒れる
 	constexpr float kBloodWingActivateDelay = 40.0f;//発動の演出から翼を出すまで//演出の血が弾けるフレームに合わせる
+	constexpr float kUltBurstSeLeadFrame = 10.0f;//弾ける音を何フレーム前に鳴らすか//音が大きくなるまで約0.2秒かかる
 	constexpr float kUltDrainFrame = 20.0f * 60.0f;//必殺技状態の長さ(満タンから0まで)
 
 	constexpr float kHealRate = 0.4f;//1回の回復量(最大HPに対する割合)
@@ -387,7 +388,13 @@ void Player::Update(Camera& camera)
 
 
 	//演出で血を吸い込んでいる間は翼を出さない//BloodWingUpdate は1フレームに2回呼ばれるのでここで減らす
-	if (m_bloodWingDelay > 0.0f)m_bloodWingDelay -= System::GetInstance().GetTimeScale();
+	if (m_bloodWingDelay > 0.0f)
+	{
+		float prevDelay = m_bloodWingDelay;
+		m_bloodWingDelay -= System::GetInstance().GetTimeScale();
+		if (prevDelay > kUltBurstSeLeadFrame && m_bloodWingDelay <= kUltBurstSeLeadFrame)System::GetInstance().GetSoundManager().PlaySE("UltBurst");//弾ける
+		if (m_bloodWingDelay <= 0.0f)System::GetInstance().GetSoundManager().PlaySE("UltWing");//翼が出る
+	}
 
 	//これらは押し戻しの時に呼ばれないのでずれる→そこでも呼ぶ必要あり
 	BloodWingUpdate();
@@ -1305,6 +1312,7 @@ void Player::StartBloodWingActivate()
 	m_bloodWingActivateHandle = PlayEffekseer3DEffect(System::GetInstance().GetHandle(AsyncData::BloodWingActivateEffect));
 	SetScalePlayingEffekseer3DEffect(m_bloodWingActivateHandle, kBloodWingScale, kBloodWingScale, kBloodWingScale);
 	m_bloodWingDelay = kBloodWingActivateDelay;
+	System::GetInstance().GetSoundManager().PlaySE("UltAbsorb");//血を吸い込む
 	BloodWingUpdate();//出た瞬間から背中に合わせる
 }
 

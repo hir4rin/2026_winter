@@ -10,6 +10,7 @@
 #include "Math/Easing.h"
 #include "Main/System.h"
 #include "Collision/HitCol.h"
+#include "Sound/SoundManager.h"
 #include <algorithm>
 #include <cmath>
 
@@ -22,6 +23,7 @@ namespace
 
 	//フェーズの長さ(実フレーム)
 	constexpr float kStaggerTime = 30.0f;
+	constexpr int kBossBgmFadeFrame = 30;//トドメに入ったらボスの曲を止める(この後は SE だけ)
 	constexpr float kWhiteInTime = 12.0f;
 	constexpr float kWhiteOutTime = 12.0f;
 	constexpr float kStanceTime = 70.0f;//構え//飛び上がるまでの間
@@ -121,6 +123,8 @@ void KingmechFinisher::Enter()
 
 	owner->m_anim.ChangeAnimWithModelHandle(owner->m_modelHandle, owner->GetAnimName(kKneelStartAnim), false, owner->GetAnimSpeed(kKneelStartAnim));
 	System::GetInstance().SetTimeScaleForFrames(kStaggerTimeScale, static_cast<int>(kStaggerTime));
+	System::GetInstance().GetSoundManager().FadeOutBgm(kBossBgmFadeFrame);
+	System::GetInstance().GetSoundManager().PlaySE("FinisherPowerDown");
 }
 
 void KingmechFinisher::Update()
@@ -251,6 +255,7 @@ void KingmechFinisher::ChangePhase(Phase next)
 	switch (m_phase)
 	{
 	case Phase::Stance:
+		System::GetInstance().GetSoundManager().PlaySE("FinisherCharge");
 		//カメラ①: プレイヤーの後ろから膝をついたボスを見る//急降下までこの位置のまま
 		playerState->PlayAnim(playerState->GetAnimNameOf(kStanceAnim), true, 1.0f, -1.0f, 0.0f);
 		playerState->SetUltSword(true);
@@ -261,6 +266,7 @@ void KingmechFinisher::ChangePhase(Phase next)
 		break;
 
 	case Phase::Rise:
+		System::GetInstance().GetSoundManager().PlaySE("FinisherJump");
 		//同じ位置のまま、注視点だけプレイヤーを追って見上げる
 		playerState->PlayAnim(playerState->GetAnimNameOf(kLeapAnim), false, kAnimSpeed, -1.0f, 3.0f);
 		break;
@@ -283,6 +289,7 @@ void KingmechFinisher::ChangePhase(Phase next)
 	}
 
 	case Phase::Strike:
+		System::GetInstance().GetSoundManager().PlaySE("FinisherSlash");//振り始め//一番大きいのは約6F後の着地の手前
 		//カメラ②: 低い真横//ボスが左、プレイヤーが右の手前
 		System::GetInstance().SetTimeScale(kStrikeTimeScale);
 		SetShot(m_sideCamPos, m_sideCamPos, m_sideCamTarget, m_sideCamTarget, kSideFov, kSideFov, 1.0f);
@@ -308,6 +315,7 @@ void KingmechFinisher::ChangePhase(Phase next)
 		//止め絵が終わったらすぐ割れる
 		System::GetInstance().SetTimeScale(1.0f);
 		StartCut();
+		System::GetInstance().GetSoundManager().PlaySE("FinisherSplit");//左右に分かれる
 		playerState->PlayAnim(playerState->GetAnimNameOf(kLeapAnim), false, kCrouchAnimSpeed, kCrouchHoldFrame, 0.0f, RootMotionCancel::None, playerState->GetAnimFrame());
 		PlayCutBlood(kBloodScale);
 		{

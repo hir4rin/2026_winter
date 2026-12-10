@@ -35,6 +35,10 @@ namespace
 	constexpr float kFovPunchTime = 24.0f;
 	constexpr float kFovPunchInFrame = 2.0f;
 	constexpr float kFovPunchOutPower = 2.0f;
+
+	//音(BGMは演出が終わってから)
+	constexpr int kWindFadeFrame = 60;//着地したら風を消していく
+	constexpr float kLeapWhooshDelay = 4.0f;//踏み切りから跳び上がる風切りまで
 }
 
 PlayerStateStartMovie::PlayerStateStartMovie(std::weak_ptr<Player> player, const PlayerStartMovieFrame& frame) :
@@ -62,9 +66,11 @@ void PlayerStateStartMovie::Enter()
 	m_frameCount = 0.0f;
 	m_isAttackAnim = false;
 	m_landEffect = LoadEffekseerEffect(kLandEffectPath);
+	System::GetInstance().GetSoundManager().PlaySELoop("FallWind");
 
 	if (m_frame.IsFall())
 	{
+		System::GetInstance().GetSoundManager().PlaySE("FallRush");
 		//空から落ちてくる//最初から空中強攻撃の構え
 		SetPos(*player, m_frame.FallStartPos());
 		const ComboNode& node = player->GetComboNode(ComboIndex::AirHeavyAttack1);
@@ -138,6 +144,9 @@ void PlayerStateStartMovie::Exit()
 	if (!player) return;
 	player->SetIsActive(true);
 	System::GetInstance().GetBattleMgr()->SetIsEventPlaying(false);
+	//着地の前に抜けたときも音を残さない
+	System::GetInstance().GetSoundManager().StopSE("FallRush");
+	System::GetInstance().GetSoundManager().FadeOutSE("FallWind", kWindFadeFrame);
 	StopFallTrail();
 	if (m_fallTrailEffect != -1) DeleteEffekseerEffect(m_fallTrailEffect);
 	m_fallTrailEffect = -1;
@@ -151,6 +160,7 @@ void PlayerStateStartMovie::DebugDraw()
 
 void PlayerStateStartMovie::UpdateLeap(Player& player)
 {
+	UpdateLeapSound();
 	StartAttackAnim(player);
 
 	if (m_frameCount < kLiftOffFrame)return;
@@ -161,6 +171,25 @@ void PlayerStateStartMovie::UpdateLeap(Player& player)
 	SetPos(player, Vector3::Lerp(m_frame.RoofPos(), m_frame.ApexPos(), eased));
 
 	if (s >= 1.0f)m_phase = Phase::Plunge;
+}
+
+void PlayerStateStartMovie::UpdateLeapSound()
+{
+	auto& sound = System::GetInstance().GetSoundManager();
+	//体が浮く瞬間に、強く蹴る音を重ねて落ちる音を始める
+	if (!m_isLiftOffSe && m_frameCount >= kLiftOffFrame)
+	{
+		sound.PlaySE("Jump");
+		sound.PlaySE("WallKick");
+		sound.PlaySE("FallRush");
+		m_isLiftOffSe = true;
+	}
+	//少し遅れて体が空気を切る音
+	if (!m_isLeapWhooshSe && m_frameCount >= kLiftOffFrame + kLeapWhooshDelay)
+	{
+		sound.PlaySE("KickAirSE");
+		m_isLeapWhooshSe = true;
+	}
 }
 
 void PlayerStateStartMovie::UpdateFall(Player& player)
@@ -181,6 +210,8 @@ void PlayerStateStartMovie::StartAttackAnim(Player& player)
 	const ComboNode& node = player.GetComboNode(ComboIndex::AirHeavyAttack1);
 	player.m_anim.ChangeAnimWithModelHandle(player.m_modelHandle, node.animName, false, node.animTimeScale, node.endFrame, 0.0f, kBlendFrame);
 	m_isAttackAnim = true;
+	//空中強攻撃の振りの音(ふつうは攻撃のステートが鳴らす)
+	System::GetInstance().GetSoundManager().PlaySE("AttackSwordAirSE");
 }
 
 void PlayerStateStartMovie::UpdatePlunge(Player& player)
@@ -200,7 +231,10 @@ void PlayerStateStartMovie::Land(Player& player)
 	//煙の尾は新しく出すのだけ止める(出た煙は残って、着地の煙と一緒に消える)
 	if (m_fallTrailPlaying != -1) GetEffekseer3DManager()->StopRoot(m_fallTrailPlaying);
 	PlayLandEffect();
-	System::GetInstance().GetSoundManager().PlaySE("HeavyLanding");
+	auto& sound = System::GetInstance().GetSoundManager();
+	sound.StopSE("FallRush");
+	sound.FadeOutSE("FallWind", kWindFadeFrame);
+	sound.PlaySE("HeavyLanding");
 	player.SetIsActive(true);
 	player.SetIsFloor(true);
 	player.m_isGround = true;

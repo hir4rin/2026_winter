@@ -3,6 +3,7 @@
 #include "Character/Enemy/EnemyBase.h"
 #include "Character/Enemy/State/Hit/EnemyPartBrokenKilled.h"
 #include "Main/System.h"
+#include "Sound/SoundManager.h"
 #include "../Camera/CameraManager.h"
 #include "Math/Easing.h"
 #include "Render/BloodDecalManager.h"
@@ -87,6 +88,7 @@ void PlayerStatePartBrokenKill::Enter()
 {
 	auto player = m_owner.lock();
 	if (!player) return;
+	System::GetInstance().GetSoundManager().PlaySE("ExecutePress");//Yを押した瞬間
 	//落下禁止を有効化
 	player->SetPreventFall(true);
 

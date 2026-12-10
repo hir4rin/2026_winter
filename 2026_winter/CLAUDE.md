@@ -3517,3 +3517,74 @@
 - `SoundManager`: 使っていなかった `SkillAirSE` を `SkillStart`(`SkillStart.wav`、音量 `kSkillStartSEVolumeRate` 1.5)に置き換えた。ファイルが無い間は鳴らないだけ。
 - `PlayerStateSkillAttack::Enter` で `SkillStart` を鳴らす。打ち上げから自動でつながるスキル1(16)では鳴らさない(LB＋Y は打ち上げのときに1回)。弱スキルは段ごと(押すたび)に鳴る。
 - Debug・Release(x64)のビルドは通った。音は聞いていない。
+
+### 2026-12-10 ステージセレクトの文字(チャプター)
+- 備考の「目安」(クリアの目安時間)を消した。備考は自己ベストだけ。`targetClearSec` はリザルトのタイムの満点で使うので残している。
+- 並びを チャプター0 列車 → チャプター1 チュートリアル → チャプター2 ステージ1 → トレーニング にした(`kSelectStages`)。
+- `StageInfo::chapter`(最後の欄、無ければ nullptr)を足した。名前(`name`)をチャプターの名前にした: 列車「闇路の鉄棺」・チュートリアル「影渡りの操車場」・ステージ1「紅雨の機巧都市」。
+  - 一覧は「チャプター0　闇路の鉄棺」、右のパネルの見出しは「チャプター0」(チャプターでなければ「詳細」)、大きい字は名前だけ。
+  - `name` はリザルトの見出し・ポーズの記録にも出るので、そちらもチャプターの名前になる。
+- Debug・Release(x64)ともビルドは通った。**画面での確認はまだ**(一覧の幅に収まるか)。
+- (追記)説明(`description`)を道順から**あらすじ2行**に変えた(`\n` で改行。`MenuUI::DrawWrapText` が `\n` で改行するようにした)。
+  `StageInfo::highlight`(最後の欄)を足し、備考に「見どころ」として出す(列車「基本的な戦闘」・チュートリアル「壁キック・壁走り・暗殺」・ステージ1「強敵 キングメカ」・トレーニング「敵や設定を変えて練習」)。備考は 見どころ → 自己ベスト の順。
+  Debug・Release のビルドは通った。画面での確認はまだ。
+- (追記)**一覧の文字が枠からはみ出していた**(「チャプター0　闇路の鉄棺」が長い)ので、一覧の項目を2段にした: 上に小さい字で `StageInfo::chapterLabel`(最後の欄。「CHAPTER 0」など)、下に名前。
+  - `MenuUI::SetItemLabels`。札が1つでもあると項目の間隔・高さが `kItemPitchLabeled`(66)/`kItemHeightLabeled`(58)になる(`ItemPitch()` / `ItemHeight()`。ポーズなど札の無いメニューは今まで通り 44/36)。
+  - 項目の文字は `kItemClipRight`(404)より右を切るので、長い名前でも枠からは出ない。
+  - 右のパネルの見出しは今まで通り `chapter`(「チャプター0」)。
+  - 確認用に起動の引数 `-select`(ステージセレクトだけを音なしで開く)を足した(`Application::Run`)。
+  - Debug・Release(x64)のビルドは通った。`-select` で開いて画面を撮り、一覧が枠に収まることを確認した(カーソルを動かしたとき・決定の演出は見ていない)。
+
+### 2026-12-10 チャプター0(列車)のエンディングのクレジットを2枚にした
+- `EndingUI::DrawCredit` の `kCredits` を仮の3枚から2枚に: `Chapter 0` / `YAMIJI NO TEKKAN`(闇路の鉄棺) → `Developed by` / `TAIKI HIRAO` → ロゴ。`TunnelEnding.cpp` の `kCreditNum` を 3→2(**2つの数を合わせること**)。そのぶんロゴが258F早く出る。
+- 文字は1バイトずつ描くので半角の英字だけ(日本語を出すなら `DrawCreditLine` を2バイトの文字で切らないように直す)。
+- Debug・Release(x64)のビルドは通った。**画面での確認はまだ**。
+- (追記)文字の真ん中を横切る赤い線(はみ出す横線2本)を消した。暗い走査線は残した。
+- (追記)エンディングのロゴでもタイトルの斬る音(`TitleSlash`)を鳴らす: `TunnelEnding` の Logo の `kLogoSlashSeFrame`(30F、EndingUI の斬り口の光 `kLogoCutStart` と同じ)。
+
+### 2026-12-10 演出中のBGM(登場は無音・列車のエンディングは別の曲)
+- 登場演出(ステージ1・チュートリアル、リスポーン以外)の間は無音。`SceneMain::Init` で前の曲をフェードアウトして、ステージの曲の名前を `m_startMovieBgm` に入れておく。`NormalUpdate` でイベント中でなくなったら(登場演出の `PlayerStateStartMovie::Exit`)頭から流す。
+- 列車のエンディング(`TunnelEnding`): 出口が見え始めたら(Approach)ボスの曲を120Fでフェードアウト、トンネルを抜けた瞬間(WhiteOut)に `"Ending"` を流す。スキップしたら暗転(30F)に合わせてフェードアウト。リザルトに入ると今まで通りリザルトの曲に替わる。
+- `SoundManager` に `"Ending"`(音量の倍率 `kEndingBGMVolumeRate`)。**曲は仮で魔王魂のピアノ(`maou_bgm_piano12.mp3`、`SadPiano` と同じ)**。決まったらファイル名を替える。
+- ボス戦・ボス撃破後のBGMはまだ決めていない(案: 撃破の瞬間に止める→ジングル、など)。
+- Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**(音を出していない)。
+- (追記)登場演出とエンディングの落下に風の音と落下の音を足した。
+  - 風 `"FallWind"`: タイトルの風(`TitleWind.wav`)と同じ音を別に読んだもの(タイトルの止める処理とぶつからないように)。ループ。
+  - 落下 `"FallRush"`: `data/Sound/SE/Player/FallRush.wav`(3秒、だんだん強くなるゴォォ＋服のばたつき)。買った音ではなく `../tools/SePrep/MakeFallSe.sh` でノイズから作った仮の音。
+  - 登場(`PlayerStateStartMovie`): 始まりから風。屋上はジャンプした瞬間、チュートリアル(空から落ちる)は始まりから落下の音。着地で落下の音を止め、風は60Fで消す。BGMは今まで通り演出が終わってから。
+  - エンディング(`TunnelEnding`): 列車から飛び出した瞬間(`StartJump`)に風と落下の音。暗転(`kJumpBlackStart` から24F)に合わせて消す。スキップでも消す。エンディングの曲は止めていない(重ねて鳴る)。
+  - 音量の倍率は `SoundManager.cpp` 先頭の `kFallWindSEVolumeRate`(0.8) / `kFallRushSEVolumeRate`(0.7)。Debug・Release のビルドは通った。**音はまだ聞いていない**。
+- (追記)**チャプター2(ステージ1)の登場で屋上から跳ぶ所の音**(`PlayerStateStartMovie::UpdateLeapSound`): 体が浮く瞬間(`kLiftOffFrame`)に `Jump`＋`WallKick`(強く蹴る)＋落下の音 `FallRush`、4F後(`kLeapWhooshDelay`)に風切り `KickAirSE`、振りかぶったとき(`StartAttackAnim`)に空中強攻撃の振り `AttackSwordAirSE`。前は落下の音だけをアニメの始まりで鳴らしていた。チュートリアル(空から落ちる)は変えていない。ビルドは通った。音はまだ聞いていない。
+- (追記)**列車のエンディングの曲を audiostock の 1654703「エレクトロ和風オープニング曲」に決めた**(ユーザーが `tools/AudiostockSearch/bgm_candidates.html` で選んだ)。曲の途中、盛り上がりの手前から流す。ボス戦は今の 152401 のまま。ボス撃破後は合う曲が無く、SE だけにするかもしれない(まだ決めていない)。
+  - `SoundManager` の BGM の表に `startMs`(流し始める位置、ループもそこに戻る `SetLoopPosSoundMem`)を足した。`PlayBgm` は `SetSoundCurrentTime` の後に `PlaySoundMem(..., FALSE)`(頭に戻さない)。ほかの曲は0なので今まで通り。
+  - `Ending` は `data/Sound/BGM/as_ending_1654703.ogg`(**まだ買っていない・ファイルが無いので今は無音**)。始める位置は `kEndingBgmStartMs`(80000 = 1:20、**仮**。耳で決めていない)。ビルドは通った。
+- (追記)**ボス撃破後は曲なし(SE だけ)に決めた**。Kingmech のトドメ(`KingmechFinisher::Enter`)でボスの曲を30F(`kBossBgmFadeFrame`)で止める。トドメの演出は今も SE がほぼ無い(仮)。ビルドは通った。音はまだ聞いていない。
+- (追記)**Kingmech のトドメの SE を決めた**(`tools/AudiostockSearch/finisher_se.html` でユーザーが選んだ。左右に割れる音はいったん無し)。`KingmechFinisher` で鳴らす: Enter(膝をつく)`FinisherPowerDown` 825646 / Stance `FinisherCharge` 191123 / Rise `FinisherJump` 1737526 / Dive `FinisherDive` 758330 / Kessatsu(着地して止める)`FinisherSlash` 1506040。`tools/SePrep/PrepPlayerSe.sh` にも足した。**まだ買っていない・ファイルが無いので今は鳴らない**(PlaySE は無ければ何もしない)。ビルドは通った。
+- (追記)トドメの SE 5つを買って `data/Sound/SE/Player/Finisher*.wav` に入れた(PrepPlayerSe.sh の Finisher の行だけ流した)。長さ: PowerDown 9.1秒(長い)/ Charge 2.8 / Jump 0.5 / Dive 2.2 / Slash 2.4。ゲームではまだ聞いていない。列車のエンディングの曲 1654703 はまだ無い。
+- (追記)`FinisherPowerDown.wav` を2秒で切った(1.2秒からの0.8秒で消す。PrepPlayerSe.sh の行に書いた)。
+- (追記)列車のエンディングの曲を入れた(`data/Sound/BGM/as_ending_1654703.ogg`、元の mp3 を ffmpeg の libvorbis -q:a 5 で ogg に)。音の大きさを測ると 63.5〜77秒が静かな間奏で、79.0秒で盛り上がる。曲はトンネルを抜けて白くなる所(WhiteOut の始まり)から流れ、霧が半分晴れるのが約220F(3.7秒)後なので、`kEndingBgmStartMs` を 75000(盛り上がりの4秒前)にした。ゲームではまだ聞いていない。
+- (追記)**トドメの SE がずれていたのを直した**。実時間の長さ: 膝をつく 0.5秒 → 構え 1.17秒 → 跳ぶ 0.25秒 → 頂点 0.35秒 → 急降下 約0.13秒＋着地の斬り 約0.13秒 → 止め絵 0.83秒。音のほうが長く、一番大きい所が場面とずれていた。
+  - Charge: 2.5秒かけて高まる音で、跳ぶ瞬間より後に頂点が来ていた → 頭を1.35秒切って、頂点を跳ぶ瞬間に合わせた。Dive: 0.7秒後に頂点で着地の後まで鳴っていた → 頭を0.45秒切って着地で一番大きく、0.8秒で消す。PowerDown: 構えの溜めと重なる → 1.2秒で消す。Slash: 止め絵(Kessatsu)ではなく振り始め(Strike)で鳴らす(頂点は約0.1秒後=着地の手前)。切り方は PrepPlayerSe.sh の行に書いた。
+  - Debug はビルドした。Release はゲームが起動中で exe を書き換えられなかった(Slash の場所の変更が入っていない。wav は入っている)。ゲームではまだ聞いていない。
+- (追記)斬る音が急降下の音(758330)に埋もれていた(どちらも着地で一番大きかった)。ユーザーの指定で、**斬る音を 1653386(必殺・破壊力抜群の重い一撃#3)に、758330 は左右に分かれる音(Split の始まり `FinisherSplit`)にした。急降下の音は無し**。1653386 はまだ落としていないので、それまでは前の 1506040 の FinisherSlash.wav のまま。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+- (追記)1653386 を FinisherSlash.wav に入れた(2.0秒。0.1〜0.2秒で一番大きく、振り始めから着地まで約0.13秒なので着地あたりで頂点)。ゲームではまだ聞いていない。
+- (追記)暗殺・確殺で Y を押した瞬間の SE の候補ページ `tools/AudiostockSearch/execpress_se.html` を作った(①鋭い金属音10・②鯉口/握る6・③重ねる時が止まる音5)。今は暗殺(地上・空中)に SE が1つも無く、確殺は 5F(A)/9F(B)に構える音 PartBrokenReady が鳴る。鳴らす場所はどちらもステートの Enter の予定。まだ決めていない。
+- (追記)暗殺・確殺で Y を押した瞬間の SE を入れた: ユーザーが落とした 83171(チャキーン！斬撃・決定音・派手、0.85秒)を `ExecutePress.wav` に。地上暗殺・空中暗殺・確殺の Enter で鳴らす(音量は確殺と同じ kPartBrokenSEVolumeRate)。ページで印が付いていたのは 1199847 だったが、落としてあったのは 83171 だったのでこちらを使った。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+- (追記)**空中暗殺の SE(仮・今ある音の流用)**: `PlayerStateAirAssasin` に4つ。Enter(押した瞬間の ExecutePress と同時)=風切り `AttackSwordAirSE`(敵へ飛びつく)/ Approach→Move=`Land`(敵に取りつく)/ Move→Execute=`PartBrokenStab`(首を落とす。敵の頭が取れるのと同じフレーム)/ Execute の終わり(床と画面の血)=`HitBlood`。タイムスケール0.7なので実時間で 取りつく約0.27秒・首約0.6秒・血約1.05秒後。専用の音はまだ選んでいない。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+- (追記)空中暗殺の専用の SE の候補ページ `tools/AudiostockSearch/airassasin_se.html` を作った(①飛びつく6・②取りつく7・③首を落とす7・④血5)。まだ決めていない。
+- (追記)**空中暗殺の SE を差し替えた**(ユーザーが落とした物): 飛びつく=1737050 `AirAssasinLeap`(0.67秒、0.2秒で一番大きい)/ 取りつく=1657031 `AirAssasinGrab`(ドシャァ、0.92秒)/ 首を落とす=643692 `AirAssasinKill`(1.33秒、0.2秒で一番大きい)。血(④)は落としていないので仮の `HitBlood` のまま。
+- (追記)**部位破壊の SE** を入れた: 326878 ナイフでグショッと突き刺す `PartBreak.wav`(0.57秒)。`EnemyBase::OnDamage` の `PlayPartBreakBlood()` の直後で鳴らす(音量は kHeavyHitSEVolumeRate)。ヒットの音と同時に鳴る。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+- (追記)**空中暗殺の SE のタイミングを直した**: 段階(Approach/Move/Execute)の切り替わりではなく、プレイヤーのアニメ(Assasin02 = Ninja_Chudan_Attack_RunSlideUnderbellyCut)のフレームで鳴らす(`UpdateSe`、`kSeList`)。アニメの動きを測った(scratchpad の airprobe): 腰が落ちるのが8〜9F、刀を振り下ろすのが24〜26F(手が一番速い)。敵(fromAvobeForwardVictim、速さ1.6)が地面に着くのは約0.36秒。スロー0.7中はアニメが1フレームに0.49進む。取りつく=9F(約0.31秒)、首を落とす=21F(約0.71秒、音の山は約0.9秒=振り下ろした所)。前は首の音が0.6秒(手を上げている途中)で鳴っていた。飛びつく(押した瞬間)と血(Execute の終わり 約1.05秒)はそのまま。
+  - **見た目のずれ(未対応)**: 敵の頭が取れて首の血が出るのは Execute に入った約0.6秒で、プレイヤーが振り下ろす(約0.85秒)より先。
+  - awk で書き換えると CR が落ちる(Git Bash の awk は CR を読み捨てる)。CRLF のファイルを awk で直したら `unix2dos` で戻すこと(今回 PlayerStateAirAssasin.h/.cpp・PlayerStateAssasin.cpp・EnemyBase.cpp を戻した)。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+- (追記)**空中暗殺で頭が取れるのを振り下ろした所に合わせた**: `EnemyAirAssasined` の Execute で、止まってから `kHeadBreakFrame`(12F、ゲームのフレーム)待ってから頭破壊と首の血。押してから約0.6秒 → 約0.88秒(プレイヤーのアニメの約26F=刀を振り下ろした所)。首の音の山(約0.9秒)ともそろう。床・画面の血(約1.05秒)はそのまま。Debug・Release ともビルドした。ゲームではまだ見ていない。
+- (追記)暗殺・確殺で Y を押した瞬間の音を 18957 シャキーン(斬撃音、決定音)に替えた(`ExecutePress.wav` を作り直しただけ。コードはそのまま)。
+- (追記)**必殺技の発動(LT)の SE の候補のページ**を作った: `../tools/AudiostockSearch/ult_se.html`(選んだ物は localStorage `ult_picks`)。演出(`BloodWingActivate`)に合わせて ① 押した瞬間〜血を吸い込む(0〜40F=0.67秒)/ ② 弾ける(40F、白い閃光・血・赤い斬撃)/ ③ 翼が出る(バサッ)。タイトルで選んだ候補で、耳では選んでいない。今は発動の音は鳴っていない。鳴らすなら `Player::StartBloodWingActivate` で ① を、40F 後(`m_bloodWingDelay` が0になって翼を出す所)で ②③ を鳴らす。LT2回の専用必殺技(`PlayerStateUlt`)の音は別(`UltAttackSE` がコメントアウトのまま)。
+- (追記)**必殺技の発動(LT)の SE を入れた**: ① 1611507 エネルギーを吸収する技の音 → `UltAbsorb.wav`(1.5秒。頭の無音を切った後の1.25秒から切り出し、高まりが落ちる所を約0.65秒=弾ける40Fに合わせた)を `Player::StartBloodWingActivate` で鳴らす。③ 1587030 ばさっと翼を広げる音 → `UltWing.wav`(0.39秒)を `Player::Update` で `m_bloodWingDelay` が0になった瞬間(翼が出る)に鳴らす(スキルで隠れていた翼が出直すときは鳴らない)。音量は kSkillStartSEVolumeRate。`SetEventWing` の発動演出でも鳴る。② 弾ける音は合う物が無かったので、`ult_se.html` の候補を「斬撃＋衝撃＋血」で探し直した(まだ決めていない)。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+- (追記)**必殺技の発動の弾ける音**: 1654872 [シャキーン・ゴワーン]剣閃・剣戟(闇) → `UltBurst.wav`(1.8秒。0.1秒から立ち上がり0.3秒で一番大きい)。翼が出る(40F)の `kUltBurstSeLeadFrame`(10F)前に鳴らす(`Player::Update` の `m_bloodWingDelay` を減らす所)。これで LT の発動は ① 吸い込む → ② 弾ける → ③ 翼 の3つとも鳴る。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+- (追記)**血殺・真血殺が当たった音**を 1681468 [ジャキーン]刀剣・閃光(剣戟・鋭い) → `KessatsuHit.wav`(2.8秒、0.15秒で一番大きい)にした。`AttackCol` の `IsKessatsuHit` の中(最初に当たったとき)の `HitSlash` を `KessatsuHit` に替えた。普通のヒットは `HitSlash` のまま。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+- (追記)**真血殺の溜め・地上暗殺の SE の候補のページ**を作った(タイトルで選んだ候補、耳では選んでいない)。
+  - `../tools/AudiostockSearch/ultcharge_se.html`(localStorage `ultcharge_picks`): `PlayerStateUlt` は 構え(Power_Attack_Start 10F × 0.5倍 = 0.33秒)→ 溜め(Loop 60F = 1.0秒。その22〜58F=押してから0.7〜1.3秒で刀が伸びてカメラが揺れる)→ 1.33秒で本体の一撃。① 構え〜吸い込む / ② 刀が伸びる。鳴らすなら ① は Enter(コメントアウトの UltAttackSE の所)、② は `UpdateBladeGrow` の伸び始め(揺れと同じ所)。
+  - `../tools/AudiostockSearch/assasin_se.html`(localStorage `assasin_picks`): 地上暗殺はアニメ Execution_02(56F、速さ0.7)とスロー0.7で、Start(20)・Execute(25)はスロー込みのタイマー。アニメを測った(scratchpad の airprobe): 3〜6F 小さく跳ぶ / 13〜24F 高く跳び上がる(腰が約4m上がる)/ 26〜29F 振り下ろして着地 / 30〜39F 片ひざ / 40〜56F 立ち上がる。敵(Execution_Target_02)は14〜20F で崩れ落ちる。実時間の目安: 寄る 0〜0.48秒 → 跳び上がり・首が取れる 約0.48秒 → 敵が倒れる 約0.6秒 → 着地 約1.0秒 → 1.07秒でスローが戻る。場面は ① 跳び上がる / ② 首を斬る / ③ 首から血 / ④ 敵が倒れる / ⑤ 着地。今は押した瞬間の ExecutePress だけ。
+- (追記)**地上暗殺の SE を今ある音の組み合わせで入れた**(ユーザーの希望。新しい音は買っていない): `PlayerStateAssasin` にアニメ(Execution_02)のフレームで鳴らす `kSeList` / `UpdateSe`(空中暗殺と同じ作り)。7F `PartBrokenHead`(首が飛ぶ。山は約0.3秒後=頭が取れる14F付近)/ 8F `AirAssasinLeap`(跳び上がる)/ 19F `AirAssasinGrab`(敵が崩れ落ちる)/ 25F `PartBrokenStab`(振り下ろす)/ 29F `Land`(着地)。押した瞬間の ExecutePress はそのまま。Debug・Release ともビルドした。ゲームではまだ聞いていない。候補のページ `assasin_se.html` は残してある。
+- (追記)**真血殺の溜めの SE を入れた**(ユーザーが落とした 806515・1235979)。`PlayerStateUlt::Enter` で `UltChargeAbsorb`(806515 チャージ、エネルギーが溜まる音。1.8秒に切った。だんだん大きくなり、一番大きい所(約1.0〜1.3秒)が本体の一撃(押してから1.33秒)に来る。コメントアウトの UltAttackSE の所)、`UpdateBladeGrow` の伸び始め(揺れと同じ所、押してから約0.7秒)で `UltChargeBlade`(1235979 剣をかざす音・光る音。2回鳴るうちの1回目だけ、0.85秒)。`PrepPlayerSe.sh` に足した。Debug・Release ともビルドした。ゲームではまだ聞いていない。

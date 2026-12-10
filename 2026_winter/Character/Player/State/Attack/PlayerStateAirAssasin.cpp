@@ -2,6 +2,7 @@
 #include "Character/Player/Player.h"
 #include "Character/Enemy/EnemyBase.h"
 #include "Main/System.h"
+#include "Sound/SoundManager.h"
 #include "../Camera/CameraManager.h"
 #include "Render/BloodDecalManager.h"
 #include "Battle/BattleManager.h"
@@ -20,6 +21,18 @@ namespace
 	constexpr float kMoveFrame = 14.0f;//11+14=25F
 	//頭破壊のフレーム
 	constexpr float kExecuteFrame = 19.0f;//44F
+
+	//音を鳴らすタイミング(Assasin02 のフレーム。スロー中はゲームの1フレームでアニメが0.49進む)
+	struct AirAssasinSe
+	{
+		float animFrame;
+		const char* name;
+	};
+	const AirAssasinSe kSeList[] = {
+		{ 9.0f, "AirAssasinGrab" },//腰が落ちて敵が地面に倒れる(敵は約0.36秒で地面に着く)
+		{ 21.0f, "AirAssasinKill" },//刀を振り下ろす(手が一番速いのが24〜26F。音の一番強い所は頭から約0.2秒)
+	};
+	constexpr int kSeNum = static_cast<int>(std::size(kSeList));
 }
 
 PlayerStateAirAssasin::PlayerStateAirAssasin(std::weak_ptr<Player> player) :PlayerState(player)
@@ -36,6 +49,8 @@ void PlayerStateAirAssasin::Enter()
 {
 	auto player = m_owner.lock();
 	if (!player) return;
+	System::GetInstance().GetSoundManager().PlaySE("ExecutePress");//Yを押した瞬間
+	System::GetInstance().GetSoundManager().PlaySE("AirAssasinLeap");//敵へ飛びつく
 
 	if (auto recorder = System::GetInstance().GetBattleMgr()->GetResultRecorder().lock()) recorder->AddTechnique(ResultData::Technique::Assasin);
 	//空中暗殺:Assasin02->fromAvobeForwardVictim
@@ -120,6 +135,7 @@ void PlayerStateAirAssasin::Update()
 		{
 			assasinTarget->PlayFloorBlood(BloodAmount::Large);
 			System::GetInstance().GetBattleMgr()->RequestScreenBlood();
+			System::GetInstance().GetSoundManager().PlaySE("HitBlood");//血が噴き出す
 
 
 			m_state = AssasinState::End;
@@ -138,6 +154,7 @@ void PlayerStateAirAssasin::Update()
 		return;
 	}
 	player->m_anim.Update();
+	UpdateSe();
 }
 
 void PlayerStateAirAssasin::Exit()
@@ -158,4 +175,17 @@ void PlayerStateAirAssasin::Exit()
 
 void PlayerStateAirAssasin::DebugDraw()
 {
+}
+
+void PlayerStateAirAssasin::UpdateSe()
+{
+	auto player = m_owner.lock();
+	if (!player) return;
+
+	const float frame = player->m_anim.GetNowAnimFrame();
+	while (m_seIndex < kSeNum && frame >= kSeList[m_seIndex].animFrame)
+	{
+		System::GetInstance().GetSoundManager().PlaySE(kSeList[m_seIndex].name);
+		++m_seIndex;
+	}
 }
