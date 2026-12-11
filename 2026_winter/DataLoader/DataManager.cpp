@@ -129,6 +129,16 @@ namespace
         TutorialCaption = TutorialColumnNum//省略できる列
     };
     constexpr int kTutorialMediaMax = 2;//1ページに出せる画像・動画の数
+
+    const std::string kBattleGuidePath = "data/Tutorial/BattleGuide.csv";
+    enum BattleGuideColumn : int
+    {
+        GuideId,
+        GuideName,
+        GuideCategory,
+        GuideText,
+        GuideColumnNum,
+    };
 }
 
 void DataManager::LoadAll()
@@ -415,6 +425,16 @@ void DataManager::LoadTutorial()
 
         m_tutorialPages.push_back(page);
 
+    }
+
+    //ポーズの操作指南の並び
+    rawData.clear();
+    LoadRawCsv(kBattleGuidePath, rawData);
+    m_battleGuides.clear();
+    for (const auto& tokens : rawData)
+    {
+        if (tokens.size() < GuideColumnNum)continue;
+        m_battleGuides.push_back({ tokens[GuideId], tokens[GuideName], tokens[GuideCategory], tokens[GuideText] });
     }
 
 }

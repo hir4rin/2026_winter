@@ -65,6 +65,23 @@ public:
 	void ToggleDebugUIVisible() { m_isDebugUIVisible = !m_isDebugUIVisible; }
 	bool IsDebugUIVisible()const { return m_isDebugUIVisible; }
 
+	//F2 で出す窓の種類(「Debug Windows」窓で選ぶ)
+	enum class DebugWindow
+	{
+		FrameTime,
+		CameraCheck,
+		EnemyDebug,
+		BossArm,
+		StageLights,
+		CharacterLook,
+		SwordLook,
+		Num
+	};
+	//F2 が表示中で、その窓が選ばれているか
+	bool IsDebugWindowVisible(DebugWindow kind)const { return m_isDebugUIVisible && m_debugWindowVisible[static_cast<int>(kind)]; }
+	//出す窓を選ぶ窓(選んだ物は imgui.ini に残る)
+	void DrawDebugWindowSelector();
+
 	/// <summary>
 	/// カメラ調整用のデバッグウィンドウを組み立てて表示する(この中でImGui::Begin~Endを使っている)
 	/// </summary>
@@ -142,6 +159,8 @@ private:
 #else
 	bool m_isDebugUIVisible = false;
 #endif
+	//最初は敵のデバッグだけ出す
+	bool m_debugWindowVisible[static_cast<int>(DebugWindow::Num)] = { false, false, true, false, false, false, false };
 
 	bool m_overrideCamera = false;//trueの間、このクラスが持つ値でカメラ位置を上書きする(ImGui上のチェックボックスと連動)
 

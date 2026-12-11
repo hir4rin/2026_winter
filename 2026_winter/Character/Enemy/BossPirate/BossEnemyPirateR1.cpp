@@ -280,7 +280,7 @@ void BossEnemyPirateR1::DebugDraw()
 	EnemyBase::DebugDraw();
 
 	//背中の腕の付け根・ずれの調整(F2で表示/非表示)
-	if (!imguiApp::GetInstance().IsDebugUIVisible())return;
+	if (!imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::BossArm))return;
 	auto leftArm = m_leftBackArm.lock();
 	auto rightArm = m_rightBackArm.lock();
 	if (!leftArm || !rightArm)return;

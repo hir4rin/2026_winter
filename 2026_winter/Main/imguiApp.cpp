@@ -6,6 +6,8 @@
 #include <d3d11.h>
 #include <cmath>
 #include <algorithm>
+#include <iterator>
+#include <cstring>
 
 //imgui_impl_win32.hはwindows.hへの依存を避けるため、
 //WndProcHandlerの宣言をコメントアウトしている。使う側でこの宣言をコピーする必要がある。
@@ -66,6 +68,11 @@ namespace
 	constexpr float kJapaneseFontSize = 15.0f;
 	constexpr UINT kShiftJisCodePage = 932;
 
+	//DebugWindow の並びと合わせる
+	const char* const kDebugWindowNames[] = { "Frame Time", "Camera Check", "Enemy Debug (Boss)", "Boss Arm Editor", "Stage Lights", "Character Look", "Sword Look" };
+	const char* const kDebugWindowIniKeys[] = { "FrameTime", "CameraCheck", "EnemyDebug", "BossArm", "StageLights", "CharacterLook", "SwordLook" };
+	const char* const kDebugSelectorIniType = "DebugWindows";//imgui.ini の [DebugWindows][Visible]
+
 	const char* const kOutsideWindowName = "Frame Time";//ゲームのウィンドウの外に出してよいウィンドウ
 	constexpr float kInsideMargin = 4.0f;//ほかのウィンドウをゲームのウィンドウの端から離す距離
 }
@@ -87,6 +94,36 @@ void imguiApp::Init(HWND hwnd, ID3D11Device* device, ID3D11DeviceContext* contex
 	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 
 	ImGui::StyleColorsDark();//見た目のテーマをダーク(黒っぽい配色)にする
+
+	//出す窓の選択を imgui.ini に残す
+	static_assert(std::size(kDebugWindowNames) == static_cast<int>(DebugWindow::Num));
+	static_assert(std::size(kDebugWindowIniKeys) == static_cast<int>(DebugWindow::Num));
+	ImGuiSettingsHandler handler;
+	handler.TypeName = kDebugSelectorIniType;
+	handler.TypeHash = ImHashStr(kDebugSelectorIniType);
+	handler.ReadOpenFn = [](ImGuiContext*, ImGuiSettingsHandler*, const char*) -> void* { return &imguiApp::GetInstance(); };
+	handler.ReadLineFn = [](ImGuiContext*, ImGuiSettingsHandler*, void*, const char* line)
+		{
+			char key[64] = {};
+			int value = 0;
+			if (sscanf_s(line, "%63[^=]=%d", key, static_cast<unsigned>(sizeof(key)), &value) != 2) return;
+			auto& app = imguiApp::GetInstance();
+			for (int i = 0; i < static_cast<int>(DebugWindow::Num); ++i)
+			{
+				if (strcmp(key, kDebugWindowIniKeys[i]) == 0) app.m_debugWindowVisible[i] = value != 0;
+			}
+		};
+	handler.WriteAllFn = [](ImGuiContext*, ImGuiSettingsHandler* h, ImGuiTextBuffer* buf)
+		{
+			auto& app = imguiApp::GetInstance();
+			buf->appendf("[%s][Visible]\n", h->TypeName);
+			for (int i = 0; i < static_cast<int>(DebugWindow::Num); ++i)
+			{
+				buf->appendf("%s=%d\n", kDebugWindowIniKeys[i], app.m_debugWindowVisible[i] ? 1 : 0);
+			}
+			buf->append("\n");
+		};
+	ImGui::AddSettingsHandler(&handler);
 
 	//外に出したウィンドウはOSのウィンドウになるので、角を丸めず背景を不透明にする(imguiのサンプルと同じ設定)
 	ImGuiStyle& style = ImGui::GetStyle();
@@ -224,6 +261,35 @@ void imguiApp::RenderPlatformWindows()
 		if (prevRtv)prevRtv->Release();
 		if (prevDsv)prevDsv->Release();
 	}
+}
+
+void imguiApp::DrawDebugWindowSelector()
+{
+	if (!m_initialized || !m_isDebugUIVisible)return;
+
+	ImGui::SetNextWindowPos(ImVec2(10.0f, 40.0f), ImGuiCond_FirstUseEver);
+	if (ImGui::Begin("Debug Windows", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+	{
+		bool isChanged = false;
+		if (ImGui::SmallButton("All"))
+		{
+			for (bool& visible : m_debugWindowVisible) visible = true;
+			isChanged = true;
+		}
+		ImGui::SameLine();
+		if (ImGui::SmallButton("None"))
+		{
+			for (bool& visible : m_debugWindowVisible) visible = false;
+			isChanged = true;
+		}
+		for (int i = 0; i < static_cast<int>(DebugWindow::Num); ++i)
+		{
+			isChanged |= ImGui::Checkbox(kDebugWindowNames[i], &m_debugWindowVisible[i]);
+		}
+		ImGui::TextDisabled("F2: hide all");
+		if (isChanged) ImGui::MarkIniSettingsDirty();
+	}
+	ImGui::End();
 }
 
 //カメラ調整用のデバッグウィンドウの中身を組み立てる関数

@@ -573,7 +573,7 @@ void SceneMain::NormalDraw()
 	if (m_skyBox) m_skyBox->Draw();
 	m_stageColorGrade.DrawBackground();
 
-	DrawGrid();
+	//DrawGrid();
 	FrameProfiler::GetInstance().Mark("Draw:Bg");
 
 	//ステージを先に描く(明かりの光の重ね描きは深さを少し手前にずらしているので、キャラを後に描いて足元へのはみ出しを上書きする)
@@ -610,19 +610,19 @@ void SceneMain::NormalDraw()
 	}
 	FrameProfiler::GetInstance().Mark("Draw:UI");
 	//カクつきの切り分け(F2。Release でも出す)
-	if (imguiApp::GetInstance().IsDebugUIVisible())m_cameraManager->DrawDebugWindow();
+	if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::CameraCheck))m_cameraManager->DrawDebugWindow();
 #ifdef _DEBUG
 	CollisionManager::GetInstance().DebugDraw();
 	//敵のデバッグ表示(頭の上の文字)//2Dの文字は後から描く3Dに上書きされるので、UIの後に描く
 	m_enemyManager->DebugDraw();
 	//ボスのデバッグウィンドウ(F2で表示/非表示)
-	if (imguiApp::GetInstance().IsDebugUIVisible())m_enemyManager->DrawDebugWindows();
+	if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::EnemyDebug))m_enemyManager->DrawDebugWindows();
 	//ステージの明かりの調整(F2で表示/非表示。明かりの無いステージでは出ない)
-	if (imguiApp::GetInstance().IsDebugUIVisible())m_stage->DrawLightDebugWindow();
+	if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::StageLights))m_stage->DrawLightDebugWindow();
 	//キャラの見た目(光の色・ふちの光など)の調整
-	if (imguiApp::GetInstance().IsDebugUIVisible())CharacterLook::DrawDebugWindow();
+	if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::CharacterLook))CharacterLook::DrawDebugWindow();
 	//プレイヤーの刀の見た目(映り込み・刃文・刃先の光)
-	if (imguiApp::GetInstance().IsDebugUIVisible())SwordLook::DrawDebugWindow();
+	if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::SwordLook))SwordLook::DrawDebugWindow();
 	m_phaseManager->DebugDraw();
 	m_player->GetLockOnManager()->DebugDraw();
 	//ステージ編集中はエディタ側で(選択中を白にして)描く

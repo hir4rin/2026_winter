@@ -38,6 +38,11 @@ private:
 	//カーソルの項目のステージ
 	StageType GetCursorStage() const;
 	int m_fadeFrame = 0;//フェードの経過フレーム
+	//長押しで進める(↑↓の押している長さ)
+	int m_holdUp = 0, m_holdDown = 0;
+
+	//押した瞬間か、長押しで繰り返すフレームなら true(isFirst: 押した瞬間か)
+	static bool IsRepeat(const char* name, int& holdFrame, bool& isFirst);
 	//NG4風のメニュー
 	MenuUI m_menu;
 	//ステージごとの画像(data/UI/StageSelect/stage番号.jpg。無ければ-1)

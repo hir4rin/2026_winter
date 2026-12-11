@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>敵のHP H11 の作り込み案</title>
+<style>
+body{margin:0;background:#111;color:#ddd;font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:13px}
+#top{display:flex;gap:16px;padding:10px;align-items:flex-start}
+#main{border:1px solid #333}
+#side{width:380px}
+.btns button{margin:2px;padding:4px 7px;background:#222;color:#ddd;border:1px solid #444;cursor:pointer;font-size:12px}
+.btns button.on{background:#7a1622;border-color:#ff4058;color:#fff}
+h3{margin:10px 0 4px;font-size:13px;color:#aaa;font-weight:normal}
+#desc{margin-top:10px;line-height:1.6;color:#ccc;background:#1a1a1a;padding:8px;border-left:3px solid #8e1a24}
+#zoom{margin-top:10px;border:1px solid #333;background:#000}
+#grid{display:flex;flex-wrap:wrap;gap:6px;padding:10px}
+#grid div{background:#000;border:1px solid #333}
+#grid div p{margin:2px 6px;color:#bbb}
+#grid canvas{display:block;cursor:pointer}
+#time{font-family:monospace}
+</style></head><body>
+<div id="top">
+<canvas id="main" width="960" height="540"></canvas>
+<div id="side">
+<h3>案</h3><div class="btns" id="kinds"></div>
+<h3>出す条件</h3><div class="btns" id="modes"></div>
+<h3>大きさ</h3><div class="btns" id="sizes"></div>
+<h3>速さ</h3><div class="btns" id="speeds"></div>
+<h3>再生</h3><div class="btns"><button id="pause">一時停止 (Space)</button> <span id="time"></span></div>
+<div id="desc"></div>
+<canvas id="zoom" width="375" height="160"></canvas>
+<p style="color:#777;line-height:1.5">上の拡大は2.5倍。流れ: 5回斬ってHP0 → 斬って割れて消える。<br>赤=今のHP、白=遅れて減る所。残り30%以下で赤と紋が脈打つ。<br>, . で1フレーム。#K02,150 / #all,150 で止めて開ける。</p>
+</div></div>
+<div id="grid"></div>
+<script>
+const W = 960, H = 540, LOOP = 300;
+const HEAD = { x: 468, y: 198 };
+const SILVER = '#d9d9e0', BLOOD = '#8e1a24', RED = '#ff4058', GOLD = '#c9a54a', LACQ = '#120a0c';
+const CORD = '#dc3a48', CORD_D = '#8a1a24';
+const BW = 80, BH = 6, BY = HEAD.y - 28;
+const BX = HEAD.x - BW / 2 + 7;
+const EX = BX - 10, EY = BY + BH / 2;
+const KINDS = {
+  K01: ['整えた基本', 'H11 を作り込んだ土台。紋は面取りした銀の菱(左上が明るい)の中に黒、真ん中に赤い玉。帯は黒漆に銀の細い縁、赤につやの筋。右端に小さな銀の金具。'],
+  K02: ['HUDの拵え', 'プレイヤーHPと同じ言葉。左の紋が鍔、右端に赤い紐を巻いた鐺(銀の丸い金具)。いちばん HUD とそろう。'],
+  K03: ['四つ割菱の紋', '紋の中を家紋の「四つ割菱」に。減ると菱が1つずつ暗くなる(25%ごと)。'],
+  K04: ['宝石の紋＋きらめき', '紋の中の赤い玉を面のある宝石に。ときどき光が走る。'],
+  K05: ['紋もHPを表す', '紋の中の赤がHPに合わせて下から減る。帯を見なくても紋だけで分かる。'],
+  K06: ['銀の象嵌の帯', '帯の地に細い銀の波の象嵌。減った所では地の模様が見える。HUD の F5「銀の象嵌」とそろう。'],
+  K07: ['二重の菱＋鋲', '紋を二重の菱に。帯の右端と真ん中に銀の鋲。重みがある。'],
+  K08: ['房が垂れる', '紋の下の角から赤い房が垂れて揺れる。斬られると大きく揺れる。'],
+  K09: ['紐で結ぶ', '紋と帯のつなぎ目に赤い紐を巻いて菊結び。'],
+  K10: ['菱の目盛り', '帯の上の縁に小さな銀の菱を3つ(25%ごと)。HPがそこより減ると暗くなる(HUD の象嵌の菱と同じ決まり)。'],
+  K11: ['斜めに切った端', '帯の右端を斜めに切り、銀の金具をかぶせる。漆の帯に斜めのつや。'],
+  K12: ['黒漆と金', '金具を全部金に。強い敵・ボス用に色を変える使い方もできる。'],
+  K13: ['紋がひび割れる', 'HPが2/3・1/3を切ると紋にひびが入り、0で砕ける。'],
+  K14: ['紋から伸びる線', '帯の上下の銀の線が紋の上下の角から伸びる。紋と帯が1つの形になる。'],
+  K15: ['刃の帯', '紋を鍔に見立て、帯の右端が切っ先。下の縁に赤い刃文。'],
+  K16: ['★ 全部入り', 'K14 の形＋K02 の鐺と紐＋K10 の菱の目盛り＋K04 のきらめき。'],
+};
+const MODES = { always: 'いつも出す', hit: '当ててから4秒' };
+const SIZES = { '1.0': '×1', '1.5': '×1.5', '2.0': '×2' };
+const SPEEDS = { 1: '×1', 0.5: '×1/2', 0.25: '×1/4' };
+let kind = 'K16', mode = 'always', size = '1.0', speed = 1, frame = 0, paused = false, gridMode = false;
+const img = new Image(); img.src = 'bg_enemy.jpg';
+
+const EVENTS = [{ t: 40, hp: 0.18 }, { t: 80, hp: 0.12 }, { t: 130, hp: 0.30 }, { t: 170, hp: 0.22 }, { t: 210, hp: 0.18 }];
+function state(f) {
+  let hp = 1, white = 1, wait = 0, lastHit = -999, deadT = -999;
+  for (let i = 0; i <= f; i++) {
+    for (const e of EVENTS) if (e.t === i) { hp = Math.max(0, hp - e.hp); if (hp < 0.001) hp = 0; wait = 22; lastHit = i; if (hp <= 0) deadT = i; }
+    if (wait > 0) wait--; else if (white > hp) white = Math.max(hp, white - Math.max((white - hp) * 0.08, 0.003));
+  }
+  let vis;
+  if (mode === 'hit') { if (lastHit < 0) vis = 0; else { vis = Math.min(1, (f - EVENTS[0].t) / 8); const after = f - lastHit; if (after > 240) vis = Math.max(0, 1 - (after - 240) / 12); } }
+  else vis = Math.min(1, f / 8);
+  return { hp, white, hitAge: lastHit >= 0 ? f - lastHit : 999, dead: deadT >= 0 ? f - deadT : -1, vis, f };
+}
+function pulse(s) { return s.hp > 0 && s.hp <= 0.3 ? 0.55 + 0.45 * Math.abs(Math.sin(s.f * 0.18)) : 1; }
+function hitFlash(s) { return s.hitAge < 6 ? 1 - s.hitAge / 6 : 0; }
+function clamp01(v) { return Math.min(1, Math.max(0, v)); }
+
+// --- 部品 ---
+function metalGrad(ctx, x0, y0, x1, y1, gold) {
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  if (gold) { g.addColorStop(0, '#fff1c0'); g.addColorStop(0.35, '#d8b25a'); g.addColorStop(0.6, '#8a6a24'); g.addColorStop(1, '#e8cc80'); }
+  else { g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#c8c8d2'); g.addColorStop(0.6, '#70707c'); g.addColorStop(1, '#d4d4dc'); }
+  return g;
+}
+function diaPath(ctx, cx, cy, r) { ctx.beginPath(); ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy); ctx.closePath(); }
+// 面取りした銀の菱
+function bevelDiamond(ctx, cx, cy, r, gold) {
+  diaPath(ctx, cx, cy, r + 1); ctx.fillStyle = '#000'; ctx.fill();
+  diaPath(ctx, cx, cy, r); ctx.fillStyle = metalGrad(ctx, cx - r, cy - r, cx + r, cy + r, gold); ctx.fill();
+  // 左上の面を明るく、右下を暗く
+  ctx.save(); diaPath(ctx, cx, cy, r); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx, cy - r); ctx.lineTo(cx, cy - r * 0.6); ctx.lineTo(cx - r * 0.6, cy); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.moveTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx, cy + r * 0.6); ctx.lineTo(cx + r * 0.6, cy); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  diaPath(ctx, cx, cy, r * 0.62); ctx.fillStyle = LACQ; ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.lineWidth = 0.6; ctx.stroke();
+}
+function gem(ctx, s, cx, cy, r) {
+  ctx.save(); ctx.globalAlpha *= pulse(s);
+  const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, 0.2, cx, cy, r * 1.2); g.addColorStop(0, '#ffc0c6'); g.addColorStop(0.35, RED); g.addColorStop(1, '#5a0810');
+  diaPath(ctx, cx, cy, r); ctx.fillStyle = g; ctx.fill(); ctx.restore();
+  ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(cx - r * 0.45, cy - r * 0.45, Math.max(0.8, r * 0.3), Math.max(0.8, r * 0.3));
+}
+function emblemFlash(ctx, s, cx, cy, r) {
+  const fl = hitFlash(s); if (fl <= 0) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.shadowColor = RED; ctx.shadowBlur = 10 * fl;
+  diaPath(ctx, cx, cy, r + 2 * fl); ctx.strokeStyle = `rgba(255,255,255,${fl})`; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+}
+// 黒漆の帯(地・白・赤・つや)
+function lacquerFill(ctx, s, x, y, w, h, path, o = {}) {
+  path(ctx, x, y, w, h); ctx.fillStyle = LACQ; ctx.fill();
+  ctx.save(); path(ctx, x, y, w, h); ctx.clip();
+  if (o.inlay) {
+    ctx.strokeStyle = 'rgba(200,200,214,.35)'; ctx.lineWidth = 0.6; ctx.beginPath();
+    for (let i = 0; i <= 80; i++) { const px = x + w * i / 80; ctx.lineTo(px, y + h / 2 + Math.sin(i * 0.7) * h * 0.3); } ctx.stroke();
+  }
+  ctx.fillStyle = '#eee'; ctx.fillRect(x, y, w * s.white, h);
+  ctx.save(); ctx.globalAlpha *= pulse(s);
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, '#ff6a78'); g.addColorStop(0.45, '#dc3a48'); g.addColorStop(1, '#6a0e16');
+  ctx.fillStyle = g; ctx.fillRect(x, y, w * s.hp, h); ctx.restore();
+  ctx.fillStyle = 'rgba(255,220,224,.45)'; ctx.fillRect(x, y + 0.6, w * s.hp, Math.max(0.8, h * 0.18));
+  if (o.inlay) { ctx.strokeStyle = 'rgba(255,230,234,.35)'; ctx.lineWidth = 0.5; ctx.beginPath(); for (let i = 0; i <= 80 * s.hp; i++) { const px = x + w * i / 80; ctx.lineTo(px, y + h / 2 + Math.sin(i * 0.7) * h * 0.3); } ctx.stroke(); }
+  if (o.slant) { ctx.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 4; i++) { const px = x + 10 + i * 20; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px + 4, y); ctx.lineTo(px + 1, y + h); ctx.lineTo(px - 3, y + h); ctx.closePath(); ctx.fill(); } }
+  ctx.restore();
+  const fl = hitFlash(s); if (fl > 0) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,255,255,${fl})`; ctx.fillRect(x + w * s.hp - 2, y - 1.5, 3, h + 3); ctx.restore(); }
+}
+const rectP = (ctx, x, y, w, h) => { ctx.beginPath(); ctx.rect(x, y, w, h); };
+function silverRim(ctx, x, y, w, h, gold) {
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 2.4; ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
+  ctx.strokeStyle = metalGrad(ctx, 0, y - 2, 0, y + h + 2, gold); ctx.lineWidth = 1.1; ctx.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3);
+}
+function endCap(ctx, x, y, h, gold) { ctx.fillStyle = metalGrad(ctx, 0, y - 2, 0, y + h + 2, gold); ctx.fillRect(x, y - 2.5, 3, h + 5); ctx.fillStyle = '#000'; ctx.fillRect(x + 3, y - 2.5, 0.6, h + 5); }
+function kojiri(ctx, x, y, h, gold) {
+  // 紐の巻き
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = i % 2 ? CORD_D : CORD; ctx.beginPath(); ctx.moveTo(x + i * 2.4, y - 2); ctx.lineTo(x + i * 2.4 + 2.2, y - 2); ctx.lineTo(x + i * 2.4 + 0.8, y + h + 2); ctx.lineTo(x + i * 2.4 - 1.4, y + h + 2); ctx.closePath(); ctx.fill(); }
+  // 鐺
+  const cx = x + 8, r = (h + 5) / 2;
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.moveTo(cx - 1, y - 3); ctx.lineTo(cx + 1.5, y - 3); ctx.arc(cx + 1.5, y + h / 2, r + 0.5, -Math.PI / 2, Math.PI / 2); ctx.lineTo(cx - 1, y + h + 3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = metalGrad(ctx, 0, y - 2.5, 0, y + h + 2.5, gold); ctx.beginPath(); ctx.moveTo(cx - 0.5, y - 2.5); ctx.lineTo(cx + 1.5, y - 2.5); ctx.arc(cx + 1.5, y + h / 2, r, -Math.PI / 2, Math.PI / 2); ctx.lineTo(cx - 0.5, y + h + 2.5); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.fillRect(cx, y - 1.5, 3, 1);
+}
+function glint(ctx, s, cx, cy, r) {
+  const t = (s.f % 120) / 14; if (t > 1) return;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; diaPath(ctx, cx, cy, r); ctx.clip();
+  const gx = cx - r * 1.4 + r * 2.8 * t; const g = ctx.createLinearGradient(gx - 3, cy - r, gx + 3, cy + r); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.restore();
+  if (t > 0.4 && t < 0.8) { const a = 1 - Math.abs(t - 0.6) / 0.2; ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgba(255,255,255,${a})`; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(cx + r * 0.5 - 4, cy - r * 0.5); ctx.lineTo(cx + r * 0.5 + 4, cy - r * 0.5); ctx.moveTo(cx + r * 0.5, cy - r * 0.5 - 4); ctx.lineTo(cx + r * 0.5, cy - r * 0.5 + 4); ctx.stroke(); ctx.restore(); }
+}
+function topMarks(ctx, s, x, y, w, gold) {
+  for (let i = 1; i < 4; i++) { const mx = x + w * i / 4, on = s.hp >= i / 4; diaPath(ctx, mx, y - 2, 2.4); ctx.fillStyle = '#000'; ctx.fill(); diaPath(ctx, mx, y - 2, 1.8); ctx.fillStyle = on ? metalGrad(ctx, mx - 2, y - 4, mx + 2, y, gold) : '#3a3a42'; ctx.fill(); }
+}
+function tassel(ctx, s, cx, top, cord) {
+  const sw = Math.sin(s.f * 0.06) * 1.5 + (s.hitAge < 30 ? Math.sin(s.hitAge * 0.5) * (30 - s.hitAge) * 0.22 : 0);
+  ctx.strokeStyle = cord || CORD; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, top); ctx.quadraticCurveTo(cx + sw * 0.3, top + 3, cx + sw * 0.5, top + 5); ctx.stroke();
+  ctx.fillStyle = CORD; ctx.beginPath(); ctx.arc(cx + sw * 0.5, top + 6, 1.6, 0, 7); ctx.fill();
+  for (let i = -3; i <= 3; i++) { ctx.strokeStyle = i % 2 ? CORD_D : CORD; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(cx + sw * 0.5 + i * 0.4, top + 7); ctx.quadraticCurveTo(cx + sw * 0.8 + i * 0.7, top + 11, cx + sw * 1.2 + i * 0.9, top + 16); ctx.stroke(); }
+}
+
+const DRAW = {
+  K01(ctx, s) { lacquerFill(ctx, s, BX, BY, BW, BH, rectP); silverRim(ctx, BX, BY, BW, BH); endCap(ctx, BX + BW + 1.5, BY, BH); bevelDiamond(ctx, EX, EY, 8); gem(ctx, s, EX, EY, 3); emblemFlash(ctx, s, EX, EY, 8); },
+  K02(ctx, s) { const w = BW - 8; lacquerFill(ctx, s, BX, BY, w, BH, rectP); silverRim(ctx, BX, BY, w, BH); kojiri(ctx, BX + w + 2, BY, BH); bevelDiamond(ctx, EX, EY, 8); gem(ctx, s, EX, EY, 3); emblemFlash(ctx, s, EX, EY, 8); },
+  K03(ctx, s) {
+    lacquerFill(ctx, s, BX, BY, BW, BH, rectP); silverRim(ctx, BX, BY, BW, BH); endCap(ctx, BX + BW + 1.5, BY, BH);
+    bevelDiamond(ctx, EX, EY, 9);
+    const q = [[0, -2.4], [2.4, 0], [0, 2.4], [-2.4, 0]];
+    q.forEach(([dx, dy], i) => { const on = s.hp > (3 - i) / 4 || (i === 3 && s.hp > 0); diaPath(ctx, EX + dx, EY + dy, 2); ctx.save(); if (on) ctx.globalAlpha *= pulse(s); ctx.fillStyle = on ? RED : '#3a1a1e'; ctx.fill(); ctx.restore(); });
+    emblemFlash(ctx, s, EX, EY, 9);
+  },
+  K04(ctx, s) {
+    lacquerFill(ctx, s, BX, BY, BW, BH, rectP); silverRim(ctx, BX, BY, BW, BH); endCap(ctx, BX + BW + 1.5, BY, BH);
+    bevelDiamond(ctx, EX, EY, 8.5);
+    const r = 4.6; ctx.save(); ctx.globalAlpha *= pulse(s);
+    const facets = [['#ff8a96', [[0, -r], [r, 0], [0, 0]]], ['#dc3a48', [[r, 0], [0, r], [0, 0]]], ['#7a1018', [[0, r], [-r, 0], [0, 0]]], ['#ff5a6a', [[-r, 0], [0, -r], [0, 0]]]];
+    for (const [c, pts] of facets) { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([dx, dy], i) => i ? ctx.lineTo(EX + dx, EY + dy) : ctx.moveTo(EX + dx, EY + dy)); ctx.closePath(); ctx.fill(); }
+    ctx.restore(); glint(ctx, s, EX, EY, r); emblemFlash(ctx, s, EX, EY, 8.5);
+  },
+  K05(ctx, s) {
+    lacquerFill(ctx, s, BX, BY, BW, BH, rectP); silverRim(ctx, BX, BY, BW, BH); endCap(ctx, BX + BW + 1.5, BY, BH);
+    bevelDiamond(ctx, EX, EY, 9); const r = 5.4;
+    ctx.save(); diaPath(ctx, EX, EY, r); ctx.clip();
+    ctx.fillStyle = '#eee'; ctx.fillRect(EX - r, EY + r - 2 * r * s.white, 2 * r, 2 * r * s.white);
+    ctx.globalAlpha *= pulse(s); ctx.fillStyle = RED; ctx.fillRect(EX - r, EY + r - 2 * r * s.hp, 2 * r, 2 * r * s.hp); ctx.restore();
+    emblemFlash(ctx, s, EX, EY, 9);
+  },
+  K06(ctx, s) { lacquerFill(ctx, s, BX, BY, BW, BH + 1, rectP, { inlay: true }); silverRim(ctx, BX, BY, BW, BH + 1); endCap(ctx, BX + BW + 1.5, BY, BH + 1); bevelDiamond(ctx, EX, EY + 0.5, 8); gem(ctx, s, EX, EY + 0.5, 3); emblemFlash(ctx, s, EX, EY, 8); },
+  K07(ctx, s) {
+    lacquerFill(ctx, s, BX, BY, BW, BH, rectP); silverRim(ctx, BX, BY, BW, BH);
+    for (const rx of [BX + BW / 2, BX + BW + 4]) { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(rx, rx === BX + BW / 2 ? BY - 3.2 : EY, 2.2, 0, 7); ctx.fill(); const g = ctx.createRadialGradient(rx - 0.6, (rx === BX + BW / 2 ? BY - 3.2 : EY) - 0.6, 0.2, rx, rx === BX + BW / 2 ? BY - 3.2 : EY, 2); g.addColorStop(0, '#fff'); g.addColorStop(1, '#7a7a86'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(rx, rx === BX + BW / 2 ? BY - 3.2 : EY, 1.7, 0, 7); ctx.fill(); }
+    diaPath(ctx, EX, EY, 10.5); ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.stroke(); ctx.strokeStyle = metalGrad(ctx, EX - 10, EY - 10, EX + 10, EY + 10); ctx.lineWidth = 1; ctx.stroke();
+    bevelDiamond(ctx, EX, EY, 7); gem(ctx, s, EX, EY, 2.6); emblemFlash(ctx, s, EX, EY, 10.5);
+  },
+  K08(ctx, s) { lacquerFill(ctx, s, BX, BY, BW, BH, rectP); silverRim(ctx, BX, BY, BW, BH); endCap(ctx, BX + BW + 1.5, BY, BH); tassel(ctx, s, EX, EY + 8); bevelDiamond(ctx, EX, EY, 8); gem(ctx, s, EX, EY, 3); emblemFlash(ctx, s, EX, EY, 8); },
+  K09(ctx, s) {
+    lacquerFill(ctx, s, BX + 3, BY, BW - 3, BH, rectP); silverRim(ctx, BX + 3, BY, BW - 3, BH); endCap(ctx, BX + BW + 1.5, BY, BH);
+    bevelDiamond(ctx, EX - 1, EY, 8); gem(ctx, s, EX - 1, EY, 3);
+    // 紐の巻き＋菊結び
+    for (let i = 0; i < 3; i++) { ctx.fillStyle = i % 2 ? CORD_D : CORD; ctx.beginPath(); ctx.moveTo(BX + 3 + i * 2.2, BY - 2.5); ctx.lineTo(BX + 5 + i * 2.2, BY - 2.5); ctx.lineTo(BX + 3.6 + i * 2.2, BY + BH + 2.5); ctx.lineTo(BX + 1.6 + i * 2.2, BY + BH + 2.5); ctx.closePath(); ctx.fill(); }
+    const kx = BX + 6, ky = BY + BH + 4;
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ctx.fillStyle = i % 2 ? CORD_D : CORD; ctx.beginPath(); ctx.ellipse(kx + Math.cos(a) * 2, ky + Math.sin(a) * 2, 1.6, 1, a, 0, 7); ctx.fill(); }
+    ctx.fillStyle = '#ffb0b8'; ctx.beginPath(); ctx.arc(kx, ky, 0.9, 0, 7); ctx.fill();
+    emblemFlash(ctx, s, EX - 1, EY, 8);
+  },
+  K10(ctx, s) { lacquerFill(ctx, s, BX, BY, BW, BH, rectP); silverRim(ctx, BX, BY, BW, BH); endCap(ctx, BX + BW + 1.5, BY, BH); topMarks(ctx, s, BX, BY - 1.5, BW); bevelDiamond(ctx, EX, EY, 8); gem(ctx, s, EX, EY, 3); emblemFlash(ctx, s, EX, EY, 8); },
+  K11(ctx, s) {
+    const cut = (ctx, x, y, w, h) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + w, y); ctx.lineTo(x + w - h, y + h); ctx.lineTo(x, y + h); ctx.closePath(); };
+    const w = BW + 2;
+    lacquerFill(ctx, s, BX, BY, w, BH, cut, { slant: true });
+    cut(ctx, BX - 1.5, BY - 1.5, w + 3, BH + 3); ctx.strokeStyle = '#000'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.strokeStyle = metalGrad(ctx, 0, BY - 2, 0, BY + BH + 2); ctx.lineWidth = 1.1; ctx.stroke();
+    ctx.fillStyle = metalGrad(ctx, 0, BY - 3, 0, BY + BH + 3); ctx.beginPath(); ctx.moveTo(BX + w - 3, BY - 3); ctx.lineTo(BX + w + 4, BY - 3); ctx.lineTo(BX + w - BH - 1, BY + BH + 3); ctx.lineTo(BX + w - BH - 8, BY + BH + 3); ctx.closePath(); ctx.fill();
+    bevelDiamond(ctx, EX, EY, 8); gem(ctx, s, EX, EY, 3); emblemFlash(ctx, s, EX, EY, 8);
+  },
+  K12(ctx, s) { const w = BW - 8; lacquerFill(ctx, s, BX, BY, w, BH, rectP); silverRim(ctx, BX, BY, w, BH, true); kojiri(ctx, BX + w + 2, BY, BH, true); topMarks(ctx, s, BX, BY - 1.5, w, true); bevelDiamond(ctx, EX, EY, 8, true); gem(ctx, s, EX, EY, 3); emblemFlash(ctx, s, EX, EY, 8); },
+  K13(ctx, s) {
+    lacquerFill(ctx, s, BX, BY, BW, BH, rectP); silverRim(ctx, BX, BY, BW, BH); endCap(ctx, BX + BW + 1.5, BY, BH);
+    bevelDiamond(ctx, EX, EY, 8.5); gem(ctx, s, EX, EY, 3);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 0.9;
+    if (s.hp < 0.67) { ctx.beginPath(); ctx.moveTo(EX - 2, EY - 6.5); ctx.lineTo(EX - 0.5, EY - 3); ctx.lineTo(EX - 2.5, EY - 1); ctx.lineTo(EX - 1, EY + 2); ctx.stroke(); }
+    if (s.hp < 0.34) { ctx.beginPath(); ctx.moveTo(EX + 6.5, EY + 1); ctx.lineTo(EX + 3, EY + 1.5); ctx.lineTo(EX + 1.5, EY + 4); ctx.lineTo(EX - 1, EY + 5.5); ctx.stroke(); ctx.beginPath(); ctx.moveTo(EX + 3, EY + 1.5); ctx.lineTo(EX + 4, EY - 2); ctx.stroke(); }
+    emblemFlash(ctx, s, EX, EY, 8.5);
+  },
+  K14(ctx, s) {
+    lacquerFill(ctx, s, BX, BY, BW, BH, rectP);
+    const r = 9, top = BY - 2, bot = BY + BH + 2;
+    const lines = (col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(EX, EY - r); ctx.lineTo(EX + r * 0.7, top); ctx.lineTo(BX + BW + 2, top); ctx.lineTo(BX + BW + 2, bot); ctx.lineTo(EX + r * 0.7, bot); ctx.lineTo(EX, EY + r); ctx.stroke(); };
+    lines('#000', 2.6); lines(metalGrad(ctx, 0, top - 1, 0, bot + 1), 1.1);
+    endCap(ctx, BX + BW + 2, BY, BH);
+    bevelDiamond(ctx, EX, EY, r); gem(ctx, s, EX, EY, 3.2); emblemFlash(ctx, s, EX, EY, r);
+  },
+  K15(ctx, s) {
+    const w = BW + 4;
+    const blade = (ctx, x, y, ww, h) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ww - 8, y); ctx.quadraticCurveTo(x + ww - 2, y + 1, x + ww, y + h); ctx.lineTo(x, y + h); ctx.closePath(); };
+    lacquerFill(ctx, s, BX, BY, w, BH, blade);
+    blade(ctx, BX - 1.5, BY - 1.5, w + 3, BH + 3); ctx.strokeStyle = '#000'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.strokeStyle = metalGrad(ctx, 0, BY - 2, 0, BY + BH + 2); ctx.lineWidth = 1.1; ctx.stroke();
+    ctx.save(); blade(ctx, BX, BY, w, BH); ctx.clip(); ctx.strokeStyle = 'rgba(255,200,205,.8)'; ctx.lineWidth = 0.7; ctx.beginPath(); for (let i = 0; i <= 40; i++) { const px = BX + w * s.hp * i / 40; ctx.lineTo(px, BY + BH - 1.2 + Math.sin(i * 1.3) * 0.6); } ctx.stroke(); ctx.restore();
+    ctx.fillStyle = metalGrad(ctx, 0, BY - 5, 0, BY + BH + 5); ctx.fillRect(BX - 3, BY - 4.5, 2.5, BH + 9);
+    bevelDiamond(ctx, EX - 1, EY, 8); gem(ctx, s, EX - 1, EY, 3); emblemFlash(ctx, s, EX - 1, EY, 8);
+  },
+  K16(ctx, s) {
+    const w = BW - 8;
+    lacquerFill(ctx, s, BX, BY, w, BH, rectP);
+    const r = 9, top = BY - 2, bot = BY + BH + 2;
+    const lines = (col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(EX, EY - r); ctx.lineTo(EX + r * 0.7, top); ctx.lineTo(BX + w + 1.5, top); ctx.moveTo(BX + w + 1.5, bot); ctx.lineTo(EX + r * 0.7, bot); ctx.lineTo(EX, EY + r); ctx.stroke(); };
+    lines('#000', 2.6); lines(metalGrad(ctx, 0, top - 1, 0, bot + 1), 1.1);
+    kojiri(ctx, BX + w + 2, BY, BH);
+    topMarks(ctx, s, BX + 4, top + 0.5, w - 4);
+    bevelDiamond(ctx, EX, EY, r);
+    const gr = 4.2; ctx.save(); ctx.globalAlpha *= pulse(s);
+    const facets = [['#ff8a96', [[0, -gr], [gr, 0], [0, 0]]], ['#dc3a48', [[gr, 0], [0, gr], [0, 0]]], ['#7a1018', [[0, gr], [-gr, 0], [0, 0]]], ['#ff5a6a', [[-gr, 0], [0, -gr], [0, 0]]]];
+    for (const [c, pts] of facets) { ctx.fillStyle = c; ctx.beginPath(); pts.forEach(([dx, dy], i) => i ? ctx.lineTo(EX + dx, EY + dy) : ctx.moveTo(EX + dx, EY + dy)); ctx.closePath(); ctx.fill(); }
+    ctx.restore(); glint(ctx, s, EX, EY, gr); emblemFlash(ctx, s, EX, EY, r);
+  },
+};
+
+function withBreak(ctx, s, fn) {
+  const x = EX - 12, y = BY, w = BW + 30, h = BH;
+  if (s.dead < 0) { fn(); return; }
+  const t = s.dead; if (t > 34) return;
+  const sp = clamp01((t - 4) / 20) * 10, a = 1 - Math.max(0, (t - 14) / 20);
+  ctx.save(); ctx.globalAlpha *= a;
+  for (const dir of [-1, 1]) {
+    ctx.save(); ctx.beginPath();
+    if (dir < 0) { ctx.moveTo(x - 40, y - 60); ctx.lineTo(x + w + 40, y - 60); ctx.lineTo(x + w + 40, y + h / 2 - 3); ctx.lineTo(x - 40, y + h / 2 + 3); }
+    else { ctx.moveTo(x - 40, y + h / 2 + 3); ctx.lineTo(x + w + 40, y + h / 2 - 3); ctx.lineTo(x + w + 40, y + 60); ctx.lineTo(x - 40, y + 60); }
+    ctx.clip(); ctx.translate(dir * sp * 0.4, dir * sp); fn(); ctx.restore();
+  }
+  if (t < 12) { const g = Math.min(1, t / 3); ctx.globalAlpha = 1 - Math.max(0, (t - 4) / 8); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.shadowColor = RED; ctx.shadowBlur = 10; ctx.beginPath(); ctx.moveTo(x - 20, y + h / 2 + 5); ctx.lineTo(x - 20 + (w + 40) * g, y + h / 2 + 5 - 10 * g); ctx.stroke(); }
+  ctx.restore();
+}
+
+const CROP = { x: HEAD.x - 75, y: HEAD.y - 62, w: 150, h: 64, k: 2.5 };
+function render(ctx, k, f, crop) {
+  const s = state(f);
+  ctx.save();
+  if (crop) { ctx.imageSmoothingEnabled = true; ctx.drawImage(img, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w * CROP.k, CROP.h * CROP.k); ctx.scale(CROP.k, CROP.k); ctx.translate(-CROP.x, -CROP.y); }
+  else ctx.drawImage(img, 0, 0, W, H);
+  if (s.vis > 0) {
+    ctx.globalAlpha = s.vis;
+    if (s.hitAge < 5) ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2);
+    const sc = Number(size); ctx.translate(HEAD.x, BY); ctx.scale(sc, sc); ctx.translate(-HEAD.x, -BY);
+    withBreak(ctx, s, () => DRAW[k](ctx, s));
+  }
+  ctx.restore();
+}
+
+const main = document.getElementById('main'), mctx = main.getContext('2d'), zctx = document.getElementById('zoom').getContext('2d');
+function buttons(id, obj, get, set) {
+  const el = document.getElementById(id);
+  for (const key in obj) {
+    const b = document.createElement('button'); b.textContent = (id === 'kinds' ? key.slice(1) + ' ' : '') + (Array.isArray(obj[key]) ? obj[key][0] : obj[key]);
+    b.onclick = () => { set(key); refresh(); }; b.dataset.key = key; el.appendChild(b);
+  }
+  el.refresh = () => { for (const b of el.children) b.classList.toggle('on', b.dataset.key == String(get())); };
+}
+buttons('kinds', KINDS, () => kind, v => kind = v);
+buttons('modes', MODES, () => mode, v => mode = v);
+buttons('sizes', SIZES, () => size, v => size = v);
+buttons('speeds', SPEEDS, () => speed, v => speed = Number(v));
+document.getElementById('pause').onclick = () => { paused = !paused; };
+function refresh() { for (const id of ['kinds', 'modes', 'sizes', 'speeds']) document.getElementById(id).refresh(); document.getElementById('desc').innerHTML = '<b>' + kind + ' ' + KINDS[kind][0] + '</b><br>' + KINDS[kind][1]; location.hash = (gridMode ? 'all' : kind) + ',' + Math.floor(frame); }
+
+const grid = document.getElementById('grid'), cells = [];
+for (const k in KINDS) {
+  const d = document.createElement('div'); const p = document.createElement('p'); p.textContent = k + ' ' + KINDS[k][0];
+  const c = document.createElement('canvas'); c.width = CROP.w * CROP.k; c.height = CROP.h * CROP.k; c.onclick = () => { kind = k; gridMode = false; refresh(); window.scrollTo(0, 0); };
+  d.appendChild(p); d.appendChild(c); grid.appendChild(d); cells.push([k, c.getContext('2d')]);
+}
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  if (e.key === ',') { paused = true; frame = (frame - 1 + LOOP) % LOOP; }
+  if (e.key === '.') { paused = true; frame = (frame + 1) % LOOP; }
+});
+const hs = location.hash.slice(1).split(',');
+if (hs[0]) { if (hs[0] === 'all') gridMode = true; else if (KINDS[hs[0]]) kind = hs[0]; }
+if (hs[1]) { frame = Number(hs[1]); paused = true; }
+refresh();
+function tick() {
+  if (!paused) frame = (frame + speed) % LOOP;
+  const f = Math.floor(frame);
+  if (img.complete) { render(mctx, kind, f, false); render(zctx, kind, f, true); for (const [k, c] of cells) render(c, k, f, true); }
+  document.getElementById('time').textContent = 'F ' + f + ' / ' + LOOP;
+  requestAnimationFrame(tick);
+}
+tick();
+</script></body></html>

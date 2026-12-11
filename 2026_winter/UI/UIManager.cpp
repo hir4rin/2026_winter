@@ -9,6 +9,7 @@
 #include "UI/Target/PartBrokenKillUI.h"
 #include "UI/Target/GuardBreakChanceUI.h"
 #include "UI/Target/LockOnReticleUI.h"
+#include "UI/Target/EnemyHpUI.h"
 #include "UI/Target/LookNextUI.h"
 #include "UI/Effect/LookNextFxUI.h"
 #include "UI/Effect/ScreenBloodUI.h"
@@ -47,6 +48,8 @@ void UIManager::InGameInit(std::weak_ptr<CameraManager> cameraManager, std::weak
 	Add(std::make_shared<PlayerHUD>(player));
 	//左下のスキルのボタン(LB＋X / LB＋Y)
 	Add(std::make_shared<SkillButtonUI>(player));
+	//雑魚の敵のHPバー
+	Add(std::make_shared<EnemyHpUI>(enemyManager));
 	//ロックオンのレティクル
 	Add(std::make_shared<LockOnReticleUI>(player));
 	//RTで次の目的地を見ている間の注視点の紋

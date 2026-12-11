@@ -193,6 +193,7 @@
     <ClCompile Include="UI\Target\PartBrokenKillUI.cpp" />
     <ClCompile Include="UI\Target\GuardBreakChanceUI.cpp" />
     <ClCompile Include="UI\Target\LockOnReticleUI.cpp" />
+    <ClCompile Include="UI\Target\EnemyHpUI.cpp" />
     <ClCompile Include="UI\Target\LookNextUI.cpp" />
     <ClCompile Include="Camera\CameraState\SkillKessatuCamera.cpp" />
     <ClCompile Include="Camera\LockOnManager.cpp" />
@@ -326,6 +327,7 @@
     <ClCompile Include="imgui\backends\imgui_impl_dx11.cpp" />
     <ClCompile Include="Scene\PauseScene.cpp" />
     <ClCompile Include="Scene\CameraOptionScene.cpp" />
+    <ClCompile Include="Scene\BattleGuideScene.cpp" />
     <ClCompile Include="Camera\CameraOption.cpp" />
     <ClCompile Include="Scene\TrainingMenuScene.cpp" />
     <ClCompile Include="Battle\TrainingManager.cpp" />
@@ -370,6 +372,7 @@
     <ClCompile Include="UI\HUD\BossHpUI.cpp" />
     <ClCompile Include="UI\Menu\MenuUI.cpp" />
     <ClCompile Include="UI\Menu\PauseUI.cpp" />
+    <ClCompile Include="UI\Menu\BattleGuideUI.cpp" />
     <ClCompile Include="UI\Menu\TutorialUI.cpp" />
     <ClCompile Include="UI\Menu\ResultUI.cpp" />
     <ClCompile Include="UI\UIFont.cpp" />
@@ -429,6 +432,7 @@
     <ClInclude Include="UI\Target\PartBrokenKillUI.h" />
     <ClInclude Include="UI\Target\GuardBreakChanceUI.h" />
     <ClInclude Include="UI\Target\LockOnReticleUI.h" />
+    <ClInclude Include="UI\Target\EnemyHpUI.h" />
     <ClInclude Include="UI\Target\LookNextUI.h" />
     <ClInclude Include="Camera\CameraState\SkillKessatuCamera.h" />
     <ClInclude Include="Camera\LockOnManager.h" />
@@ -566,6 +570,7 @@
     <ClInclude Include="imgui\backends\imgui_impl_dx11.h" />
     <ClInclude Include="Scene\PauseScene.h" />
     <ClInclude Include="Scene\CameraOptionScene.h" />
+    <ClInclude Include="Scene\BattleGuideScene.h" />
     <ClInclude Include="Camera\CameraOption.h" />
     <ClInclude Include="Scene\TrainingMenuScene.h" />
     <ClInclude Include="Battle\TrainingManager.h" />
@@ -618,6 +623,7 @@
     <ClInclude Include="UI\HUD\BossHpUI.h" />
     <ClInclude Include="UI\Menu\MenuUI.h" />
     <ClInclude Include="UI\Menu\PauseUI.h" />
+    <ClInclude Include="UI\Menu\BattleGuideUI.h" />
     <ClInclude Include="UI\Menu\TutorialUI.h" />
     <ClInclude Include="UI\Menu\ResultUI.h" />
     <ClInclude Include="UI\UIFont.h" />

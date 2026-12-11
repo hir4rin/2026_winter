@@ -6,16 +6,20 @@
 #include "Battle/BattleManager.h"
 #include "StageSelectScene.h"
 #include "CameraOptionScene.h"
+#include "BattleGuideScene.h"
 #include <iterator>
 
 namespace
 {
 	constexpr int kDecideWaitFrame = 14;//決定の演出(白く光って右へ抜ける)を見せる長さ
+	//長押しで繰り返す(TrainingMenuSceneと同じ)
+	constexpr int kRepeatDelay = 20;
+	constexpr int kRepeatInterval = 6;
 }
 
 bool PauseScene::s_isDebugItemOpen = false;
 
-PauseScene::PauseScene(SceneController& controller, const PauseUI::Record& record) :Scene(controller)
+PauseScene::PauseScene(SceneController& controller, const PauseUI::Record& record) :Scene(controller), m_record(record)
 {
 	m_updateFunc = static_cast<UpdateFunc_t>(&PauseScene::NormalUpdate);
 	m_drawFunc = static_cast<DrawFunc_t>(&PauseScene::NormalDraw);
@@ -32,9 +36,27 @@ PauseScene::~PauseScene()
 {
 }
 
+bool PauseScene::IsRepeat(const char* name, int& holdFrame, bool& isFirst)
+{
+	auto& input = Input::GetInstance();
+	isFirst = input.IsTriggered(name);
+	if (isFirst)
+	{
+		holdFrame = 0;
+		return true;
+	}
+	if (!input.IsPressed(name))
+	{
+		holdFrame = 0;
+		return false;
+	}
+	holdFrame++;
+	return holdFrame >= kRepeatDelay && (holdFrame - kRepeatDelay) % kRepeatInterval == 0;
+}
+
 void PauseScene::RebuildItems()
 {
-	const char* const names[] = { "ゲームに戻る", "カメラ設定", "フォトモード", "ステージ編集", "ステージセレクトへ" };
+	const char* const names[] = { "ゲームに戻る", "カメラ設定", "操作指南", "フォトモード", "ステージ編集", "ステージセレクトへ" };
 	static_assert(std::size(names) == static_cast<size_t>(MenuItem::Num), "項目名の数をMenuItemと合わせる");
 
 	const MenuItem current = m_items.empty() ? MenuItem::ReturnGame : m_items[m_cursor];
@@ -59,6 +81,7 @@ void PauseScene::ApplyCursor()
 	{
 		"任務に戻る。Start・B ボタンでもすぐに戻れる。",
 		"カメラの感度と、左右・上下の反転を変える。",
+		"これまでに教わった操作を、動画で見直す。",
 		"カメラを自由に動かして撮影する。(開発用・カメラデバッグ)",
 		"壁キック・壁走りのゾーンを置き直す。(開発用)",
 		"任務を中断してステージセレクトに戻る。ここまでの進み具合は残らない。",
@@ -94,16 +117,18 @@ void PauseScene::NormalUpdate()
 		RebuildItems();
 	}
 
+	//↑↓は長押しで進む。端で回るのは押した瞬間だけ
 	const int itemNum = static_cast<int>(m_items.size());
-
-	//上下で項目を選ぶ(端まで行ったら反対側に回る)
-	if (input.IsTriggered("Up"))
+	bool isFirst = false;
+	if (IsRepeat("Up", m_holdUp, isFirst))
 	{
-		m_cursor = (m_cursor + itemNum - 1) % itemNum;
+		if (m_cursor > 0) m_cursor--;
+		else if (isFirst) m_cursor = itemNum - 1;
 	}
-	if (input.IsTriggered("Down"))
+	if (IsRepeat("Down", m_holdDown, isFirst))
 	{
-		m_cursor = (m_cursor + 1) % itemNum;
+		if (m_cursor < itemNum - 1) m_cursor++;
+		else if (isFirst) m_cursor = 0;
 	}
 	ApplyCursor();
 
@@ -115,6 +140,14 @@ void PauseScene::NormalUpdate()
 		{
 			m_isChildOpen = true;
 			m_controller.PushScene(std::make_shared<CameraOptionScene>(m_controller));
+			return;
+		}
+		//操作指南も同じく上に積む
+		if (m_items[m_cursor] == MenuItem::BattleGuide)
+		{
+			System::GetInstance().GetSoundManager().PlaySE("Decide");
+			m_isChildOpen = true;
+			m_controller.PushScene(std::make_shared<BattleGuideScene>(m_controller, m_record));
 			return;
 		}
 		m_decideItem = m_items[m_cursor];

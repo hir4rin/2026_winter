@@ -14,6 +14,9 @@
 namespace
 {
 	constexpr int kFadeFrame = 30;//フェードにかけるフレーム数
+	//長押しで繰り返す(TrainingMenuSceneと同じ)
+	constexpr int kRepeatDelay = 20;
+	constexpr int kRepeatInterval = 6;
 
 	constexpr int kLoadingTextOffsetX = 200;//「Now Loading...」の位置(画面の右下から)
 	constexpr int kLoadingTextOffsetY = 50;
@@ -133,21 +136,41 @@ void StageSelectScene::FadeInUpdate()
 	}
 }
 
+bool StageSelectScene::IsRepeat(const char* name, int& holdFrame, bool& isFirst)
+{
+	auto& input = Input::GetInstance();
+	isFirst = input.IsTriggered(name);
+	if (isFirst)
+	{
+		holdFrame = 0;
+		return true;
+	}
+	if (!input.IsPressed(name))
+	{
+		holdFrame = 0;
+		return false;
+	}
+	holdFrame++;
+	return holdFrame >= kRepeatDelay && (holdFrame - kRepeatDelay) % kRepeatInterval == 0;
+}
+
 void StageSelectScene::NormalUpdate()
 {
 	auto& input = Input::GetInstance();
 	input.Update();
 
+	//↑↓は長押しで進む。端で回るのは押した瞬間だけ
 	const int stageNum = kSelectStageNum;
-
-	//上下でステージを選ぶ(端まで行ったら反対側に回る)
-	if (input.IsTriggered("Up"))
+	bool isFirst = false;
+	if (IsRepeat("Up", m_holdUp, isFirst))
 	{
-		s_cursor = (s_cursor + stageNum - 1) % stageNum;
+		if (s_cursor > 0) s_cursor--;
+		else if (isFirst) s_cursor = stageNum - 1;
 	}
-	if (input.IsTriggered("Down"))
+	if (IsRepeat("Down", m_holdDown, isFirst))
 	{
-		s_cursor = (s_cursor + 1) % stageNum;
+		if (s_cursor < stageNum - 1) s_cursor++;
+		else if (isFirst) s_cursor = 0;
 	}
 	ApplyCursor();
 

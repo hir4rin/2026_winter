@@ -203,7 +203,8 @@ void Application::Run()
 
 		sceneController.Draw();
 		FrameProfiler::GetInstance().Mark("Draw(rest)");
-		if (imguiApp::GetInstance().IsDebugUIVisible())FrameProfiler::GetInstance().DrawDebugWindow();
+		imguiApp::GetInstance().DrawDebugWindowSelector();
+		if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::FrameTime))FrameProfiler::GetInstance().DrawDebugWindow();
 
 		//escキーを押すとゲームを強制終了
 		if (CheckHitKey(KEY_INPUT_ESCAPE))

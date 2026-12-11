@@ -3588,3 +3588,35 @@
   - `../tools/AudiostockSearch/assasin_se.html`(localStorage `assasin_picks`): 地上暗殺はアニメ Execution_02(56F、速さ0.7)とスロー0.7で、Start(20)・Execute(25)はスロー込みのタイマー。アニメを測った(scratchpad の airprobe): 3〜6F 小さく跳ぶ / 13〜24F 高く跳び上がる(腰が約4m上がる)/ 26〜29F 振り下ろして着地 / 30〜39F 片ひざ / 40〜56F 立ち上がる。敵(Execution_Target_02)は14〜20F で崩れ落ちる。実時間の目安: 寄る 0〜0.48秒 → 跳び上がり・首が取れる 約0.48秒 → 敵が倒れる 約0.6秒 → 着地 約1.0秒 → 1.07秒でスローが戻る。場面は ① 跳び上がる / ② 首を斬る / ③ 首から血 / ④ 敵が倒れる / ⑤ 着地。今は押した瞬間の ExecutePress だけ。
 - (追記)**地上暗殺の SE を今ある音の組み合わせで入れた**(ユーザーの希望。新しい音は買っていない): `PlayerStateAssasin` にアニメ(Execution_02)のフレームで鳴らす `kSeList` / `UpdateSe`(空中暗殺と同じ作り)。7F `PartBrokenHead`(首が飛ぶ。山は約0.3秒後=頭が取れる14F付近)/ 8F `AirAssasinLeap`(跳び上がる)/ 19F `AirAssasinGrab`(敵が崩れ落ちる)/ 25F `PartBrokenStab`(振り下ろす)/ 29F `Land`(着地)。押した瞬間の ExecutePress はそのまま。Debug・Release ともビルドした。ゲームではまだ聞いていない。候補のページ `assasin_se.html` は残してある。
 - (追記)**真血殺の溜めの SE を入れた**(ユーザーが落とした 806515・1235979)。`PlayerStateUlt::Enter` で `UltChargeAbsorb`(806515 チャージ、エネルギーが溜まる音。1.8秒に切った。だんだん大きくなり、一番大きい所(約1.0〜1.3秒)が本体の一撃(押してから1.33秒)に来る。コメントアウトの UltAttackSE の所)、`UpdateBladeGrow` の伸び始め(揺れと同じ所、押してから約0.7秒)で `UltChargeBlade`(1235979 剣をかざす音・光る音。2回鳴るうちの1回目だけ、0.85秒)。`PrepPlayerSe.sh` に足した。Debug・Release ともビルドした。ゲームではまだ聞いていない。
+
+### 2026-12-11 ポーズに操作指南(今までのチュートリアルを見直す)
+- ポーズの「カメラ設定」の下に「操作指南」。カメラ設定と同じくポーズの上に積む(`PauseScene` の `MenuItem::BattleGuide`。ポーズの記録 `m_record` を渡す)。
+- `Scene/BattleGuideScene`: 一覧で A を押すと、その id で今の `TutorialScene` を上に積む(閉じると一覧に戻る)。B でポーズへ。積んでいる間は描かない(`m_isChildOpen`。チュートリアルは後ろの画面を写して敷くため。ポーズも同じ)。
+- `UI/Menu/BattleGuideUI`(`PauseUI` 継承): 見た目はポーズと同じ。一覧が10項目で下の説明が入らないので、右上の記録の箱のかわりに「内容」(札・中のページの見出し・説明)を出す。
+- 一覧の並び・名前・札・説明は `data/Tutorial/BattleGuide.csv`(Shift-JIS。id,name,category,text)。**ゲームで出る順**(チャプター0 列車の 攻撃〜ロックオン → チャプター1 操車場の 次の目的地〜暗殺)に上から並べ、一覧の頭に上から 01〜 の番号をコードで付ける。`DataManager::LoadTutorial` で一緒に読む(`GetBattleGuides()`)。Tutorial.csv に無い id は出さない。**全部いつも出す**(見たかどうかは見ない)。
+- 「移動」(Move)はどのステージからも呼ばれず動画も仮なので入れていない。トレーニングのメニュー(`TrainingMenuScene`)には足していない。
+- Debug(x64)のビルドは通った。一時コードでデモステージに入力を流し、ポーズ → 操作指南 → スキル → チュートリアル → B で一覧 → B でポーズ、を撮って確認した(一時コードは消した)。
+
+### 2026-12-11 メニューの長押しで項目を進める(全部の選ぶ画面)
+- 長押しの仕組みは、カメラ設定・トレーニングの設定メニューにあった `IsRepeat`(押した瞬間と、押して20F後から6Fごとに true。押している長さは各シーンの `m_holdUp` などで数える)。**Input は変えていない**。
+- 同じ `IsRepeat`・`kRepeatDelay`(20) / `kRepeatInterval`(6)・`m_holdUp` / `m_holdDown` を、ポーズ・ステージセレクト・操作指南にコピーした。↑↓は長押しで進み、端で反対側へ回るのは押した瞬間だけ(トレーニングと同じ書き方)。**新しいメニューを作るときも同じ形をコピーする**。
+- チュートリアルのページ送り(←→)は押した瞬間だけのまま(長押しで動画が次々に頭から流れ直すため)。
+- Debug(x64)のビルドは通った。一時コードで操作指南の中で↓を60F押し続け、01 → 09 まで進むのを撮って確認した(一時コードは消した)。ポーズ・ステージセレクトは画面ではまだ見ていない。
+
+### 2026-12-11 雑魚の敵のHPバー(EnemyHpUI)
+- デザインはモックで決めた(`../tools/EnemyHpMock/`。形は `enemy_hp_h11_mock.html` の K07「二重の菱＋鋲」、撃破は `enemy_hp_lasthit_mock.html` の L1「研ぎ澄ました一閃」)。
+- `UI/Target/EnemyHpUI.h/.cpp`(UIBase 継承、Front)。`UIManager::InGameInit` で LockOnReticleUI の前に登録(EnemyManager を weak_ptr で持つ)。vcxproj/filters に登録した。
+  - 敵ごとに `Entry`(weak_ptr・HPの割合・遅れて減る白・当たってからのフレーム・撃破からのフレーム)。毎フレーム EnemyManager の敵を見て足す。ボス(`IsBoss`)・腕(`!IsTargetable`)は出さない(ボスは BossHpUI)。
+  - **当ててから出す**: HPが減ったら8Fで出て、最後に当たってから240F(`kShowFrame`)で12Fかけて消える。暗殺・確殺(`GetIsExecuted`)の敵は出さない。血殺・イベント・トドメ・エンディング中は描かない(撃破の演出も見えない)。
+  - 位置: 足元＋`bodyColOffsetY + bodyColHeight` ＋ `kHeadMargin`(5)を画面に直した点の上。形の単位は `kUnit`(1単位=設計解像度1.33px。モックの1単位)。
+  - 白い所は22F待って8%ずつ追いつく。当たった瞬間は赤の先と紋が白く光り、5F揺れる。残り30%以下で赤と紋の玉が脈打つ。
+  - 撃破(実フレーム44F): 4F 揺れて白く光る(枠を加算で重ねる)→ 斬撃の線が2Fで走って細くなって消える → `SetDrawArea` で上下に分けて、上は左上・下は右下へずれる → 切り口の赤いにじみ・火花14本 → 14Fから消える。撃破の間は位置を止める。
+- 画像は `data/UI/EnemyHp/`(`enemyhp_frame.png` 枠・紋・鋲・黒漆の地、`enemyhp_fill.png` 赤の縦グラデ(横に伸ばす)、`enemyhp_gem.png` 紋の赤い玉。乗算済みアルファで読む)。作り直しは `../tools/EnemyHpGen/MakeEnemyHpParts.ps1`。形を変えたら .cpp 先頭の `kFrameOffset〜` などの定数も直す。
+- 確認: Release・Debug(x64)でビルドは通った。一時コード(ステージ1でプレイヤーの前に剣兵を出し、HPを台本どおりに減らして撮る)で、出る・減る・脈打つ・撃破の一閃と上下のずれを画面で確認した(一時コードは消した)。そのあと高さを 40→5 に下げたが、下げた後の画面は見ていない。**実際に戦っての確認はまだ**(敵が多いときの重なり、ガンナー・バズーカの高さ、壁の向こうの敵にも出る)。
+
+### 2026-12-11 F2 のデバッグ窓を選べるようにした
+- F2 を押すと左上に「Debug Windows」窓が出て、出す窓をチェックで選ぶ(All / None あり)。選んだ物は `imgui.ini` の `[DebugWindows][Visible]` に残る。最初は Enemy Debug だけ。
+- 対象: Frame Time / Camera Check / Enemy Debug(ボスだけ。Debug ビルドのみ) / Boss Arm Editor / Stage Lights / Character Look / Sword Look。`imguiApp::IsDebugWindowVisible(DebugWindow::〜)`。
+- フォトモードのカメラの窓・ステージ編集の窓は、そのモードの間だけ出る(選択の対象外)。**新しいデバッグ窓を足したら `DebugWindow` と `imguiApp.cpp` の名前の表2つに足す**。
+- Debug x64 のビルドと `-bench=120 -stage=3` は通った。画面での確認はまだ。
+- (追記)画面の名前を「バトルガイド」から「操作指南」に変えた(ポーズの項目名・画面のタイトル)。クラス名・ファイル名(`BattleGuideScene` / `BattleGuideUI` / `BattleGuide.csv`)はそのまま。

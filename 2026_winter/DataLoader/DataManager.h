@@ -96,6 +96,7 @@ public:
 	const std::vector<std::vector<std::string>>& GetSpawnData() const { return m_spawnData; }//敵のスポーンデータを返す
 	const std::vector<std::vector<std::vector<std::string>>>& GetPatrolRouteRawData() const { return m_patrolRouteRawData; }//巡回ルートの生データを返す//[ルート番号][行][列]
 	const std::vector<TutorialPageData> GetTutorialPages(const std::string& id)const;
+	const std::vector<BattleGuideData>& GetBattleGuides()const { return m_battleGuides; }
 
 	//壁ゾーン(WallKickZone/WallRunZone)------------------------------------------
 	/// <summary>
@@ -216,6 +217,7 @@ private:
 	std::vector<PhaseArea> m_phaseAreas;//フェーズ進行のエリア
 	std::vector<CheckpointData> m_checkpoints;//チェックポイント
 	std::vector<TutorialPageData> m_tutorialPages;//チュートリアルのデータ
+	std::vector<BattleGuideData> m_battleGuides;//ポーズの操作指南の並び
 
 };
 

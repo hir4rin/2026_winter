@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>敵のHP 横ゲージの案</title>
+<style>
+body{margin:0;background:#111;color:#ddd;font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:13px}
+#top{display:flex;gap:16px;padding:10px;align-items:flex-start}
+#main{border:1px solid #333}
+#side{width:360px}
+.btns button{margin:2px;padding:4px 7px;background:#222;color:#ddd;border:1px solid #444;cursor:pointer;font-size:12px}
+.btns button.on{background:#7a1622;border-color:#ff4058;color:#fff}
+h3{margin:10px 0 4px;font-size:13px;color:#aaa;font-weight:normal}
+#desc{margin-top:10px;line-height:1.6;color:#ccc;background:#1a1a1a;padding:8px;border-left:3px solid #8e1a24}
+#grid{display:flex;flex-wrap:wrap;gap:6px;padding:10px}
+#grid div{background:#000;border:1px solid #333}
+#grid div p{margin:2px 6px;color:#bbb}
+#grid canvas{display:block;cursor:pointer}
+#time{font-family:monospace}
+</style></head><body>
+<div id="top">
+<canvas id="main" width="960" height="540"></canvas>
+<div id="side">
+<h3>案</h3><div class="btns" id="kinds"></div>
+<h3>出す条件</h3><div class="btns" id="modes"></div>
+<h3>大きさ</h3><div class="btns" id="sizes"></div>
+<h3>速さ</h3><div class="btns" id="speeds"></div>
+<h3>再生</h3><div class="btns"><button id="pause">一時停止 (Space)</button> <span id="time"></span></div>
+<div id="desc"></div>
+<p style="color:#777;line-height:1.5">流れ: 5回斬ってHP0 → 斬って割れて消える。<br>赤=今のHP、白=遅れて減る所。残り30%以下で赤が脈打つ。<br>下の並びはゲージのまわりを1.5倍にして切り抜いたもの(クリックで上に出る)。<br>, . で1フレーム。#H05,150 / #all,150 で止めて開ける。</p>
+</div></div>
+<div id="grid"></div>
+<script>
+const W = 960, H = 540, LOOP = 300;
+const HEAD = { x: 468, y: 198 };
+const SILVER = '#d9d9e0', BLOOD = '#8e1a24', RED = '#ff4058', GOLD = '#c9a54a';
+const BW = 84, BH = 6;
+const KINDS = {
+  H01: ['細い一本線', '枠も地もない2pxの線だけ。いちばん邪魔にならない。減った所は白が残ってから消える。'],
+  H02: ['銀の枠＋端の菱形', '銀の細い枠と両端の小さな菱形。ボスのHPバーを小さくした形。'],
+  H03: ['太い帯＋黒い縁', '太め(9px)で黒い縁取り。上に細い光の筋。遠くの敵でも読める。'],
+  H04: ['上下の線だけ', '左右の枠をなくして、上下に銀の線を少しはみ出させる。軽くて締まる。'],
+  H05: ['両端が尖る', '両端を刃のように尖らせた六角の帯。'],
+  H06: ['平行四辺形', '斜めに切った帯。勢いが出る。'],
+  H07: ['角を落とす', '四隅を斜めに落とした帯。機械っぽさが少し出る(ステージのサイバーな雰囲気寄り)。'],
+  H08: ['目盛り付き', '25%ごとに目盛り。「あと何割」が読みやすい。'],
+  H09: ['5つの区切り', '5つの区切り(20%ずつ)。斜めの隙間。'],
+  H10: ['下に赤い線', '細い帯の下に、もう1本うすい赤の線。左に小さな三角。'],
+  H11: ['左に菱形の紋', '左に銀の菱形(真ん中に赤い点)。HUDのスキルの札・銀の象嵌とそろう。'],
+  H12: ['鋲を打つ', '暗い金属の枠に鋲を3つ。重みがある。'],
+  H13: ['鞘の形', '黒漆の鞘の形。左が鯉口(銀の帯)、右が鐺(銀の金具)。プレイヤーHPの鐺とそろう。'],
+  H14: ['房が垂れる', '右端の輪から短い房が垂れて揺れる。プレイヤーHPの房飾りの小さい版。'],
+  H15: ['墨の帯', '筆で引いた墨の帯の中に赤。端がかすれる。'],
+  H16: ['和紙', '生成りの和紙の帯に、濃い赤。黒い細い縁。明るいので暗い場所で目立つ。'],
+  H17: ['先が光る', '左は暗い血の色、右の先ほど明るい赤。先に小さな光。どこまで減ったかが一目で分かる。'],
+  H18: ['斬り傷で裂ける', '斬られるたびに、減った所に斜めの斬り傷が残る。何回斬ったかが見える。'],
+  H19: ['血が垂れる', '当てた瞬間、減った所から血の滴が落ちる。'],
+  H20: ['ゆるい弧', 'ほんの少し上に反った帯。刀の反りのような形。'],
+  H21: ['下線つき', '地を出さず、赤い帯の下に最大の長さの銀の細い線。減ると線だけが残る。'],
+  H22: ['黒漆と金', '黒い地に金の枠と金の菱形。高級感。'],
+  H23: ['真ん中へ縮む', '両端から真ん中へ縮む。頭の真上でずれない。'],
+  H24: ['枠だけ・中が透ける', '地を塗らず、銀の線の枠だけ。中は背景が透ける。'],
+  H25: ['括弧で挟む', '両端を「 」のような銀の括弧で挟む。'],
+  H26: ['名前つき', '上に小さく敵の名前(剣兵)。強い敵だけ名前を出す使い方もできる。'],
+};
+const MODES = { always: 'いつも出す', hit: '当ててから4秒' };
+const SIZES = { '1.0': '×1', '1.5': '×1.5', '2.0': '×2' };
+const SPEEDS = { 1: '×1', 0.5: '×1/2', 0.25: '×1/4' };
+let kind = 'H02', mode = 'always', size = '1.0', speed = 1, frame = 0, paused = false, gridMode = false;
+const img = new Image(); img.src = 'bg_enemy.jpg';
+const NOISE = Array.from({ length: 200 }, (_, i) => Math.sin(i * 12.9898 + 4.1) * 0.5 + Math.sin(i * 3.7) * 0.5);
+
+const EVENTS = [{ t: 40, hp: 0.18 }, { t: 80, hp: 0.12 }, { t: 130, hp: 0.30 }, { t: 170, hp: 0.22 }, { t: 210, hp: 0.18 }];
+function state(f) {
+  let hp = 1, white = 1, wait = 0, lastHit = -999, deadT = -999; const cuts = [];
+  for (let i = 0; i <= f; i++) {
+    for (const e of EVENTS) if (e.t === i) {
+      hp = Math.max(0, hp - e.hp); if (hp < 0.001) hp = 0; wait = 22; lastHit = i; cuts.push(hp + e.hp * 0.5);
+      if (hp <= 0) deadT = i;
+    }
+    if (wait > 0) wait--; else if (white > hp) white = Math.max(hp, white - Math.max((white - hp) * 0.08, 0.003));
+  }
+  let vis;
+  if (mode === 'hit') { if (lastHit < 0) vis = 0; else { vis = Math.min(1, (f - EVENTS[0].t) / 8); const after = f - lastHit; if (after > 240) vis = Math.max(0, 1 - (after - 240) / 12); } }
+  else vis = Math.min(1, f / 8);
+  return { hp, white, hitAge: lastHit >= 0 ? f - lastHit : 999, dead: deadT >= 0 ? f - deadT : -1, vis, f, cuts };
+}
+function pulse(s) { return s.hp > 0 && s.hp <= 0.3 ? 0.55 + 0.45 * Math.abs(Math.sin(s.f * 0.18)) : 1; }
+function hitFlash(s) { return s.hitAge < 6 ? 1 - s.hitAge / 6 : 0; }
+function clamp01(v) { return Math.min(1, Math.max(0, v)); }
+
+const rectP = (ctx, x, y, w, h) => { ctx.beginPath(); ctx.rect(x, y, w, h); };
+// 地・白・赤を形に合わせて塗る
+function gauge(ctx, s, x, y, w, h, path, o = {}) {
+  if (o.back !== null) { path(ctx, x, y, w, h); ctx.fillStyle = o.back || 'rgba(8,6,8,.78)'; ctx.fill(); }
+  ctx.save(); path(ctx, x, y, w, h); ctx.clip();
+  const seg = (r) => o.center ? [x + w / 2 - w * r / 2, w * r] : [x, w * r];
+  let [a, b] = seg(s.white); ctx.fillStyle = o.white || '#eee'; ctx.fillRect(a, y - 2, b, h + 4);
+  ctx.globalAlpha *= pulse(s); [a, b] = seg(s.hp);
+  let g;
+  if (o.hgrad) { g = ctx.createLinearGradient(x, 0, x + w * Math.max(s.hp, 0.01), 0); o.hgrad.forEach(([p, c]) => g.addColorStop(p, c)); }
+  else { g = ctx.createLinearGradient(0, y, 0, y + h); (o.grad || [[0, RED], [1, BLOOD]]).forEach(([p, c]) => g.addColorStop(p, c)); }
+  ctx.fillStyle = g; ctx.fillRect(a, y - 2, b, h + 4);
+  if (o.shine) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(a, y, b, Math.max(1, h * 0.22)); }
+  ctx.restore();
+  const fl = hitFlash(s);
+  if (fl > 0 && o.flash !== false) { ctx.fillStyle = `rgba(255,255,255,${fl})`; if (o.center) { for (const d of [-1, 1]) ctx.fillRect(x + w / 2 + d * w * s.hp / 2 - 1.5, y - 2, 3, h + 4); } else ctx.fillRect(x + w * s.hp - 2, y - 2, 3, h + 4); }
+}
+function diamond(ctx, cx, cy, r, col) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI / 4); ctx.fillStyle = col; ctx.fillRect(-r, -r, r * 2, r * 2); ctx.restore(); }
+function frameRect(ctx, x, y, w, h, col = SILVER, m = 2.5) { ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.strokeRect(x - m, y - m, w + m * 2, h + m * 2); }
+
+const DRAW = {
+  H01(ctx, s, x, y) { const h = 2, w = 90; x = HEAD.x - w / 2; y += 2; gauge(ctx, s, x, y, w, h, rectP, { back: 'rgba(0,0,0,.35)' }); },
+  H02(ctx, s, x, y) { gauge(ctx, s, x, y, BW, BH, rectP); frameRect(ctx, x, y, BW, BH); diamond(ctx, x - 2.5, y + BH / 2, 2.5, SILVER); diamond(ctx, x + BW + 2.5, y + BH / 2, 2.5, SILVER); },
+  H03(ctx, s, x, y) {
+    const w = 80, h = 9; x = HEAD.x - w / 2; y -= 2;
+    ctx.fillStyle = '#000'; ctx.fillRect(x - 3, y - 3, w + 6, h + 6);
+    gauge(ctx, s, x, y, w, h, rectP, { back: '#1a1214', shine: true });
+    ctx.strokeStyle = 'rgba(217,217,224,.5)'; ctx.lineWidth = 1; ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+  },
+  H04(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, BH - 1, rectP, { back: 'rgba(8,6,8,.55)' });
+    ctx.fillStyle = SILVER; ctx.fillRect(x - 8, y - 3, BW + 16, 1); ctx.fillRect(x - 8, y + BH + 1, BW + 16, 1);
+  },
+  H05(ctx, s, x, y) {
+    const h = 7, w = 92; x = HEAD.x - w / 2;
+    const hex = (c, x, y, w, h) => { c.beginPath(); c.moveTo(x, y + h / 2); c.lineTo(x + h, y); c.lineTo(x + w - h, y); c.lineTo(x + w, y + h / 2); c.lineTo(x + w - h, y + h); c.lineTo(x + h, y + h); c.closePath(); };
+    gauge(ctx, s, x, y, w, h, hex);
+    hex(ctx, x - 2, y - 2, w + 4, h + 4); ctx.strokeStyle = SILVER; ctx.lineWidth = 1; ctx.stroke();
+  },
+  H06(ctx, s, x, y) {
+    const h = 7, sk = 5;
+    const para = (c, x, y, w, h) => { c.beginPath(); c.moveTo(x + sk, y); c.lineTo(x + w + sk, y); c.lineTo(x + w - sk, y + h); c.lineTo(x - sk, y + h); c.closePath(); };
+    gauge(ctx, s, x, y, BW, h, para);
+    para(ctx, x - 2, y - 2, BW + 4, h + 4); ctx.strokeStyle = SILVER; ctx.lineWidth = 1; ctx.stroke();
+  },
+  H07(ctx, s, x, y) {
+    const h = 8, c0 = 3; y -= 1;
+    const oct = (c, x, y, w, h) => { c.beginPath(); c.moveTo(x + c0, y); c.lineTo(x + w - c0, y); c.lineTo(x + w, y + c0); c.lineTo(x + w, y + h - c0); c.lineTo(x + w - c0, y + h); c.lineTo(x + c0, y + h); c.lineTo(x, y + h - c0); c.lineTo(x, y + c0); c.closePath(); };
+    gauge(ctx, s, x, y, BW, h, oct);
+    oct(ctx, x - 2, y - 2, BW + 4, h + 4); ctx.strokeStyle = SILVER; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = SILVER; ctx.fillRect(x + BW + 4, y + 1, 2, h - 2);
+  },
+  H08(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, BH, rectP); frameRect(ctx, x, y, BW, BH);
+    for (let i = 1; i < 4; i++) { const tx = x + BW * i / 4; ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillRect(tx - 0.5, y, 1, BH); ctx.fillStyle = SILVER; ctx.fillRect(tx - 0.5, y - 5, 1, 3); }
+  },
+  H09(ctx, s, x, y) {
+    const n = 5, gap = 3, bw = (BW - gap * (n - 1)) / n, h = 6;
+    for (let i = 0; i < n; i++) {
+      const bx = x + i * (bw + gap);
+      const para = (c) => { c.beginPath(); c.moveTo(bx + 2, y); c.lineTo(bx + bw + 2, y); c.lineTo(bx + bw - 2, y + h); c.lineTo(bx - 2, y + h); c.closePath(); };
+      para(ctx); ctx.fillStyle = 'rgba(8,6,8,.8)'; ctx.fill();
+      ctx.save(); para(ctx); ctx.clip();
+      ctx.fillStyle = '#eee'; ctx.fillRect(bx - 2, y, (bw + 4) * clamp01(s.white * n - i), h);
+      ctx.globalAlpha *= pulse(s); ctx.fillStyle = RED; ctx.fillRect(bx - 2, y, (bw + 4) * clamp01(s.hp * n - i), h);
+      ctx.restore(); para(ctx); ctx.strokeStyle = 'rgba(217,217,224,.8)'; ctx.lineWidth = 0.8; ctx.stroke();
+    }
+  },
+  H10(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, 4, rectP);
+    ctx.fillStyle = 'rgba(255,64,88,.45)'; ctx.fillRect(x + 6, y + 7, BW - 6, 1);
+    ctx.fillStyle = RED; ctx.beginPath(); ctx.moveTo(x - 7, y - 1); ctx.lineTo(x - 2, y + 2); ctx.lineTo(x - 7, y + 5); ctx.closePath(); ctx.fill();
+  },
+  H11(ctx, s, x, y) {
+    x += 6; const w = BW - 6;
+    gauge(ctx, s, x, y, w, BH, rectP); frameRect(ctx, x, y, w, BH, SILVER, 2);
+    diamond(ctx, x - 9, y + BH / 2, 6, SILVER); diamond(ctx, x - 9, y + BH / 2, 4.5, '#140c0e'); diamond(ctx, x - 9, y + BH / 2, 1.8, RED);
+  },
+  H12(ctx, s, x, y) {
+    const h = 7; y -= 1;
+    ctx.fillStyle = '#3a3230'; ctx.fillRect(x - 4, y - 3, BW + 8, h + 6);
+    ctx.strokeStyle = '#7a6e66'; ctx.lineWidth = 1; ctx.strokeRect(x - 4.5, y - 3.5, BW + 9, h + 7);
+    gauge(ctx, s, x, y, BW, h, rectP, { back: '#0e0a0b' });
+    for (const rx of [x - 7, x + BW + 7]) { const g = ctx.createRadialGradient(rx - 0.8, y + h / 2 - 0.8, 0.2, rx, y + h / 2, 2.8); g.addColorStop(0, '#fff'); g.addColorStop(1, '#8a8278'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(rx, y + h / 2, 2.6, 0, 7); ctx.fill(); }
+  },
+  H13(ctx, s, x, y) {
+    const h = 7; y -= 1;
+    const body = (c, x, y, w, h) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x + w - h / 2, y); c.arc(x + w - h / 2, y + h / 2, h / 2, -Math.PI / 2, Math.PI / 2); c.lineTo(x, y + h); c.closePath(); };
+    body(ctx, x - 1, y - 2, BW + 4, h + 4); ctx.fillStyle = '#0c0809'; ctx.fill();
+    gauge(ctx, s, x, y, BW, h, body, { back: '#1b1012' });
+    ctx.fillStyle = SILVER; ctx.fillRect(x - 4, y - 3, 4, h + 6); ctx.fillStyle = '#8a8a96'; ctx.fillRect(x - 1, y - 3, 1, h + 6);
+    ctx.save(); body(ctx, x + BW - 6, y - 2, 9, h + 4); ctx.fillStyle = SILVER; ctx.fill(); ctx.restore();
+  },
+  H14(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, BH, rectP); frameRect(ctx, x, y, BW, BH, SILVER, 2);
+    const rx = x + BW + 6, ry = y + BH / 2;
+    ctx.strokeStyle = SILVER; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(rx, ry, 3, 0, 7); ctx.stroke();
+    const sw = Math.sin(s.f * 0.06) * 2 + (s.hitAge < 20 ? Math.sin(s.hitAge * 0.6) * (20 - s.hitAge) * 0.25 : 0);
+    ctx.strokeStyle = BLOOD; ctx.lineWidth = 1;
+    for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(rx + i * 0.6, ry + 3); ctx.quadraticCurveTo(rx + i * 1.2 + sw * 0.5, ry + 9, rx + i * 1.4 + sw, ry + 15); ctx.stroke(); }
+    ctx.fillStyle = SILVER; ctx.fillRect(rx - 2, ry + 3, 4, 2);
+  },
+  H15(ctx, s, x, y) {
+    const w = 96; x = HEAD.x - w / 2;
+    const stroke = (c, x0, y0, ww, hh, r = 1) => { c.beginPath(); const N = 40; for (let i = 0; i <= N; i++) { const t = i / N; const tp = Math.min(1, t * 8) * Math.min(1, (1 - t) * 5 + 0.3); c.lineTo(x0 + ww * t, y0 + hh / 2 - (hh / 2 + 3) * tp + NOISE[i] * 1.2); } for (let i = N; i >= 0; i--) { const t = i / N; const tp = Math.min(1, t * 8) * Math.min(1, (1 - t) * 5 + 0.3); c.lineTo(x0 + ww * t, y0 + hh / 2 + (hh / 2 + 3) * tp + NOISE[i + 41] * 1.4); } c.closePath(); };
+    stroke(ctx, x - 4, y, w + 8, BH); ctx.fillStyle = 'rgba(6,4,5,.9)'; ctx.fill();
+    gauge(ctx, s, x + 4, y + 1, w - 8, BH - 2, rectP, { back: null, white: '#e8e2d0', grad: [[0, '#c01f2c'], [1, '#7a1018']] });
+    ctx.fillStyle = 'rgba(6,4,5,.9)'; for (let i = 0; i < 10; i++) ctx.fillRect(x + 4 + (w - 8) * NOISE[i + 90] * 0.5 + (w - 8) * 0.5, y + 1 + (i % 4), 2 + (i % 3), 0.7);
+  },
+  H16(ctx, s, x, y) {
+    const h = 7; y -= 1;
+    ctx.fillStyle = '#e9e0c8'; ctx.fillRect(x - 3, y - 3, BW + 6, h + 6);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = 1; ctx.strokeRect(x - 3.5, y - 3.5, BW + 7, h + 7);
+    gauge(ctx, s, x, y, BW, h, rectP, { back: '#c9bfa6', white: '#fff', grad: [[0, '#a8231c'], [1, '#6a0f12']] });
+  },
+  H17(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, BH, rectP, { hgrad: [[0, '#3a070c'], [0.6, BLOOD], [1, '#ff6a7a']], flash: false });
+    frameRect(ctx, x, y, BW, BH, 'rgba(217,217,224,.7)', 2);
+    if (s.hp > 0) { const tx = x + BW * s.hp; ctx.save(); ctx.globalAlpha *= pulse(s); ctx.shadowColor = RED; ctx.shadowBlur = 10 + hitFlash(s) * 14; ctx.fillStyle = '#fff'; ctx.fillRect(tx - 1.5, y - 2, 2, BH + 4); ctx.restore(); }
+  },
+  H18(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, BH, rectP); frameRect(ctx, x, y, BW, BH, SILVER, 2);
+    ctx.save(); ctx.strokeStyle = 'rgba(0,0,0,.95)'; ctx.lineWidth = 2.2;
+    s.cuts.forEach((c, i) => { const cx = x + BW * c; ctx.beginPath(); ctx.moveTo(cx - 3, y + BH + 4); ctx.lineTo(cx + 3, y - 4); ctx.stroke(); });
+    ctx.strokeStyle = 'rgba(255,200,200,.8)'; ctx.lineWidth = 0.8;
+    s.cuts.forEach((c, i) => { const cx = x + BW * c; ctx.beginPath(); ctx.moveTo(cx - 3.5, y + BH + 4); ctx.lineTo(cx + 2.5, y - 4); ctx.stroke(); });
+    ctx.restore();
+  },
+  H19(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, BH, rectP); frameRect(ctx, x, y, BW, BH, SILVER, 2);
+    if (s.hitAge < 40 && s.dead < 0) {
+      for (let i = 0; i < 6; i++) {
+        const t = s.hitAge - i * 3; if (t < 0) continue;
+        const px = x + BW * s.hp + 2 + (i * 7 % 13) * (s.white - s.hp) * BW / 13, py = y + BH + 2 + t * t * 0.04;
+        ctx.fillStyle = `rgba(160,20,32,${clamp01(1 - t / 36)})`; ctx.beginPath(); ctx.ellipse(px, py, 1.4, 2.2, 0, 0, 7); ctx.fill();
+      }
+    }
+  },
+  H20(ctx, s, x, y) {
+    const R = 260, cx = HEAD.x, cy = y + R + 4, span = BW / R, a0 = -Math.PI / 2 - span / 2;
+    const arcBand = (r0, r1, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(cx, cy, R, a0 + span * r0, a0 + span * r1); ctx.stroke(); };
+    arcBand(0, 1, BH + 4, 'rgba(8,6,8,.78)');
+    arcBand(0, s.white, BH, '#eee');
+    ctx.save(); ctx.globalAlpha *= pulse(s); arcBand(0, s.hp, BH, RED); ctx.restore();
+    ctx.strokeStyle = SILVER; ctx.lineWidth = 1; for (const dr of [-BH / 2 - 2.5, BH / 2 + 2.5]) { ctx.beginPath(); ctx.arc(cx, cy, R + dr, a0 - 0.01, a0 + span + 0.01); ctx.stroke(); }
+    const fl = hitFlash(s); if (fl > 0) { const a = a0 + span * s.hp; ctx.fillStyle = `rgba(255,255,255,${fl})`; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R, 3, 0, 7); ctx.fill(); }
+  },
+  H21(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, 5, rectP, { back: null });
+    ctx.fillStyle = SILVER; ctx.fillRect(x, y + 8, BW, 1); ctx.fillRect(x, y + 6, 1, 4); ctx.fillRect(x + BW - 1, y + 6, 1, 4);
+  },
+  H22(ctx, s, x, y) {
+    ctx.fillStyle = '#050304'; ctx.fillRect(x - 3, y - 3, BW + 6, BH + 6);
+    gauge(ctx, s, x, y, BW, BH, rectP, { back: '#120a0b', white: '#f2e6c0' });
+    frameRect(ctx, x, y, BW, BH, GOLD, 3); diamond(ctx, x - 3, y + BH / 2, 3, GOLD); diamond(ctx, x + BW + 3, y + BH / 2, 3, GOLD); diamond(ctx, HEAD.x, y - 3, 1.8, GOLD);
+  },
+  H23(ctx, s, x, y) { gauge(ctx, s, x, y, BW, BH, rectP, { center: true }); frameRect(ctx, x, y, BW, BH); diamond(ctx, HEAD.x, y - 5, 2.2, SILVER); },
+  H24(ctx, s, x, y) { gauge(ctx, s, x, y, BW, BH, rectP, { back: null, white: 'rgba(238,238,238,.7)' }); frameRect(ctx, x, y, BW, BH, SILVER, 1.5); },
+  H25(ctx, s, x, y) {
+    gauge(ctx, s, x, y, BW, BH, rectP, { back: 'rgba(8,6,8,.6)' });
+    ctx.strokeStyle = SILVER; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x - 2, y - 5); ctx.lineTo(x - 5, y - 5); ctx.lineTo(x - 5, y + BH + 5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + BW + 2, y + BH + 5); ctx.lineTo(x + BW + 5, y + BH + 5); ctx.lineTo(x + BW + 5, y - 5); ctx.stroke();
+  },
+  H26(ctx, s, x, y) {
+    y += 4; gauge(ctx, s, x, y, BW, 4, rectP); frameRect(ctx, x, y, BW, 4, 'rgba(217,217,224,.7)', 1.5);
+    ctx.font = 'bold 11px "Yu Gothic UI",sans-serif'; ctx.lineWidth = 3; ctx.strokeStyle = '#000'; ctx.strokeText('剣兵', x, y - 5); ctx.fillStyle = SILVER; ctx.fillText('剣兵', x, y - 5);
+  },
+};
+
+// 0で斬られて割れる
+function withBreak(ctx, s, fn) {
+  const x = HEAD.x - BW / 2 - 10, y = HEAD.y - 28, w = BW + 20, h = BH;
+  if (s.dead < 0) { fn(); return; }
+  const t = s.dead; if (t > 34) return;
+  const sp = clamp01((t - 4) / 20) * 10, a = 1 - Math.max(0, (t - 14) / 20);
+  ctx.save(); ctx.globalAlpha *= a;
+  for (const dir of [-1, 1]) {
+    ctx.save(); ctx.beginPath();
+    if (dir < 0) { ctx.moveTo(x - 40, y - 60); ctx.lineTo(x + w + 40, y - 60); ctx.lineTo(x + w + 40, y + h / 2 - 3); ctx.lineTo(x - 40, y + h / 2 + 3); }
+    else { ctx.moveTo(x - 40, y + h / 2 + 3); ctx.lineTo(x + w + 40, y + h / 2 - 3); ctx.lineTo(x + w + 40, y + 60); ctx.lineTo(x - 40, y + 60); }
+    ctx.clip(); ctx.translate(dir * sp * 0.4, dir * sp); fn(); ctx.restore();
+  }
+  if (t < 12) { const g = Math.min(1, t / 3); ctx.globalAlpha = 1 - Math.max(0, (t - 4) / 8); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.shadowColor = RED; ctx.shadowBlur = 10; ctx.beginPath(); ctx.moveTo(x - 20, y + h / 2 + 5); ctx.lineTo(x - 20 + (w + 40) * g, y + h / 2 + 5 - 10 * g); ctx.stroke(); }
+  ctx.restore();
+}
+
+const CROP = { x: HEAD.x - 110, y: HEAD.y - 80, w: 220, h: 110, k: 1.5 };
+function render(ctx, k, f, crop) {
+  const s = state(f);
+  ctx.save();
+  if (crop) { ctx.drawImage(img, CROP.x, CROP.y, CROP.w, CROP.h, 0, 0, CROP.w * CROP.k, CROP.h * CROP.k); ctx.scale(CROP.k, CROP.k); ctx.translate(-CROP.x, -CROP.y); }
+  else ctx.drawImage(img, 0, 0, W, H);
+  if (s.vis > 0) {
+    ctx.globalAlpha = s.vis;
+    if (s.hitAge < 5) ctx.translate((Math.random() - 0.5) * 3, (Math.random() - 0.5) * 2);
+    const by = HEAD.y - 28;
+    ctx.translate(HEAD.x, by); ctx.scale(Number(size), Number(size)); ctx.translate(-HEAD.x, -by);
+    withBreak(ctx, s, () => DRAW[k](ctx, s, HEAD.x - BW / 2, by));
+  }
+  ctx.restore();
+}
+
+const main = document.getElementById('main'), mctx = main.getContext('2d');
+function buttons(id, obj, get, set) {
+  const el = document.getElementById(id);
+  for (const key in obj) {
+    const b = document.createElement('button'); b.textContent = (id === 'kinds' ? key.slice(1) + ' ' : '') + (Array.isArray(obj[key]) ? obj[key][0] : obj[key]);
+    b.onclick = () => { set(key); refresh(); }; b.dataset.key = key; el.appendChild(b);
+  }
+  el.refresh = () => { for (const b of el.children) b.classList.toggle('on', b.dataset.key == String(get())); };
+}
+buttons('kinds', KINDS, () => kind, v => kind = v);
+buttons('modes', MODES, () => mode, v => mode = v);
+buttons('sizes', SIZES, () => size, v => size = v);
+buttons('speeds', SPEEDS, () => speed, v => speed = Number(v));
+document.getElementById('pause').onclick = () => { paused = !paused; };
+function refresh() { for (const id of ['kinds', 'modes', 'sizes', 'speeds']) document.getElementById(id).refresh(); document.getElementById('desc').innerHTML = '<b>' + kind + ' ' + KINDS[kind][0] + '</b><br>' + KINDS[kind][1]; location.hash = (gridMode ? 'all' : kind) + ',' + Math.floor(frame); }
+
+const grid = document.getElementById('grid'), cells = [];
+for (const k in KINDS) {
+  const d = document.createElement('div'); const p = document.createElement('p'); p.textContent = k + ' ' + KINDS[k][0];
+  const c = document.createElement('canvas'); c.width = CROP.w * CROP.k; c.height = CROP.h * CROP.k; c.onclick = () => { kind = k; gridMode = false; refresh(); window.scrollTo(0, 0); };
+  d.appendChild(p); d.appendChild(c); grid.appendChild(d); cells.push([k, c.getContext('2d')]);
+}
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { paused = !paused; e.preventDefault(); }
+  if (e.key === ',') { paused = true; frame = (frame - 1 + LOOP) % LOOP; }
+  if (e.key === '.') { paused = true; frame = (frame + 1) % LOOP; }
+});
+const hs = location.hash.slice(1).split(',');
+if (hs[0]) { if (hs[0] === 'all') gridMode = true; else if (KINDS[hs[0]]) kind = hs[0]; }
+if (hs[1]) { frame = Number(hs[1]); paused = true; }
+refresh();
+function tick() {
+  if (!paused) frame = (frame + speed) % LOOP;
+  const f = Math.floor(frame);
+  if (img.complete) { render(mctx, kind, f, false); for (const [k, c] of cells) render(c, k, f, true); }
+  document.getElementById('time').textContent = 'F ' + f + ' / ' + LOOP;
+  requestAnimationFrame(tick);
+}
+tick();
+</script></body></html>
