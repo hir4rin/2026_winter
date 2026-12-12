@@ -28,9 +28,10 @@ public:
 	//刀身の根元と先のワールド座標(今の手のボーンから計算する)
 	void GetBladePos(Vector3& base, Vector3& tip) const;
 
-private:
 	//今持っている刀のモデルのハンドル//長い刀が読めていなければ通常の刀
 	int GetCurrentModelHandle() const;
+
+private:
 	//今の手のボーンに合わせた刀の行列
 	MATRIX CalcWeaponMatrix() const;
 	//モデルの一番長い軸の、原点から遠いほうの端(刀の先)

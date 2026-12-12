@@ -10,6 +10,7 @@ namespace
 	constexpr float kAnimEndFrame = 41.0f;
 	
 	constexpr float kJustDodgeMoveSpeed = 10.0f;
+	constexpr float kAfterImageInterval = 4.0f;//残像を置く間隔(自分の時間)
 }
 
 PlayerStateJustDodge::PlayerStateJustDodge(std::weak_ptr<Player> player, PlayerStateDodge::AvoidState avoidState)
@@ -29,6 +30,9 @@ void PlayerStateJustDodge::Enter()
 	if (!player) return;
 	//落下禁止を有効化
 	player->SetPreventFall(true);
+	//最初の残像
+	player->m_afterImage.RequestSpawn();
+	m_afterImageTimer = kAfterImageInterval;
 	//ジャスト回避用のアニメーションにする//前回避か後ろ回避かで変える
 	if (m_avoidState == PlayerStateDodge::AvoidState::Backward)
 	{
@@ -56,6 +60,14 @@ void PlayerStateJustDodge::Update()
 	else
 	{
 		player->m_rb.m_vel = player->m_targetVec.Normalize() * kJustDodgeMoveSpeed;
+	}
+
+	//一定の間隔で残像を置く
+	m_afterImageTimer -= timeScale * player->m_ownTimeScale;
+	if (m_afterImageTimer <= 0.0f)
+	{
+		player->m_afterImage.RequestSpawn();
+		m_afterImageTimer += kAfterImageInterval;
 	}
 
 	//ジャスト回避後の確定反撃も後ほど用意する

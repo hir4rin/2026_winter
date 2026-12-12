@@ -36,6 +36,7 @@
 #include "Character/Player/State/Attack/PlayerStateBossFinisher.h"//以下同文
 #include "DataLoader/AnimData.h"
 #include "Render/CharacterLook.h"
+#include "Character/Player/PlayerAfterImage.h"
 #include "PlayerSwordTrail.h"
 #include <memory>
 
@@ -473,6 +474,7 @@ private:
 	int m_whiteHandle;
 
 	CharacterLook m_look;//法線マップ・遮蔽・光沢つきで描く(CharacterLookPS.hlsl)
+	PlayerAfterImage m_afterImage;//ジャスト回避の残像
 	PlayerSwordTrail m_swordTrail;//刀の軌跡(白い風切り)
 	PlayerSwordTrail m_footTrail[2];//足の軌跡(ジャンプの白いもや)//0が左、1が右
 	int m_calfFrame[2] = { -1, -1 };//すね

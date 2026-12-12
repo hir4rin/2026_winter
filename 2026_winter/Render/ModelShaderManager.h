@@ -48,6 +48,9 @@ public:
 	void SetGuardRim(const COLOR_F& color, float power);
 	void ClearGuardRim();
 
+	//残像を一色で描く(加算は呼ぶ側でマテリアルに設定する)//colorのaは濃さ
+	void DrawAfterImage(int modelHandle, const COLOR_F& color, float rimPower, float rimRate, float baseRate);
+
 	//MV1DrawModelの代わりに呼ぶ
 	//黒くするモードのときは、モデルの頂点タイプに合った頂点シェーダー＋黒いピクセルシェーダーで描く
 	//それ以外は DxLib のいつもの光＋ステージの明かりを1回で描く(LitModelPS.hlsl)
@@ -165,6 +168,14 @@ private:
 	};
 	static constexpr int kGuardRimSlot = 8;//LitModelPS.hlsl の register(b8)
 
+	//AfterImagePS.hlsl の AfterImageBuffer と同じ並び
+	struct AfterImageConstant
+	{
+		FLOAT4 color;
+		FLOAT4 param;//x:ふちの細さ y:ふちの強さ z:中の明るさ
+	};
+	static constexpr int kAfterImageSlot = 13;//AfterImagePS.hlsl の register(b13)
+
 	std::array<int, DX_MV1_VERTEX_TYPE_NUM> m_vertexShaders = {};//添え字はDX_MV1_VERTEX_TYPE_〜
 	int m_blackPixelShader = -1;//真っ黒にするピクセルシェーダー
 	int m_litPixelShader = -1;//いつもの光＋明かりで描くピクセルシェーダー
@@ -177,6 +188,8 @@ private:
 	bool m_isColorGrade = false;
 	int m_guardRimBuffer = -1;
 	bool m_isGuardRim = false;
+	int m_afterImagePixelShader = -1;
+	int m_afterImageBuffer = -1;
 	int m_lightConstantBuffer = -1;
 	int m_atmosphereBuffer = -1;
 	std::vector<std::pair<VECTOR, VECTOR>> m_indoorBoxes;

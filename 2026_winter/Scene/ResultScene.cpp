@@ -6,6 +6,7 @@
 #include "DxLib.h"
 #include "StageSelectScene.h"
 #include "SceneMain.h"
+#include "LoadingScene.h"
 #include "Main/Input.h"
 #include "Main/Game.h"
 #include "Main/System.h"
@@ -43,23 +44,6 @@ ResultScene::ResultScene(SceneController& controller, StageType stageType, const
 
 ResultScene::~ResultScene()
 {
-}
-
-ResultData ResultScene::MakeDebugData()
-{
-	using T = ResultData::Technique;
-	ResultData data;
-	data.stageType = static_cast<int>(StageType::Cyber);
-	data.clearFrame = 252 * 60 + 21;
-	data.killCount = 24;
-	data.enemyNum = 30;
-	data.maxCombo = 42;
-	data.techniqueCounts[static_cast<int>(T::PartBreak)] = 3;
-	data.techniqueCounts[static_cast<int>(T::PartBrokenKill)] = 2;
-	data.techniqueCounts[static_cast<int>(T::Assasin)] = 2;
-	data.techniqueCounts[static_cast<int>(T::Skill)] = 5;
-	data.techniqueCounts[static_cast<int>(T::SkillKessatsu)] = 1;
-	return data;
 }
 
 void ResultScene::Update()
@@ -122,7 +106,7 @@ void ResultScene::FadeOutUpdate()
 
 void ResultScene::LoadingUpdate()
 {
-	m_controller.ResetScene<SceneMain>(m_stageType);
+	m_controller.ResetScene<LoadingScene>(m_stageType);
 }
 
 void ResultScene::LoadingDraw()

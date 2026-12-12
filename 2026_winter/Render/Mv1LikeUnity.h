@@ -1,58 +1,4 @@
-﻿// Mv1LikeUnity: DxLib の MV1 モデルを Unity(HDRP)と同じ見た目で描くための部品(ヘッダだけ。DxLib.h のあとに include する)。
-// IdaFaber(SK_VEX_*)の移植で作った実装で、今のところ表面の計算(Surface.hlsli)・段階別出力(Stage3_PS.hlsl)は IdaFaber 固有。
-// 光の計算(Lighting.hlsli)・事前積分表(FGD_PS.hlsl)・8bit への変換(Resolve_PS.hlsl)は Unity 本体の計算なので使い回せる。
-//
-// 使い方(5 段階。① モデルを読む(DxLib 標準)以外はこのヘッダの関数を呼ぶ。説明書は Mv1LikeUnity_リファレンス.md、
-// 中身を 1 つずつ紐解く教材は lessons\Mv1LikeUnity_教材.md):
-//
-//     #include "DxLib.h"
-//     #include "Mv1LikeUnity.h"
-//     ...
-//     if (DxLib_Init() == -1) return -1;
-//     Mv1LikeUnity::InitLoadShaders();                                        // ② シェーダーの準備。DxLib_Init の直後に 1 回(カメラを設定する前に)
-//     const int model = MV1LoadModel(_T("SK_VEX_01/SK_VEX_01.mv1"));      // ① モデルを読む(DxLib 標準の MV1LoadModel をそのまま使う)
-//     auto& mats = Mv1LikeUnity::LoadMaterials(model, _T("SK_VEX_01/SK_VEX_01_Materials.txt"));  // ③ マテリアルを読む(gentable.py が作る外部ファイル)
-//     ...
-//     Mv1LikeUnity::Draw(model, mats);                                    // ④ 毎フレーム。メッシュごとに独自シェーダーで描く(MV1DrawModel の代わり)
-//     ...
-//     Mv1LikeUnity::ReleaseMaterials(model);                              // ⑤ モデルを捨てるとき。③ が読んだ画像とキャッシュを解放する(MV1DeleteModel の直前)
-//     MV1DeleteModel(model);
-//
-// ②③は、そのモデルで(②はプログラム全体で)初めて呼んだときだけ実際に読み込み、以降は呼んでも何もしない(結果をキャッシュして使う)ので、
-// ④と一緒に毎フレーム呼んでもよい(②③を呼ぶタイミングを分けたいときだけ、①の前後で個別に呼べばよい)。
-// ただし順番は ② → ③ → ④(③は②の結果を見て、独自シェーダー用か標準描画用かの設定をモデルに焼き付けてキャッシュする。
-// 確認ツールのように、フォルダの並びでシェーダーの場所を切り替えるなら、その切り替えも②より前に済ませること)。
-// ⑤ を忘れても、③ は捨てられたモデルのキャッシュを次の読み込みのときに片づけ、ハンドルの番号が再利用されて別のモデルに
-// 当たったときも見分けて読み直す(保険)。ただし画像の解放が遅れるので、モデルを捨てるときは ⑤ を呼ぶこと。
-//
-// 中身の地図(このヘッダの内部の関数。②〜⑤ が呼ぶ。1 つずつの説明は Mv1LikeUnity_リファレンス.md の「内部の関数」):
-//   設定        EnvSettings / Env()(光と出力の設定)・ShaderDir()(シェーダーの場所)
-//   ③ の材料    MaterialDef(1 マテリアル分の数値)・ParsedMaterial / ParseMaterialsFile(外部ファイル → セクションごとの key=value)・
-//               KvF4 / KvF / KvS / ToT(key=value からの値の取り出し)・BuildMaterialDef(key=value → MaterialDef)・DirOfPath・TEX_SLOTS(画像の枠)
-//   ② の中身    ShaderSet / Shaders()(読み込んだシェーダーの置き場)・LoadShaderFiles(.vso .pso を読む)・BuildFgdLut(事前積分表を描く)
-//   ③ の結果    Materials / AllMaterials()(モデルごとのキャッシュ)・MaterialsMatch / FreeMaterials(⑤ と、キャッシュの保険)
-//   ④ の中身    SetMaterialConstants(定数バッファ b4)・SetViewConstants(定数バッファ b5)。メッシュを描くループ自体は Draw の中
-//
-// 見た目は、Unity(HDRP 17.3)の作者のマテリアル(ShaderGraph)と光の計算をシェーダーに移植したもの(引き継ぎ資料 20 章。段階 0〜6 で
-// Unity と 1/255 程度まで突き合わせてある)。DirectX 11 専用。シェーダー(shaders\bin\)が読めないときは MV1DrawModel に戻る(見た目は別物)。
-//
-// 光の設定は DxLib の標準ライトと Mv1LikeUnity::Env で与える:
-//   - 平行光の向き: DxLib の標準ライト(SetLightDirection / ChangeLightTypeDir)。色 × 強さ: GetLightDifColor() × Env().lightLux(既定 π)
-//     → DxLib の既定(白)のとき Unity の「白・π lux」と同じ。
-//   - 空(環境光): Env().sky(既定 0.35 = Unity の検証環境の Gradient Sky の色。HDRP は空の露出 0 EV で 1/1.2 を掛けるので、光として届くのは 0.35/1.2)
-//   - 露出: Env().exposure(既定 1)。トーンマップは無し(Unity の検証環境と同じ)。
-// フォルダの場所を変えるなら、include の前に  #define MV1LIKEUNITY_SHADER_DIR _T("path\\to\\shaders\\bin\\")  を書く。
-//
-// 制限:
-//   - 描画先が 8bit の画面のとき(既定)、まつげ(半透明)は「描く直前の画面の写し」を読んでシェーダーの中でリニアに合成する
-//     (GetDrawScreenGraph で毎フレーム画面を 1 回写す)。まつげ同士が重なる所だけ写した時点の値で混ざる(差はわずか)。
-//     浮動小数の描画先(MakeScreen + SetDrawValidFloatTypeGraphCreateFlag)に描くなら Env().linearOutput = true にすると、
-//     リニアの値をそのまま出し、まつげは事前乗算アルファのブレンドで合成する(最後に自分で sRGB に直すこと)。
-//   - 描画のあと、テクスチャのアドレスモードは DX_TEXADDRESS_WRAP(DxLib の既定)に戻す(取得関数が無いため)。
-//   - マテリアルの値(色・しきい値・画像のファイル名など)は、モデルごとの外部ファイル(<モデル名>_Materials.txt。gentable.py が
-//     Unity のマテリアルから作る。引き継ぎ資料 20・23.3 章)から読む。ファイルに無いマテリアルは DxLib の標準の描画で描く。
-//   - 外部ファイル自体が無い・作者の画像が揃っていないモデルは、モデルごと DxLib の標準の描画に戻る
-//     (切り抜きだけ設定する。見た目は別物)。SK_VEX_02〜05 は展開するまでこれに当たる(引き継ぎ資料 21 章)。
+﻿//mv1をUnity(HDRP)と同じ見た目で描く
 #pragma once
 #include <tchar.h>
 #include <cstring>
@@ -84,7 +30,7 @@ namespace Mv1LikeUnity
 	// シェーダー(shaders\bin\)の場所。実行時に変えるなら ② InitLoadShaders の前に代入する(既定は MV1LIKEUNITY_SHADER_DIR)
 	inline tstring& ShaderDir() { static tstring d = MV1LIKEUNITY_SHADER_DIR; return d; }
 
-	// ---------- ③ マテリアルの表(モデルごとの外部ファイル。gentable.py が Unity のマテリアルの値から作る) ----------
+	// ---------- ③ マテリアルの表(モデルごとの外部ファイル) ----------
 	enum { MAT_SKIN = 0, MAT_CLOTHES = 1, MAT_LASHES = 2, MAT_HAIR = 3, MAT_LINGERIE = 4, MAT_TYPE_NUM = 5 };   // MAT_LINGERIE = IDA_Base の切り抜き版(下着。22 章)
 	struct MaterialDef
 	{
@@ -140,7 +86,7 @@ namespace Mv1LikeUnity
 		return (it == kv.end()) ? tstring() : it->second;
 	}
 
-	// <モデル名>_Materials.txt を読んで、セクション(マテリアルの接頭辞)ごとの key=value を集める(引き継ぎ資料 23.3 章)。
+	// <モデル名>_Materials.txt を読んで、セクション(マテリアルの接頭辞)ごとの key=value を集める。
 	// 行の書式: [接頭辞] / Key=Value(末尾に空白 + ; のコメントがあってもよい)。; で始まる行・空行は無視
 	inline std::vector<ParsedMaterial> ParseMaterialsFile(const tstring& path)
 	{
@@ -187,7 +133,7 @@ namespace Mv1LikeUnity
 		return out;
 	}
 
-	// セクション 1 個分の key=value から MaterialDef を作る(gentable.py が書き出す形式と対応。型ごとに使わない項目は
+	// セクション 1 個分の key=value から MaterialDef を作る(型ごとに使わない項目は
 	// 元の ShaderGraph の既定値と同じ定数で埋める)
 	inline MaterialDef BuildMaterialDef(const ParsedMaterial& sec)
 	{

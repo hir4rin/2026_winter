@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ローディング中の演出の案</title>
+<style>
+  body { margin: 0; background: #111; color: #ddd; font-family: "Yu Gothic UI", sans-serif; font-size: 13px; }
+  #wrap { display: flex; gap: 12px; padding: 10px; }
+  #side { width: 300px; flex: none; }
+  #side button { display: block; width: 100%; margin: 3px 0; padding: 6px 8px; text-align: left; background: #2a2224; color: #ddd; border: 1px solid #444; cursor: pointer; font-size: 13px; }
+  #side button.on { background: #7a1a22; border-color: #d33; color: #fff; }
+  #side .row { display: flex; gap: 4px; margin: 6px 0; }
+  #side .row button { text-align: center; padding: 5px 2px; }
+  #side .label { color: #999; margin-top: 8px; }
+  #side .desc { margin-top: 10px; padding: 8px; background: #1c1c1c; border: 1px solid #333; line-height: 1.6; min-height: 110px; }
+  #stall { margin-top: 6px; height: 18px; color: #f55; }
+  canvas { background: #000; }
+  #main { width: 1280px; height: 720px; }
+  .hint { color: #888; margin-top: 8px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="side">
+    <div id="list"></div>
+    <div class="label">ステージ</div>
+    <div class="row" id="stages"></div>
+    <div class="label">読み込みの長さ</div>
+    <div class="row">
+      <button data-d="60" class="dur">1秒</button>
+      <button data-d="180" class="dur on">3秒</button>
+      <button data-d="360" class="dur">6秒</button>
+    </div>
+    <div class="row">
+      <button id="stallBtn" class="on">同期で止まる所あり</button>
+    </div>
+    <div class="row">
+      <button data-speed="1" class="on sp">×1</button>
+      <button data-speed="0.5" class="sp">×1/2</button>
+      <button data-speed="0.25" class="sp">×1/4</button>
+    </div>
+    <div id="stall"></div>
+    <div class="desc" id="desc"></div>
+    <div class="hint">流れ: ステージセレクトの暗転のあと 20F で出る → 読み込み → 終わったら 24F で暗転してゲームへ。<br>「同期で止まる所あり」は、エフェクト・敵などの同期の読み込みで画面が止まる所を真似したもの(進み具合も止まる)。<br>#L5,90 = 案,フレームで止まる<br>#L5,90,2 = ステージ(0〜3)も指定<br>#all,90 = 第1弾を並べる、#allM,90 = 第2弾<br>M11 は Space かクリックで斬る</div>
+  </div>
+  <canvas id="main" width="1280" height="720"></canvas>
+</div>
+<script>
+const IMG_SRC = {
+  stage2: "__STAGE2__", stage3: "__STAGE3__", stage4: "__STAGE4__", stage5: "__STAGE5__",
+  logo: "__LOGO__",
+  LB: "__BTN_LB__", X: "__BTN_X__", Y: "__BTN_Y__", RT: "__BTN_RT__", LT: "__BTN_LT__", A: "__BTN_A__", B: "__BTN_B__",
+};
+const W = 1280, H = 720;
+const MINCHO = "'Yu Mincho', 'YuMincho', '游明朝', serif";
+const IN = 20, OUT = 24, OUT_HOLD = 14, TAIL = 30;
+const STALLS = [[0.30, 0.40], [0.66, 0.78]];
+const PK = [[0, 0], [0.12, 0.07], [0.30, 0.34], [0.40, 0.36], [0.66, 0.70], [0.78, 0.74], [1, 1]];
+
+const STAGES = [
+  { img: "stage2", ch: "CHAPTER 0", name: "闇路の鉄棺", desc: "闇のトンネルを疾走する装甲列車。\n車両に潜む刺客を斬り伏せ、最後尾まで駆け抜けろ。" },
+  { img: "stage4", ch: "CHAPTER 1", name: "影渡りの操車場", desc: "操車場に響くのは、己の足音だけ。\n影を渡り、気づかれる前に斬れ。" },
+  { img: "stage3", ch: "CHAPTER 2", name: "紅雨の機巧都市", desc: "紅い雨が降りしきる夜の機巧都市。\n摩天楼の奥で、鋼の王が目を覚ます。" },
+  { img: "stage5", ch: "TRAINING", name: "トレーニング", desc: "思うままに技を試せる鍛錬の間。\n敵の数や動きを変えて、腕を磨け。" },
+];
+const TIPS = [
+  "{LB} ＋ {X} で地上弱スキル。段を重ねるほど強くなる",
+  "{Y} 長押しで溜め攻撃。溜まりきってから放て",
+  "気づかれる前に背後へ回り込み、{Y} で暗殺",
+  "{RT} を押している間、次の目的地を見られる",
+  "必殺技ゲージが満ちたら {LT} で血殺を解き放て",
+];
+
+// ---------------- 読み込み ----------------
+const IMG = {};
+const imgKeys = Object.keys(IMG_SRC);
+let imgLoaded = 0;
+imgKeys.forEach(k => {
+  const im = new Image();
+  im.onload = im.onerror = () => { imgLoaded++; if (imgLoaded === imgKeys.length) onAllLoaded(); };
+  im.src = IMG_SRC[k];
+  IMG[k] = im;
+});
+const ready = () => imgLoaded === imgKeys.length;
+
+// ---------------- 小物 ----------------
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = t => 1 - (1 - t) * (1 - t);
+const easeOut3 = t => 1 - Math.pow(1 - t, 3);
+const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+
+function prog(x) {
+  x = clamp01(x);
+  for (let i = 1; i < PK.length; i++) {
+    if (x <= PK[i][0]) {
+      const t = (x - PK[i - 1][0]) / (PK[i][0] - PK[i - 1][0]);
+      return lerp(PK[i - 1][1], PK[i][1], t);
+    }
+  }
+  return 1;
+}
+
+function text(ctx, str, x, y, size, color, opt = {}) {
+  ctx.save();
+  ctx.font = `${opt.weight || 600} ${size}px ${opt.font || MINCHO}`;
+  ctx.letterSpacing = (opt.spacing || 0) + "px";
+  ctx.textAlign = opt.align || "left";
+  ctx.textBaseline = opt.base || "middle";
+  ctx.globalAlpha = opt.alpha === undefined ? 1 : opt.alpha;
+  if (opt.shadow) { ctx.shadowColor = opt.shadow; ctx.shadowBlur = opt.blur || 8; }
+  if (opt.stroke) { ctx.lineWidth = opt.strokeW || 4; ctx.strokeStyle = opt.stroke; ctx.lineJoin = "round"; ctx.strokeText(str, x, y); }
+  ctx.fillStyle = color;
+  ctx.fillText(str, x, y);
+  ctx.restore();
+}
+
+function loadingText(ctx, x, y, f, alpha = 1, size = 18, color = "rgb(230,224,220)") {
+  const dots = Math.floor(f / 14) % 4;
+  text(ctx, "NOW LOADING", x, y, size, color, { align: "right", spacing: 5, alpha, weight: 500 });
+  for (let i = 0; i < 3; i++) {
+    ctx.save();
+    ctx.globalAlpha = alpha * (i < dots ? 1 : 0.2);
+    ctx.fillStyle = "rgb(200,30,40)";
+    ctx.translate(x + 12 + i * 11, y + 1);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-2.5, -2.5, 5, 5);
+    ctx.restore();
+  }
+}
+
+// 筆の円相
+const ensoBristles = {};
+function drawEnso(ctx, cx, cy, r, amt, width, color, seed, alpha = 1) {
+  if (amt <= 0) return;
+  if (!ensoBristles[seed]) {
+    const rr = rng(seed); const b = [];
+    for (let i = 0; i < 16; i++) b.push({ o: rr() * 2 - 1, w: 0.7 + rr() * 1.6, a: 0.45 + rr() * 0.55, s: rr() * 100, dry: rr() });
+    ensoBristles[seed] = b;
+  }
+  const a0 = -Math.PI * 0.6, span = Math.PI * 1.88, N = 140;
+  const steps = Math.max(2, Math.floor(N * clamp01(amt)));
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const b of ensoBristles[seed]) {
+    ctx.lineWidth = b.w * width / 8;
+    ctx.globalAlpha = alpha * b.a;
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / N;
+      const ang = a0 + span * u;
+      const th = (1 - 0.6 * u) * Math.min(1, 0.55 + u * 10);
+      const rad = r + b.o * width * 0.5 * th + Math.sin(u * 9 + b.s) * width * 0.05;
+      const dry = u > 0.5 && hash(b.s, i >> 2) < (u - 0.5) * 1.7 * (0.3 + b.dry);
+      const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+      if (dry) { pen = false; continue; }
+      if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 朱印「忍」
+function drawSeal(ctx, x, y, size, t, alpha = 1) {
+  if (t <= 0) return;
+  const k = t < 1 ? 1 + (1 - easeOut3(t)) * 0.8 : 1;
+  ctx.save();
+  ctx.globalAlpha = alpha * clamp01(t * 3);
+  ctx.translate(x, y); ctx.scale(k, k); ctx.rotate(-0.06);
+  ctx.fillStyle = "rgb(190,28,36)";
+  const s = size;
+  ctx.beginPath();
+  ctx.moveTo(-s / 2 + 3, -s / 2); ctx.lineTo(s / 2, -s / 2 + 2); ctx.lineTo(s / 2 - 2, s / 2); ctx.lineTo(-s / 2, s / 2 - 3); ctx.closePath();
+  ctx.fill();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.font = `800 ${s * 0.7}px ${MINCHO}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("忍", 0, 2);
+  ctx.restore();
+}
+
+// 手裏剣
+function drawShuriken(ctx, x, y, R, ang, alpha = 1) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang);
+  ctx.globalAlpha = alpha;
+  const g = ctx.createLinearGradient(-R, -R, R, R);
+  g.addColorStop(0, "#f2f2f6"); g.addColorStop(0.5, "#9a9aa4"); g.addColorStop(1, "#4a4a52");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2;
+    const tip = [Math.cos(a) * R, Math.sin(a) * R];
+    const inA = a + Math.PI / 4 + 0.28;
+    const inn = [Math.cos(inA) * R * 0.26, Math.sin(inA) * R * 0.26];
+    const ctrl = [Math.cos(a + 0.5) * R * 0.5, Math.sin(a + 0.5) * R * 0.5];
+    if (k === 0) ctx.moveTo(tip[0], tip[1]); else ctx.lineTo(tip[0], tip[1]);
+    ctx.quadraticCurveTo(ctrl[0], ctrl[1], inn[0], inn[1]);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.stroke();
+  ctx.fillStyle = "rgb(170,24,32)";
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.17, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = "#000";
+  ctx.beginPath(); ctx.arc(0, 0, R * 0.08, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// 走る忍者(地面の y を渡す)
+function drawRunner(ctx, x, y, s, ph, color, alpha = 1) {
+  const sin = Math.sin, cos = Math.cos;
+  const bob = -Math.abs(sin(ph)) * 4;
+  const hip = [x, y - 50 * s + bob * s];
+  const sh = [x + 12 * s, y - 84 * s + bob * s];
+  const head = [x + 19 * s, y - 97 * s + bob * s];
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  // 襟巻き
+  ctx.strokeStyle = "rgb(190,26,36)";
+  for (let tail = 0; tail < 2; tail++) {
+    ctx.beginPath();
+    let px = sh[0] + 4 * s, py = sh[1] - 6 * s;
+    ctx.moveTo(px, py);
+    for (let k = 1; k <= 7; k++) {
+      px -= 8 * s;
+      py += (-0.8 + sin(ph * 1.6 + k * 0.9 + tail * 1.3) * 2.6 + tail * 1.2) * s;
+      ctx.lineTo(px, py);
+    }
+    ctx.lineWidth = (4.5 - tail * 1.2) * s;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = color; ctx.fillStyle = color;
+  const limb = (a, b, c, w) => { ctx.lineWidth = w * s; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); };
+  // 足
+  for (let i = 0; i < 2; i++) {
+    const p = ph + i * Math.PI;
+    const th = 0.85 * sin(p);
+    const knee = [hip[0] + sin(th) * 24 * s, hip[1] + cos(th) * 24 * s];
+    const kb = 0.25 + 1.3 * Math.max(0, -cos(p));
+    const foot = [knee[0] + sin(th - kb) * 24 * s, knee[1] + cos(th - kb) * 24 * s];
+    limb(hip, knee, foot, i === 0 ? 9 : 8);
+  }
+  // 胴
+  ctx.lineWidth = 13 * s;
+  ctx.beginPath(); ctx.moveTo(hip[0], hip[1]); ctx.lineTo(sh[0], sh[1]); ctx.stroke();
+  // 背中の刀
+  ctx.lineWidth = 3 * s;
+  ctx.beginPath(); ctx.moveTo(sh[0] - 22 * s, sh[1] - 12 * s); ctx.lineTo(hip[0] + 8 * s, hip[1] + 4 * s); ctx.stroke();
+  // 腕(後ろへ流す)
+  for (let i = 0; i < 2; i++) {
+    const elbow = [sh[0] - 14 * s, sh[1] + (8 + i * 3) * s];
+    const hand = [sh[0] - 32 * s, sh[1] + (4 + i * 5) * s];
+    limb(sh, elbow, hand, 7);
+  }
+  // 頭
+  ctx.beginPath(); ctx.arc(head[0], head[1], 9 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// 墨の日の丸(ふちがかすれた赤い円)
+function drawInkSun(ctx, x, y, r, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const g = ctx.createRadialGradient(x, y, r * 0.2, x, y, r);
+  g.addColorStop(0, "rgb(200,30,40)"); g.addColorStop(1, "rgb(150,14,24)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (let i = 0; i <= 64; i++) {
+    const a = i / 64 * Math.PI * 2;
+    const rr = r * (1 + 0.035 * Math.sin(a * 7) + 0.03 * (hash(3, i) - 0.5));
+    if (i === 0) ctx.moveTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); else ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  ctx.fill();
+  for (let i = 0; i < 14; i++) {
+    const a = hash(i, 9) * Math.PI * 2, d = r * (1.04 + hash(i, 8) * 0.2);
+    ctx.beginPath(); ctx.arc(x + Math.cos(a) * d, y + Math.sin(a) * d, 1 + hash(i, 7) * 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+// 鬼火
+function drawFlame(ctx, x, y, size, t, seed, alpha = 1, red = false) {
+  const fl = Math.sin(t * 0.35 + seed) * 0.15 + Math.sin(t * 0.83 + seed * 2) * 0.08;
+  const tipY = y - size * (2.1 + fl);
+  const tipX = x + Math.sin(t * 0.21 + seed) * size * 0.35;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.globalAlpha = alpha;
+  const g = ctx.createRadialGradient(x, y - size * 0.2, 0, x, y - size * 0.4, size * 2.2);
+  if (red) {
+    g.addColorStop(0, "rgba(255,240,230,1)"); g.addColorStop(0.25, "rgba(255,90,80,0.9)"); g.addColorStop(0.6, "rgba(180,20,30,0.35)"); g.addColorStop(1, "rgba(120,0,10,0)");
+  } else {
+    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(150,210,255,0.9)"); g.addColorStop(0.6, "rgba(50,110,255,0.35)"); g.addColorStop(1, "rgba(20,40,200,0)");
+  }
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.bezierCurveTo(x + size * 0.9, y - size * 1.0, x + size * 1.1, y + size * 0.2, x, y + size * 0.85);
+  ctx.bezierCurveTo(x - size * 1.1, y + size * 0.2, x - size * 0.9, y - size * 1.0, tipX, tipY);
+  ctx.fill();
+  // 外の光
+  const g2 = ctx.createRadialGradient(x, y, 0, x, y, size * 3.5);
+  g2.addColorStop(0, red ? "rgba(255,60,60,0.25)" : "rgba(120,180,255,0.25)"); g2.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g2;
+  ctx.fillRect(x - size * 4, y - size * 4, size * 8, size * 8);
+  ctx.restore();
+}
+
+// ボタンの画像を混ぜた1行
+function richLine(ctx, str, x, y, size, color, alpha, align = "center") {
+  const parts = str.split(/(\{[A-Z]+\})/).filter(s => s);
+  ctx.save();
+  ctx.font = `600 ${size}px ${MINCHO}`;
+  ctx.textBaseline = "middle";
+  const isz = size * 1.45;
+  let total = 0;
+  const ws = parts.map(p => { const m = p.match(/^\{([A-Z]+)\}$/); const w = m ? isz + 4 : ctx.measureText(p).width; total += w; return w; });
+  let cx = align === "center" ? x - total / 2 : x;
+  ctx.globalAlpha = alpha;
+  parts.forEach((p, i) => {
+    const m = p.match(/^\{([A-Z]+)\}$/);
+    if (m) {
+      const im = IMG[m[1]];
+      if (im && im.naturalWidth) {
+        const h = isz, w = h * im.naturalWidth / im.naturalHeight;
+        ctx.drawImage(im, cx + 2, y - h / 2, w, h);
+      }
+    } else {
+      ctx.fillStyle = color;
+      ctx.fillText(p, cx, y + 1);
+    }
+    cx += ws[i];
+  });
+  ctx.restore();
+}
+
+// ---------------- ステージの墨絵 ----------------
+const toned = {};
+function makeToned(key) {
+  if (toned[key]) return toned[key];
+  const im = IMG[key];
+  const c = document.createElement("canvas"); c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  if (!im || !im.naturalWidth) { toned[key] = c; return c; }
+  const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight);
+  g.drawImage(im, (W - im.naturalWidth * sc) / 2, (H - im.naturalHeight * sc) / 2, im.naturalWidth * sc, im.naturalHeight * sc);
+  const d = g.getImageData(0, 0, W, H);
+  const a = d.data;
+  const dark = [8, 4, 6], mid = [120, 14, 22], light = [236, 222, 212];
+  for (let i = 0; i < a.length; i += 4) {
+    let l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) / 255;
+    l = clamp01((l - 0.06) / 0.7);
+    l = l * l * (3 - 2 * l);
+    let r, gg, b;
+    if (l < 0.55) { const t = l / 0.55; r = lerp(dark[0], mid[0], t); gg = lerp(dark[1], mid[1], t); b = lerp(dark[2], mid[2], t); }
+    else { const t = (l - 0.55) / 0.45; r = lerp(mid[0], light[0], t); gg = lerp(mid[1], light[1], t); b = lerp(mid[2], light[2], t); }
+    a[i] = r; a[i + 1] = gg; a[i + 2] = b;
+  }
+  g.putImageData(d, 0, 0);
+  toned[key] = c;
+  return c;
+}
+
+const blobCache = {};
+function getBlobs(seed) {
+  if (blobCache[seed]) return blobCache[seed];
+  const r = rng(seed * 7 + 3); const b = [];
+  for (let i = 0; i < 16; i++) {
+    const t = i === 0 ? 0 : r() * 0.75;
+    b.push({ x: 640 + (r() - 0.5) * 1100 * (0.4 + t), y: 360 + (r() - 0.5) * 600 * (0.4 + t), R: 140 + r() * 220, t, s: r() * 100, dots: Array.from({ length: 10 }, () => ({ a: r() * Math.PI * 2, d: 1.05 + r() * 0.5, r: 3 + r() * 12 })) });
+  }
+  blobCache[seed] = b;
+  return b;
+}
+const maskC = document.createElement("canvas"); maskC.width = W / 2; maskC.height = H / 2;
+const layerC = document.createElement("canvas"); layerC.width = W; layerC.height = H;
+function drawInkReveal(ctx, T, alpha = 1, grow = 1) {
+  const st = T.s;
+  const m = maskC.getContext("2d");
+  m.setTransform(1, 0, 0, 1, 0, 0);
+  m.clearRect(0, 0, maskC.width, maskC.height);
+  m.scale(0.5, 0.5);
+  m.fillStyle = "#fff";
+  const extra = T.done >= 0 ? easeOut(clamp01(T.done / 16)) * 1.8 : 0;
+  for (const b of getBlobs(STAGES.indexOf(st) + 1)) {
+    const k = easeOut3(clamp01((T.p * grow - b.t) / 0.3));
+    const R = b.R * (k + extra);
+    if (R <= 1) continue;
+    m.beginPath();
+    for (let i = 0; i <= 48; i++) {
+      const a = i / 48 * Math.PI * 2;
+      const rr = R * (1 + 0.12 * Math.sin(a * 5 + b.s) + 0.07 * Math.sin(a * 11 + b.s * 2) + 0.05 * (hash(b.s, i) - 0.5));
+      const x = b.x + Math.cos(a) * rr, y = b.y + Math.sin(a) * rr;
+      if (i === 0) m.moveTo(x, y); else m.lineTo(x, y);
+    }
+    m.fill();
+    for (const d of b.dots) {
+      m.beginPath(); m.arc(b.x + Math.cos(d.a) * R * d.d, b.y + Math.sin(d.a) * R * d.d, d.r * Math.min(1, k * 1.5), 0, Math.PI * 2); m.fill();
+    }
+  }
+  const l = layerC.getContext("2d");
+  l.globalCompositeOperation = "source-over";
+  l.clearRect(0, 0, W, H);
+  l.drawImage(makeToned(st.img), 0, 0);
+  l.globalCompositeOperation = "destination-in";
+  l.filter = "blur(3px)";
+  l.drawImage(maskC, 0, 0, W, H);
+  l.filter = "none";
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(layerC, 0, 0);
+  ctx.restore();
+}
+
+function drawVerticalTitle(ctx, T, x, y, size, alpha = 1, th = null) {
+  const tc = th ? th.col : "rgb(240,234,228)", ts = th ? th.shadow : "rgba(150,0,10,0.9)", tch = th ? th.ch : "rgb(220,60,64)";
+  const name = T.s.name;
+  const t = clamp01((T.load + 6) / 30);
+  ctx.save();
+  for (let i = 0; i < name.length; i++) {
+    const ci = clamp01(t * name.length * 1.2 - i);
+    if (ci <= 0) continue;
+    const ch = name[i];
+    const cy = y + i * size * 1.08 + (ch === "ー" ? 0 : 0);
+    ctx.save();
+    ctx.translate(x, cy);
+    if (ch === "ー") ctx.rotate(Math.PI / 2);
+    text(ctx, ch, 0, -(1 - easeOut(ci)) * 12, size, tc, { align: "center", weight: 800, alpha: alpha * ci, shadow: ts, blur: 14 });
+    ctx.restore();
+  }
+  // CHAPTER(縦に、名前の左)
+  ctx.save();
+  ctx.translate(x - size * 0.95, y - size * 0.4);
+  ctx.rotate(Math.PI / 2);
+  text(ctx, T.s.ch, 0, 0, 15, tch, { spacing: 5, alpha: alpha * t, weight: 600 });
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = alpha * t;
+  ctx.fillStyle = "rgb(200,30,40)";
+  ctx.fillRect(x - size * 0.95 - 1, y + 110, 2, 200 * t);
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawDescBlock(ctx, T, x, y, alpha = 1) {
+  const t = clamp01((T.load - 8) / 24);
+  const lines = T.s.desc.split("\n");
+  ctx.save();
+  const g = ctx.createLinearGradient(0, y - 60, 0, H);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.5, "rgba(0,0,0,0.55)"); g.addColorStop(1, "rgba(0,0,0,0.85)");
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = g; ctx.fillRect(0, y - 60, W, H - y + 60);
+  ctx.restore();
+  lines.forEach((ln, i) => text(ctx, ln, x + (1 - easeOut(t)) * -20, y + i * 30, 19, "rgb(225,218,212)", { alpha: alpha * t, weight: 500 }));
+}
+
+function drawBladeBar(ctx, T, y, alpha = 1) {
+  const p = T.done >= 0 ? 1 : T.p;
+  const x0 = 0, x1 = W;
+  const xh = lerp(x0, x1, p);
+  ctx.save();
+  ctx.globalAlpha = alpha * 0.25;
+  ctx.fillStyle = "#fff"; ctx.fillRect(x0, y, x1 - x0, 1);
+  ctx.globalAlpha = alpha;
+  const g = ctx.createLinearGradient(x0, 0, xh, 0);
+  g.addColorStop(0, "rgba(140,10,20,0.6)"); g.addColorStop(1, "rgb(235,40,50)");
+  ctx.fillStyle = g; ctx.fillRect(x0, y - 1, xh - x0, 3);
+  ctx.globalCompositeOperation = "lighter";
+  const h = ctx.createRadialGradient(xh, y, 0, xh, y, 26);
+  h.addColorStop(0, "rgba(255,230,230,0.95)"); h.addColorStop(0.3, "rgba(255,60,60,0.5)"); h.addColorStop(1, "rgba(255,0,0,0)");
+  ctx.fillStyle = h; ctx.fillRect(xh - 30, y - 30, 60, 60);
+  ctx.restore();
+}
+
+function drawTipBand(ctx, T, cy, alpha = 1, withSpinner = true) {
+  const t = clamp01((T.load + 4) / 18);
+  const bx0 = 150, bx1 = 1130, bh = 74;
+  ctx.save();
+  ctx.globalAlpha = alpha * t;
+  const g = ctx.createLinearGradient(bx0, 0, bx1, 0);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(0.12, "rgba(16,4,7,0.88)"); g.addColorStop(0.88, "rgba(16,4,7,0.88)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g; ctx.fillRect(bx0, cy - bh / 2, bx1 - bx0, bh);
+  const lg = ctx.createLinearGradient(bx0, 0, bx1, 0);
+  lg.addColorStop(0, "rgba(200,30,40,0)"); lg.addColorStop(0.2, "rgba(200,30,40,0.9)"); lg.addColorStop(0.8, "rgba(200,30,40,0.9)"); lg.addColorStop(1, "rgba(200,30,40,0)");
+  ctx.fillStyle = lg; ctx.fillRect(bx0, cy - bh / 2, bx1 - bx0, 1.5); ctx.fillRect(bx0, cy + bh / 2 - 1.5, bx1 - bx0, 1.5);
+  ctx.restore();
+  // 見出し
+  ctx.save();
+  ctx.globalAlpha = alpha * t;
+  ctx.translate(268, cy); ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = "rgb(200,30,40)"; ctx.fillRect(-6, -6, 12, 12);
+  ctx.restore();
+  text(ctx, "心得", 284, cy, 18, "rgb(230,70,74)", { alpha: alpha * t, spacing: 4, weight: 700 });
+  // 本文
+  const per = 150;
+  const lf = Math.max(0, T.load);
+  const idx = Math.floor(lf / per) % TIPS.length;
+  const lt = lf % per;
+  const a = clamp01(lt / 12) * clamp01((per - lt) / 10);
+  const dx = (1 - easeOut(clamp01(lt / 12))) * 24;
+  richLine(ctx, TIPS[idx], 680 + dx, cy, 22, "rgb(238,232,226)", alpha * t * (T.load < per ? clamp01(lt / 12) : a));
+  if (withSpinner) {
+    drawShuriken(ctx, 1210, 676, 13, T.f * 0.3, alpha);
+    loadingText(ctx, 1180, 678, T.f, alpha, 15);
+  }
+}
+
+// ---------------- 案 ----------------
+const VARIANTS = [
+  {
+    key: "L0", name: "L0 今(Now Loading... の止まった画面)",
+    desc: "今のゲーム。真っ黒に「Now Loading...」を1回描いて、読み込みの間は止まったまま。",
+    draw(ctx, T) {
+      text(ctx, "Now Loading...", W - 200, H - 50, 16, "#fff", { font: "'MS Gothic', monospace", weight: 400, base: "top" });
+    }
+  },
+  {
+    key: "L1", name: "L1 墨の円相",
+    desc: "右下に赤い筆で円相が描かれていく(進み具合=円の長さ)。終わると円が閉じて朱印「忍」が押される。止まっても絵として不自然でない。",
+    draw(ctx, T) {
+      const cx = 1150, cy = 610, r = 52;
+      const amt = T.done >= 0 ? 1 : T.p;
+      drawEnso(ctx, cx, cy, r, amt, 15, "rgb(190,26,36)", 11);
+      if (T.done >= 0) drawSeal(ctx, cx + 4, cy + 2, 34, clamp01(T.done / 8));
+      loadingText(ctx, cx - 80, cy + 4, T.f, clamp01(T.load / 10) * (T.done >= 0 ? 1 - clamp01(T.done / 6) : 1));
+    }
+  },
+  {
+    key: "L2", name: "L2 走る忍者",
+    desc: "右下で忍者の影が走り続ける。赤い円(墨の日の丸)の前で、襟巻きが後ろへなびく。足元に流れる線。同期の所で止まると走りも止まるので目立つ。",
+    draw(ctx, T) {
+      const gx = 1130, gy = 650;
+      drawInkSun(ctx, gx + 6, gy - 52, 58, clamp01(T.load / 12));
+      // 流れる線
+      ctx.save();
+      for (let i = 0; i < 9; i++) {
+        const sp = 9 + (i % 3) * 4;
+        const x = ((gx + 60) - ((T.f * sp + i * 97) % 220));
+        const y = gy - 90 + i * 11;
+        ctx.globalAlpha = 0.18 + (i % 3) * 0.1;
+        ctx.fillStyle = "#ddd";
+        ctx.fillRect(x - 70, y, 30 + (i % 4) * 10, 1.5);
+      }
+      ctx.restore();
+      const run = T.done >= 0 ? clamp01(T.done / 12) : 0;
+      drawRunner(ctx, gx + run * 260, gy, 0.9, T.f * 0.32, "rgb(10,6,8)", 1);
+      ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = "rgb(140,16,24)"; ctx.fillRect(gx - 70, gy + 1, 150, 2); ctx.restore();
+      loadingText(ctx, gx - 90, gy + 26, T.f, clamp01(T.load / 10), 15);
+    }
+  },
+  {
+    key: "L3", name: "L3 回る手裏剣",
+    desc: "右下で銀の手裏剣が回る。うしろに残像。終わると壁に刺さるように止まって火花。いちばん小さく、どの画面とも合わせやすい。",
+    draw(ctx, T) {
+      const x = 1180, y = 640;
+      const stopT = T.done >= 0 ? clamp01(T.done / 6) : 0;
+      const ang = T.f * 0.38 * (1 - stopT) + (T.done >= 0 ? 0 : 0);
+      for (let k = 4; k >= 1; k--) drawShuriken(ctx, x, y, 22, ang - k * 0.14, 0.12 * (5 - k) * (1 - stopT));
+      drawShuriken(ctx, x, y, 22, ang, 1);
+      if (T.done >= 0 && T.done < 10) {
+        ctx.save(); ctx.globalCompositeOperation = "lighter";
+        const r = rng(5);
+        for (let i = 0; i < 12; i++) {
+          const a = r() * Math.PI * 2, d = 10 + T.done * (3 + r() * 5);
+          ctx.globalAlpha = 1 - T.done / 10;
+          ctx.fillStyle = "rgb(255,200,160)";
+          ctx.fillRect(x + Math.cos(a) * d, y + Math.sin(a) * d, 2.5, 2.5);
+        }
+        ctx.restore();
+      }
+      loadingText(ctx, x - 44, y + 2, T.f, clamp01(T.load / 10));
+    }
+  },
+  {
+    key: "L4", name: "L4 心得(TIPS)の帯",
+    desc: "画面の下の方に赤黒の帯で「心得」(操作のヒント)を出す。X・Y・LB などはボタンの画像。5秒ごとに次の心得へ。右下に小さな手裏剣。長い読み込みでも退屈しない。",
+    draw(ctx, T) {
+      drawTipBand(ctx, T, 600);
+    }
+  },
+  {
+    key: "L5", name: "L5 次のステージの墨絵",
+    desc: "次のステージの画像(ステージセレクトと同じ)を赤黒の墨絵にして、墨がにじむように広げて見せる(進み具合=にじみの広さ)。右に縦書きのステージ名、左下に説明。下の赤い線が進み具合。終わると全部にじんで暗転。",
+    draw(ctx, T) {
+      drawInkReveal(ctx, T);
+      drawDescBlock(ctx, T, 90, 610);
+      drawVerticalTitle(ctx, T, 1150, 110, 58);
+      drawBladeBar(ctx, T, H - 6);
+    }
+  },
+  {
+    key: "L6", name: "L6 血の線",
+    desc: "画面の下を横切る細い線に、左から血が流れていく(進み具合)。通った所から血が垂れる。止まっても垂れた血が残るので、止まって見えにくい。",
+    draw(ctx, T) {
+      const x0 = 240, x1 = 1040, y = 640;
+      const p = T.done >= 0 ? 1 : T.p;
+      const xh = lerp(x0, x1, p);
+      ctx.save();
+      ctx.fillStyle = "rgba(255,255,255,0.12)"; ctx.fillRect(x0, y - 0.5, x1 - x0, 1);
+      // 血の帯
+      ctx.fillStyle = "rgb(150,10,20)";
+      ctx.beginPath();
+      const N = Math.max(2, Math.floor((xh - x0) / 6));
+      for (let i = 0; i <= N; i++) { const x = x0 + (xh - x0) * i / N; const t = 1.5 + 1.6 * hash(Math.floor(x / 6), 1); ctx.lineTo(x, y - t); }
+      for (let i = N; i >= 0; i--) { const x = x0 + (xh - x0) * i / N; const t = 1.2 + 2.2 * hash(Math.floor(x / 6), 2); ctx.lineTo(x, y + t); }
+      ctx.closePath(); ctx.fill();
+      // 垂れ
+      const r = rng(9);
+      for (let i = 0; i < 16; i++) {
+        const dx = lerp(x0 + 20, x1 - 10, r()); const maxL = 14 + r() * 46; const sp = 90 + r() * 140;
+        if (xh < dx) continue;
+        let L = maxL * easeOut(clamp01((xh - dx) / sp));
+        if (T.done >= 0) L += T.done * (0.6 + r());
+        ctx.fillRect(dx - 1.2, y, 2.4, L);
+        ctx.beginPath(); ctx.arc(dx, y + L, 2.4 + L * 0.03, 0, Math.PI * 2); ctx.fill();
+      }
+      // 先端
+      ctx.beginPath(); ctx.arc(xh, y, 4.5, 0, Math.PI * 2); ctx.fillStyle = "rgb(200,20,30)"; ctx.fill();
+      ctx.globalCompositeOperation = "lighter";
+      const g = ctx.createRadialGradient(xh, y, 0, xh, y, 22);
+      g.addColorStop(0, "rgba(255,90,90,0.6)"); g.addColorStop(1, "rgba(255,0,0,0)");
+      ctx.fillStyle = g; ctx.fillRect(xh - 24, y - 24, 48, 48);
+      ctx.restore();
+      loadingText(ctx, x1, y - 24, T.f, clamp01(T.load / 10), 15);
+    }
+  },
+  {
+    key: "L7", name: "L7 抜刀",
+    desc: "鞘から刀が少しずつ抜けていく(進み具合=抜けた長さ)。抜けきった瞬間に刃を光が走って「キン」。終わりがはっきり分かる。",
+    draw(ctx, T) {
+      const y = 600, sayaX0 = 700, L = 470, sayaX1 = sayaX0 + L + 14;
+      const p = T.done >= 0 ? 1 : T.p;
+      const tsuba = sayaX0 - L * easeInOut(p) * 0.995;
+      ctx.save();
+      // 刃
+      const bx0 = tsuba + 4, bx1 = sayaX0;
+      if (bx1 > bx0) {
+        const g = ctx.createLinearGradient(0, y - 7, 0, y + 6);
+        g.addColorStop(0, "#f4f4f8"); g.addColorStop(0.5, "#b4b6be"); g.addColorStop(1, "#6a6c74");
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.moveTo(bx0, y - 6); ctx.lineTo(bx1, y - 6); ctx.lineTo(bx1, y + 5); ctx.lineTo(bx0, y + 6); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.7)"; ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let x = bx0; x < bx1; x += 4) ctx.lineTo(x, y + 1.5 + Math.sin(x * 0.12) * 1.2);
+        ctx.stroke();
+      }
+      // 鞘
+      const sg = ctx.createLinearGradient(0, y - 9, 0, y + 9);
+      sg.addColorStop(0, "#3a2a2e"); sg.addColorStop(0.4, "#140a0c"); sg.addColorStop(1, "#050203");
+      ctx.fillStyle = sg; ctx.fillRect(sayaX0, y - 9, L + 14, 18);
+      ctx.fillStyle = "#9a9aa2"; ctx.fillRect(sayaX0, y - 9, 6, 18); ctx.fillRect(sayaX1 - 10, y - 9, 10, 18);
+      // 下げ緒
+      ctx.strokeStyle = "rgb(170,24,32)"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(sayaX0 + 40, y + 9); ctx.bezierCurveTo(sayaX0 + 30, y + 40, sayaX0 + 110, y + 44, sayaX0 + 90, y + 9); ctx.stroke();
+      // 鍔と柄
+      ctx.fillStyle = "#2a2226"; ctx.fillRect(tsuba - 4, y - 16, 8, 32);
+      ctx.fillStyle = "#c8a24a"; ctx.fillRect(tsuba - 1, y - 16, 2, 32);
+      ctx.fillStyle = "#0c0809"; ctx.fillRect(tsuba - 126, y - 8, 122, 16);
+      ctx.strokeStyle = "rgb(150,18,28)"; ctx.lineWidth = 2;
+      for (let i = 0; i < 9; i++) { const x = tsuba - 120 + i * 13; ctx.beginPath(); ctx.moveTo(x, y - 8); ctx.lineTo(x + 6, y); ctx.lineTo(x, y + 8); ctx.stroke(); }
+      ctx.fillStyle = "#9a9aa2"; ctx.fillRect(tsuba - 132, y - 8, 7, 16);
+      // 光
+      if (T.done >= 0 && T.done < 14) {
+        const t = T.done / 10;
+        const gx = lerp(tsuba, sayaX0, clamp01(t));
+        ctx.globalCompositeOperation = "lighter";
+        const gg = ctx.createRadialGradient(gx, y - 2, 0, gx, y - 2, 60);
+        gg.addColorStop(0, "rgba(255,255,255,1)"); gg.addColorStop(0.2, "rgba(255,220,220,0.6)"); gg.addColorStop(1, "rgba(255,0,0,0)");
+        ctx.globalAlpha = 1 - clamp01((T.done - 8) / 6);
+        ctx.fillStyle = gg; ctx.fillRect(gx - 60, y - 62, 120, 120);
+        ctx.fillStyle = "rgba(255,255,255,0.9)"; ctx.fillRect(gx - 140, y - 1.5, 280, 3);
+      }
+      ctx.restore();
+      loadingText(ctx, sayaX1, y - 40, T.f, clamp01(T.load / 10), 15);
+    }
+  },
+  {
+    key: "L8", name: "L8 「忍」に色が満ちる",
+    desc: "タイトルのロゴ「忍」を暗く出し、下から色が満ちていく(水面がゆれる)。終わると白く光る。タイトルからのつながりが出る。",
+    draw(ctx, T) {
+      const im = IMG.logo;
+      if (!im || !im.naturalWidth) return;
+      const h = 300, w = h * im.naturalWidth / im.naturalHeight;
+      const x = 640 - w / 2, y = 330 - h / 2;
+      const p = T.done >= 0 ? 1 : T.p;
+      const a = clamp01(T.load / 12);
+      ctx.save();
+      ctx.globalAlpha = a * 0.9;
+      ctx.filter = "grayscale(1) brightness(0.28)";
+      ctx.drawImage(im, x, y, w, h);
+      ctx.filter = "none";
+      const lvl = y + h - h * (0.04 + p * 0.96);
+      ctx.beginPath();
+      ctx.moveTo(x - 10, y + h + 10);
+      for (let i = 0; i <= 40; i++) { const xx = x - 10 + (w + 20) * i / 40; ctx.lineTo(xx, lvl + Math.sin(i * 0.7 + T.f * 0.15) * 4 * (1 - p * 0.7)); }
+      ctx.lineTo(x + w + 10, y + h + 10); ctx.closePath();
+      ctx.save(); ctx.clip(); ctx.globalAlpha = a; ctx.drawImage(im, x, y, w, h); ctx.restore();
+      if (T.done >= 0) {
+        const t = clamp01(T.done / 12);
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = (1 - t) * 0.8;
+        ctx.filter = "brightness(3) grayscale(1)";
+        ctx.drawImage(im, x, y, w, h);
+        ctx.filter = "none";
+      }
+      ctx.restore();
+      text(ctx, Math.floor(p * 100) + "%", 640, 530, 18, "rgb(220,70,74)", { align: "center", spacing: 3, alpha: a });
+      loadingText(ctx, 680, 562, T.f, a, 14);
+    }
+  },
+  {
+    key: "L9", name: "L9 鬼火",
+    desc: "右下で3つの鬼火(青白い炎)が回る。進むほど明るくなり、終わると1つに集まって弾ける。死亡演出の「鬼火から復帰」とつながる。",
+    draw(ctx, T) {
+      const cx = 1100, cy = 600;
+      const a = clamp01(T.load / 12);
+      const merge = T.done >= 0 ? easeInOut(clamp01(T.done / 10)) : 0;
+      const pts = [];
+      for (let k = 0; k < 3; k++) {
+        const ang = T.f * 0.035 + k * Math.PI * 2 / 3;
+        const z = Math.sin(ang);
+        pts.push({ x: cx + Math.cos(ang) * 90 * (1 - merge), y: cy + z * 26 * (1 - merge), z, k });
+      }
+      pts.sort((p, q) => p.z - q.z);
+      for (const p of pts) drawFlame(ctx, p.x, p.y, (17 + p.z * 4) * (0.8 + T.p * 0.35), T.f, p.k * 3.1, a * (0.7 + 0.3 * T.p) * (0.7 + 0.3 * (p.z + 1) / 2));
+      if (T.done >= 8) {
+        const t = clamp01((T.done - 8) / 8);
+        drawFlame(ctx, cx, cy, 26 + t * 34, T.f, 0, 1 - t);
+      }
+      text(ctx, "NOW LOADING", cx, cy + 74, 15, "rgb(200,220,240)", { align: "center", spacing: 5, alpha: a * (0.65 + 0.35 * Math.sin(T.f * 0.08)) });
+    }
+  },
+  {
+    key: "L10", name: "★ L5＋L4＋L1(おすすめ)",
+    desc: "次のステージの墨絵(L5)を少し暗くして敷き、縦書きのステージ名、下に心得の帯(L4)、右下に円相(L1)。読み込みが長くても情報があり、止まっても静止画として成り立つ。",
+    draw(ctx, T) {
+      drawInkReveal(ctx, T, 0.8);
+      ctx.save(); ctx.fillStyle = "rgba(0,0,0,0.25)"; ctx.fillRect(0, 0, W, H); ctx.restore();
+      drawVerticalTitle(ctx, T, 1150, 90, 54);
+      drawTipBand(ctx, T, 610, 1, false);
+      const amt = T.done >= 0 ? 1 : T.p;
+      drawEnso(ctx, 1200, 672, 26, amt, 8, "rgb(200,28,38)", 41);
+      if (T.done >= 0) drawSeal(ctx, 1202, 673, 20, clamp01(T.done / 8));
+    }
+  },
+];
+
+// ---------------- 第2弾の部品 ----------------
+// 立っている忍者の影(地面の y を渡す)
+function drawStander(ctx, x, y, s, f, color, alpha = 1, scarfColor = "rgb(190,26,36)") {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.lineCap = "round"; ctx.lineJoin = "round";
+  const hip = [x, y - 50 * s], sh = [x + 2 * s, y - 86 * s], head = [x + 3 * s, y - 99 * s];
+  ctx.strokeStyle = scarfColor;
+  for (let tail = 0; tail < 2; tail++) {
+    ctx.beginPath();
+    let px = sh[0] - 2 * s, py = sh[1] - 6 * s;
+    ctx.moveTo(px, py);
+    for (let k = 1; k <= 8; k++) { px -= 8 * s; py += (sin2(f * 0.12 + k * 0.8 + tail) * 2.4 + 0.6 + tail * 0.8) * s; ctx.lineTo(px, py); }
+    ctx.lineWidth = (4.5 - tail * 1.2) * s; ctx.stroke();
+  }
+  ctx.strokeStyle = color; ctx.fillStyle = color;
+  const seg = (pts, w) => { ctx.lineWidth = w * s; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.stroke(); };
+  seg([hip, [x - 12 * s, y - 26 * s], [x - 16 * s, y]], 9);
+  seg([hip, [x + 13 * s, y - 25 * s], [x + 18 * s, y]], 9);
+  seg([hip, sh], 13);
+  seg([sh, [x - 9 * s, y - 66 * s], [x - 4 * s, y - 52 * s]], 7);
+  seg([sh, [x + 12 * s, y - 66 * s], [x + 6 * s, y - 52 * s]], 7);
+  ctx.lineWidth = 3 * s;
+  ctx.beginPath(); ctx.moveTo(x - 8 * s, y - 52 * s); ctx.lineTo(x - 60 * s, y - 40 * s); ctx.stroke();
+  ctx.beginPath(); ctx.arc(head[0], head[1], 9 * s, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+const sin2 = Math.sin;
+
+// 瓦屋根と街の影
+function drawRoofline(ctx, y, color) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(0, H);
+  const r = rng(77);
+  let x = 0;
+  while (x < W) { const w = 60 + r() * 140, h = 40 + r() * 150; ctx.lineTo(x, y - h); ctx.lineTo(x + w, y - h); x += w; }
+  ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  // 手前の屋根(反り)
+  ctx.beginPath();
+  ctx.moveTo(560, H); ctx.lineTo(560, y + 40);
+  ctx.quadraticCurveTo(760, y + 10, 980, y - 6);
+  ctx.lineTo(1000, y - 14); ctx.lineTo(1010, y - 4);
+  ctx.quadraticCurveTo(1120, y + 20, 1280, y + 46);
+  ctx.lineTo(1280, H); ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+// 彼岸花
+function drawLily(ctx, x, y, s, grow, open, scatter, f) {
+  ctx.save();
+  ctx.lineCap = "round";
+  const stemH = 170 * s * easeOut(clamp01(grow));
+  ctx.strokeStyle = "rgb(40,70,40)"; ctx.lineWidth = 4 * s;
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 10 * s, y - stemH * 0.5, x + 4 * s, y - stemH); ctx.stroke();
+  const top = [x + 4 * s, y - stemH];
+  if (open > 0) {
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + (i - 2.5) * 0.55 + Math.sin(f * 0.03 + i) * 0.03;
+      const o = easeOut3(clamp01(open * 1.3 - i * 0.05));
+      const fly = scatter * (40 + i * 18);
+      const ox = Math.cos(a) * fly + scatter * 30, oy = Math.sin(a) * fly + scatter * scatter * 60;
+      ctx.save();
+      ctx.globalAlpha = 1 - clamp01(scatter * 1.2);
+      ctx.translate(top[0] + ox, top[1] + oy);
+      ctx.rotate(a + scatter * (i % 2 ? 2 : -2));
+      // 花びら(反り返る)
+      ctx.strokeStyle = "rgb(200,24,34)"; ctx.lineWidth = 6 * s;
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(30 * s * o, -4 * s, 46 * s * o, -18 * s * o, 38 * s * o, -30 * s * o);
+      ctx.stroke();
+      // しべ
+      ctx.strokeStyle = "rgb(235,60,70)"; ctx.lineWidth = 1.2 * s;
+      ctx.beginPath(); ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(40 * s * o, 6 * s, 70 * s * o, -8 * s * o, 78 * s * o, -34 * s * o);
+      ctx.stroke();
+      ctx.fillStyle = "rgb(255,190,120)";
+      ctx.beginPath(); ctx.arc(78 * s * o, -34 * s * o, 2 * s, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
+// 足跡(足袋)
+function drawFootprint(ctx, x, y, s, ang, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y); ctx.rotate(ang);
+  ctx.fillStyle = "rgb(150,16,26)";
+  ctx.beginPath(); ctx.ellipse(0, 0, 13 * s, 6.5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(15 * s, -2.5 * s, 4.5 * s, 3 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(15 * s, 3 * s, 4 * s, 3 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-16 * s, 0, 5.5 * s, 5 * s, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// 斬撃の線(中央が太い)
+function drawSlashLine(ctx, cx, cy, ang, len, wid, alpha, color = "255,255,255") {
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(ang);
+  ctx.globalAlpha = alpha;
+  ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createLinearGradient(-len / 2, 0, len / 2, 0);
+  g.addColorStop(0, `rgba(${color},0)`); g.addColorStop(0.5, `rgba(${color},1)`); g.addColorStop(1, `rgba(${color},0)`);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.moveTo(-len / 2, 0); ctx.quadraticCurveTo(0, -wid, len / 2, 0); ctx.quadraticCurveTo(0, wid * 0.4, -len / 2, 0); ctx.fill();
+  ctx.restore();
+}
+
+let userSlashes = [];
+
+const VARIANTS2 = [
+  {
+    key: "M1", name: "M1 障子の向こう",
+    desc: "画面いっぱいの障子。後ろの明かりが読み込みとともに赤く強くなり、忍者の影が映る。読み終わると障子が左右に開いて、次のステージの絵が見えて暗転。",
+    draw(ctx, T) {
+      const open = T.done >= 0 ? easeInOut(clamp01(T.done / 12)) : 0;
+      if (open > 0) drawInkReveal(ctx, { ...T, p: 1, done: 30 });
+      const glow = 0.25 + 0.75 * T.p;
+      const paint = (g, ox) => {
+        g.save();
+        g.translate(ox, 0);
+        const bg = g.createRadialGradient(640, 420, 40, 640, 420, 720);
+        bg.addColorStop(0, `rgb(${Math.floor(60 + 120 * glow)},${Math.floor(30 + 20 * glow)},${Math.floor(30 + 10 * glow)})`);
+        bg.addColorStop(1, "rgb(22,14,14)");
+        g.fillStyle = bg; g.fillRect(0, 0, W, H);
+        drawStander(g, 700, 560, 2.4, T.f, `rgba(8,4,5,${0.35 + 0.45 * glow})`, 1, `rgba(8,4,5,${0.35 + 0.45 * glow})`);
+        g.fillStyle = "rgb(18,10,10)";
+        for (let x = 0; x <= W; x += 80) g.fillRect(x - 3, 0, 6, H);
+        for (let y = 0; y <= H; y += 110) g.fillRect(0, y - 3, W, 6);
+        g.fillRect(0, 0, W, 16); g.fillRect(0, H - 16, W, 16); g.fillRect(636, 0, 8, H);
+        g.restore();
+      };
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, 640 - open * 660, H); ctx.clip(); paint(ctx, -open * 660); ctx.restore();
+      ctx.save(); ctx.beginPath(); ctx.rect(640 + open * 660, 0, W, H); ctx.clip(); paint(ctx, open * 660); ctx.restore();
+      if (open === 0) loadingText(ctx, 1200, 690, T.f, clamp01(T.load / 10), 15, "rgb(240,220,210)");
+    }
+  },
+  {
+    key: "M2", name: "M2 巻物が広がる",
+    desc: "真ん中の巻物が読み込みとともに左右へ広がり、ステージ名(筆)・章・説明が現れる。読み終わると朱印が押される。",
+    draw(ctx, T) {
+      const p = T.done >= 0 ? 1 : T.p;
+      const half = 30 + 430 * easeOut(p), cy = 340, ph = 300;
+      ctx.save();
+      const g = ctx.createLinearGradient(0, cy - ph / 2, 0, cy + ph / 2);
+      g.addColorStop(0, "rgb(200,186,160)"); g.addColorStop(0.5, "rgb(226,214,190)"); g.addColorStop(1, "rgb(196,182,156)");
+      ctx.fillStyle = g; ctx.fillRect(640 - half, cy - ph / 2, half * 2, ph);
+      ctx.strokeStyle = "rgba(120,90,60,0.12)";
+      for (let i = 0; i < 40; i++) { const yy = cy - ph / 2 + hash(i, 4) * ph; ctx.beginPath(); ctx.moveTo(640 - half, yy); ctx.lineTo(640 + half, yy + (hash(i, 5) - 0.5) * 6); ctx.stroke(); }
+      ctx.fillStyle = "rgb(140,20,28)"; ctx.fillRect(640 - half, cy - ph / 2 + 12, half * 2, 3); ctx.fillRect(640 - half, cy + ph / 2 - 15, half * 2, 3);
+      ctx.beginPath(); ctx.rect(640 - half, cy - ph / 2, half * 2, ph); ctx.clip();
+      text(ctx, T.s.name, 640, cy - 20, 64, "rgb(20,12,12)", { align: "center", weight: 800, spacing: 6 });
+      text(ctx, T.s.ch, 640, cy - 92, 16, "rgb(150,20,28)", { align: "center", spacing: 6 });
+      T.s.desc.split("\n").forEach((ln, i) => text(ctx, ln, 640, cy + 54 + i * 28, 18, "rgb(50,36,34)", { align: "center", weight: 500 }));
+      ctx.restore();
+      for (const sx of [-1, 1]) {
+        const x = 640 + sx * (half + 10);
+        const rg = ctx.createLinearGradient(x - 12, 0, x + 12, 0);
+        rg.addColorStop(0, "#1a0e0a"); rg.addColorStop(0.5, "#5a3a26"); rg.addColorStop(1, "#1a0e0a");
+        ctx.fillStyle = rg; ctx.fillRect(x - 12, cy - ph / 2 - 22, 24, ph + 44);
+        ctx.fillStyle = "#b08a3a"; ctx.fillRect(x - 14, cy - ph / 2 - 30, 28, 10); ctx.fillRect(x - 14, cy + ph / 2 + 20, 28, 10);
+      }
+      if (T.done >= 0) drawSeal(ctx, 640 + 300, cy + 90, 54, clamp01(T.done / 8));
+      loadingText(ctx, 1200, 690, T.f, clamp01(T.load / 10) * (T.done >= 0 ? 0 : 1), 15);
+    }
+  },
+  {
+    key: "M3", name: "M3 筆で書かれるステージ名",
+    desc: "画面の真ん中に大きくステージ名。左から筆で書かれていくように現れる(進み具合)。書いている先が赤く濡れて光る。後ろにステージの絵がうっすら。",
+    draw(ctx, T) {
+      ctx.save(); ctx.globalAlpha = 0.18; ctx.drawImage(makeToned(T.s.img), 0, 0); ctx.restore();
+      const p = T.done >= 0 ? 1 : T.p;
+      ctx.save();
+      ctx.font = `800 96px ${MINCHO}`; ctx.letterSpacing = "10px";
+      const tw = ctx.measureText(T.s.name).width;
+      ctx.restore();
+      const x0 = 640 - tw / 2 - 10, xe = x0 + (tw + 30) * p;
+      ctx.save();
+      ctx.beginPath(); ctx.moveTo(x0 - 20, 200);
+      for (let i = 0; i <= 30; i++) { const yy = 200 + i * 8; ctx.lineTo(xe + (hash(i, Math.floor(T.f / 3)) - 0.5) * 14 + Math.sin(i * 0.7) * 6, yy); }
+      ctx.lineTo(x0 - 20, 440); ctx.closePath(); ctx.clip();
+      text(ctx, T.s.name, 640, 320, 96, "rgb(238,232,226)", { align: "center", weight: 800, spacing: 10, shadow: "rgba(150,0,10,0.8)", blur: 18 });
+      ctx.restore();
+      if (p < 1) {
+        ctx.save(); ctx.globalCompositeOperation = "lighter";
+        const g = ctx.createLinearGradient(xe - 40, 0, xe + 6, 0);
+        g.addColorStop(0, "rgba(255,40,50,0)"); g.addColorStop(1, "rgba(255,60,70,0.7)");
+        ctx.fillStyle = g; ctx.fillRect(xe - 40, 260, 46, 120);
+        ctx.restore();
+      }
+      const lt = clamp01(T.load / 20);
+      text(ctx, T.s.ch, 640, 220, 16, "rgb(220,60,64)", { align: "center", spacing: 8, alpha: lt });
+      ctx.save(); ctx.globalAlpha = lt; ctx.fillStyle = "rgb(200,30,40)"; ctx.fillRect(640 - 180 * p, 400, 360 * p, 2); ctx.restore();
+      if (T.done >= 0) drawSlashLine(ctx, 640, 320, -0.08, 1400 * easeOut(clamp01(T.done / 5)), 10, 1 - clamp01((T.done - 4) / 8));
+      loadingText(ctx, 1200, 690, T.f, lt, 15);
+    }
+  },
+  {
+    key: "M4", name: "M4 紅い雨",
+    desc: "真っ黒の画面に紅い雨が降り、下で波紋が広がる(ステージ2の紅雨の夜)。右下にステージ名と進み具合の線。雨は同期の所で止まると空中で止まる。",
+    draw(ctx, T) {
+      const a = clamp01(T.load / 14);
+      const gy = 600;
+      ctx.save();
+      const fog = ctx.createLinearGradient(0, gy - 200, 0, H);
+      fog.addColorStop(0, "rgba(60,4,10,0)"); fog.addColorStop(1, "rgba(60,4,10,0.6)");
+      ctx.fillStyle = fog; ctx.fillRect(0, gy - 200, W, H);
+      ctx.globalAlpha = a;
+      for (let i = 0; i < 160; i++) {
+        const sp = 18 + hash(i, 1) * 14, len = 20 + hash(i, 2) * 40;
+        const x0 = hash(i, 3) * (W + 300);
+        const cyc = (gy + 40) / sp;
+        const t = ((T.f + hash(i, 4) * 400) % cyc) / cyc;
+        const y = -40 + t * (gy + 40), x = x0 - t * 200;
+        ctx.strokeStyle = `rgba(${200 + hash(i, 5) * 55},40,50,${0.25 + hash(i, 6) * 0.45})`;
+        ctx.lineWidth = 1 + hash(i, 7) * 1.2;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len * 0.2, y - len); ctx.stroke();
+      }
+      for (let i = 0; i < 26; i++) {
+        const per = 50 + hash(i, 8) * 40, t = ((T.f + hash(i, 9) * 300) % per) / per;
+        const x = hash(i, 10) * W, y = gy + hash(i, 11) * 110;
+        ctx.strokeStyle = `rgba(230,60,70,${(1 - t) * 0.5})`; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.ellipse(x, y, 4 + t * 40, (4 + t * 40) * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+      text(ctx, T.s.name, 1220, 640, 30, "rgb(238,232,226)", { align: "right", weight: 800, spacing: 4, alpha: a });
+      text(ctx, T.s.ch, 1220, 604, 13, "rgb(220,60,64)", { align: "right", spacing: 5, alpha: a });
+      ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = "rgba(255,255,255,0.15)"; ctx.fillRect(900, 668, 320, 1);
+      ctx.fillStyle = "rgb(220,40,50)"; ctx.fillRect(1220 - 320 * (T.done >= 0 ? 1 : T.p), 667, 320 * (T.done >= 0 ? 1 : T.p), 3); ctx.restore();
+    }
+  },
+  {
+    key: "M5", name: "M5 月と屋根の上の忍",
+    desc: "屋根の上に立つ忍者の影。後ろの紅い月が読み込みとともに昇る。読み終わると忍者が跳んで消える。",
+    draw(ctx, T) {
+      const a = clamp01(T.load / 14);
+      const p = T.done >= 0 ? 1 : T.p;
+      const my = lerp(760, 330, easeOut(p));
+      ctx.save();
+      ctx.globalAlpha = a;
+      const sky = ctx.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "rgb(6,3,6)"); sky.addColorStop(1, "rgb(36,6,12)");
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+      const halo = ctx.createRadialGradient(860, my, 60, 860, my, 340);
+      halo.addColorStop(0, "rgba(200,40,50,0.35)"); halo.addColorStop(1, "rgba(200,40,50,0)");
+      ctx.fillStyle = halo; ctx.fillRect(0, 0, W, H);
+      const mg = ctx.createRadialGradient(840, my - 20, 10, 860, my, 120);
+      mg.addColorStop(0, "rgb(255,210,200)"); mg.addColorStop(0.7, "rgb(220,70,70)"); mg.addColorStop(1, "rgb(170,30,40)");
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(860, my, 150, 0, Math.PI * 2); ctx.fill();
+      drawRoofline(ctx, 620, "rgb(4,2,3)");
+      // 月の前の塔の屋根(反り)
+      ctx.fillStyle = "rgb(4,2,3)";
+      ctx.beginPath();
+      ctx.moveTo(700, 520); ctx.quadraticCurveTo(800, 500, 850, 440); ctx.lineTo(870, 440);
+      ctx.quadraticCurveTo(920, 500, 1020, 520); ctx.lineTo(1000, 530); ctx.lineTo(720, 530); ctx.closePath(); ctx.fill();
+      ctx.fillRect(780, 528, 160, 200);
+      ctx.fillRect(857, 400, 6, 44);
+      ctx.restore();
+      const jump = T.done >= 0 ? clamp01(T.done / 10) : 0;
+      if (jump < 1) drawStander(ctx, 860 + jump * 160, 442 - jump * 300, 1.25, T.f, "rgb(4,2,3)", a * (1 - jump));
+      loadingText(ctx, 300, 680, T.f, a, 15);
+    }
+  },
+  {
+    key: "M6", name: "M6 斬って割る",
+    desc: "黒い画面に、ときどき斬撃が走って赤い傷が残る(読み込みが進むほど傷が増える)。読み終わると真ん中を大きく斬り、画面が上下に割れてステージの絵が見える。",
+    draw(ctx, T) {
+      const cuts = Math.floor((T.done >= 0 ? 1 : T.p) * 6);
+      const r = rng(31);
+      const lines = [];
+      for (let i = 0; i < 6; i++) lines.push({ x: 200 + r() * 880, y: 150 + r() * 420, a: (r() - 0.5) * 1.6, len: 300 + r() * 500 });
+      const layer = (g) => {
+        g.fillStyle = "#050304"; g.fillRect(0, 0, W, H);
+        for (let i = 0; i < cuts; i++) {
+          const L = lines[i];
+          g.save(); g.translate(L.x, L.y); g.rotate(L.a);
+          g.fillStyle = "rgb(140,14,24)";
+          g.beginPath(); g.moveTo(-L.len / 2, 0); g.quadraticCurveTo(0, -3, L.len / 2, 0); g.quadraticCurveTo(0, 2, -L.len / 2, 0); g.fill();
+          g.restore();
+        }
+        loadingText(g, 1200, 690, T.f, clamp01(T.load / 10), 15);
+      };
+      // 新しい傷の閃光
+      const split = T.done >= 0 ? easeOut3(clamp01((T.done - 3) / 12)) : 0;
+      if (split > 0) drawInkReveal(ctx, { ...T, p: 1, done: 30 });
+      const ang = -0.12;
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(0, side * split * 380);
+        ctx.beginPath();
+        if (side < 0) { ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, 360 + Math.tan(ang) * 640); ctx.lineTo(0, 360 - Math.tan(ang) * 640); }
+        else { ctx.moveTo(0, 360 - Math.tan(ang) * 640); ctx.lineTo(W, 360 + Math.tan(ang) * 640); ctx.lineTo(W, H); ctx.lineTo(0, H); }
+        ctx.closePath(); ctx.clip();
+        layer(ctx);
+        ctx.restore();
+      }
+      if (T.done < 0 && cuts > 0) {
+        const per = 1 / 6, k = cuts - 1;
+        const since = (T.p - k * per) / per;
+        if (since < 0.25) { const L = lines[k]; drawSlashLine(ctx, L.x, L.y, L.a, L.len * 1.4, 6, 1 - since * 4); }
+      }
+      if (T.done >= 0 && T.done < 10) drawSlashLine(ctx, 640, 360, ang, 1600 * easeOut(clamp01(T.done / 3)), 14, 1 - clamp01((T.done - 3) / 7));
+    }
+  },
+  {
+    key: "M7", name: "M7 線香",
+    desc: "右下に線香が1本。上から燃えて短くなっていき(進み具合)、煙がゆらゆら昇る。静かで、止まっても違和感が少ない。",
+    draw(ctx, T) {
+      const a = clamp01(T.load / 12);
+      const p = T.done >= 0 ? 1 : T.p;
+      const bx = 1160, by = 650, L = 220;
+      const topY = by - L * (1 - p * 0.92);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = "rgb(70,30,24)"; ctx.fillRect(bx - 34, by, 68, 10);
+      ctx.fillStyle = "rgb(30,60,40)"; ctx.fillRect(bx - 2.5, topY, 5, by - topY);
+      // 灰
+      ctx.fillStyle = "rgb(150,140,130)"; ctx.fillRect(bx - 2.5, topY - 8, 5, 8);
+      ctx.globalCompositeOperation = "lighter";
+      const g = ctx.createRadialGradient(bx, topY, 0, bx, topY, 14);
+      g.addColorStop(0, "rgba(255,200,120,1)"); g.addColorStop(0.4, "rgba(255,60,30,0.8)"); g.addColorStop(1, "rgba(255,0,0,0)");
+      ctx.fillStyle = g; ctx.fillRect(bx - 16, topY - 16, 32, 32);
+      ctx.globalCompositeOperation = "source-over";
+      // 煙
+      for (let k = 0; k < 3; k++) {
+        ctx.strokeStyle = `rgba(200,200,210,${0.16 - k * 0.04})`; ctx.lineWidth = 2 + k * 2;
+        ctx.beginPath(); ctx.moveTo(bx, topY - 8);
+        for (let i = 1; i < 40; i++) {
+          const yy = topY - 8 - i * 9;
+          const xx = bx + Math.sin(i * 0.25 - T.f * 0.05 + k) * (i * 0.9) + Math.sin(i * 0.11 + T.f * 0.02) * i * 0.6;
+          ctx.lineTo(xx, yy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      loadingText(ctx, 1110, 690, T.f, a, 15);
+    }
+  },
+  {
+    key: "M8", name: "M8 彼岸花が咲く",
+    desc: "右下で茎が伸び、彼岸花が少しずつ開く(進み具合)。読み終わると花びらが散る。死亡演出の彼岸花とつながる。",
+    draw(ctx, T) {
+      const a = clamp01(T.load / 12);
+      const p = T.done >= 0 ? 1 : T.p;
+      const scatter = T.done >= 0 ? clamp01(T.done / 16) : 0;
+      ctx.save(); ctx.globalAlpha = a;
+      const g = ctx.createRadialGradient(1120, 520, 10, 1120, 520, 260);
+      g.addColorStop(0, "rgba(120,10,20,0.35)"); g.addColorStop(1, "rgba(120,10,20,0)");
+      ctx.fillStyle = g; ctx.fillRect(800, 200, 480, 520);
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = a;
+      drawLily(ctx, 1120, 680, 1.1, p / 0.4, (p - 0.35) / 0.65, scatter, T.f);
+      drawLily(ctx, 1060, 690, 0.75, (p - 0.2) / 0.4, (p - 0.55) / 0.45, scatter, T.f + 40);
+      ctx.restore();
+      loadingText(ctx, 990, 690, T.f, a, 15);
+    }
+  },
+  {
+    key: "M9", name: "M9 九字が灯る",
+    desc: "下に「臨兵闘者皆陣列在前」の九字。読み込みとともに1字ずつ赤く灯る(9段の進み具合)。読み終わると全部が白く光って消える。止まっても字が並ぶだけなので自然。",
+    draw(ctx, T) {
+      const K = "臨兵闘者皆陣列在前";
+      const a = clamp01(T.load / 12);
+      const p = T.done >= 0 ? 1 : T.p;
+      const lit = p * 9;
+      for (let i = 0; i < 9; i++) {
+        const x = 640 + (i - 4) * 64, y = 620;
+        const on = clamp01((lit - i) * 3);
+        const flash = T.done >= 0 ? clamp01(1 - Math.abs(T.done - 4 - i * 0.6) / 4) : 0;
+        const fade = T.done >= 0 ? clamp01((T.done - 10) / 8) : 0;
+        text(ctx, K[i], x, y, 40, "rgb(60,40,44)", { align: "center", weight: 800, alpha: a * (1 - fade) });
+        if (on > 0) text(ctx, K[i], x, y - on * 2 + 2, 40, `rgb(${220 + flash * 35},${40 + flash * 215},${50 + flash * 205})`, { align: "center", weight: 800, alpha: on * (1 - fade), shadow: "rgba(255,40,50,0.9)", blur: 16 * on });
+      }
+      ctx.save(); ctx.globalAlpha = a * 0.6; ctx.fillStyle = "rgb(160,20,30)"; ctx.fillRect(360, 660, 560, 1); ctx.restore();
+      text(ctx, "NOW LOADING", 640, 690, 13, "rgb(200,190,186)", { align: "center", spacing: 6, alpha: a * 0.8 * (T.done >= 0 ? 0 : 1) });
+    }
+  },
+  {
+    key: "M10", name: "M10 血の足跡",
+    desc: "画面の下を、左から右へ血の足跡(足袋)が1歩ずつ付いていく(進み具合)。古い足跡はだんだん薄くなる。",
+    draw(ctx, T) {
+      const p = T.done >= 0 ? 1 : T.p;
+      const steps = 14, n = p * steps;
+      for (let i = 0; i < Math.ceil(n); i++) {
+        const x = 130 + i * 76, y = 640 + (i % 2 ? -18 : 18);
+        const st = clamp01((n - i) * 4);
+        const age = n - i;
+        drawFootprint(ctx, x, y, 1.7 * (1 + (1 - st) * 0.4), (i % 2 ? -0.08 : 0.08), st * clamp01(1.1 - age * 0.08));
+      }
+      loadingText(ctx, 1200, 610, T.f, clamp01(T.load / 10), 15);
+    }
+  },
+  {
+    key: "M11", name: "M11 待っている間に斬れる",
+    desc: "読み込み中に A(ここでは Space かクリック)を押すと、画面に斬撃が走って赤い傷が残る。右下は円相で進み具合。押さないと自動で斬る(見本)。読み込み中も触れるので待ち時間が短く感じる。ただし同期の所では反応しない。",
+    draw(ctx, T) {
+      const a = clamp01(T.load / 12);
+      const own = userSlashes.filter(s => s <= T.f && T.f - s < 60);
+      const list = userSlashes.length ? own : [35, 70, 95, 140, 175].filter(s => s <= T.f && T.f - s < 60);
+      list.forEach(s => {
+        const age = T.f - s;
+        const r = rng(s * 13 + 1);
+        const x = 300 + r() * 680, y = 180 + r() * 360, ang = (r() - 0.5) * 1.8, len = 500 + r() * 400;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+        ctx.globalAlpha = clamp01(1 - (age - 20) / 40);
+        ctx.fillStyle = "rgb(150,16,26)";
+        const l = len * easeOut(clamp01(age / 4));
+        ctx.beginPath(); ctx.moveTo(-l / 2, 0); ctx.quadraticCurveTo(0, -4, l / 2, 0); ctx.quadraticCurveTo(0, 3, -l / 2, 0); ctx.fill();
+        ctx.restore();
+        if (age < 8) drawSlashLine(ctx, x, y, ang, len * 1.3, 8, 1 - age / 8);
+      });
+      richLine(ctx, "{A} 斬る", 90, 680, 18, "rgb(220,214,208)", a * 0.9, "left");
+      const amt = T.done >= 0 ? 1 : T.p;
+      drawEnso(ctx, 1200, 650, 30, amt, 9, "rgb(200,28,38)", 51, a);
+      loadingText(ctx, 1150, 654, T.f, a, 15);
+    }
+  },
+];
+VARIANTS2.forEach(v => v.group = "M");
+VARIANTS.forEach(v => v.group = "L");
+VARIANTS.push(...VARIANTS2);
+
+// ---------------- 第3弾(墨を使わない明るい案。配置は ★ と同じ) ----------------
+// 写真をそのまま画面いっぱいに(scale で寄る、filter で色を変える)
+function drawPhoto(ctx, key, scale = 1, alpha = 1, filter = "none", ox = 0, oy = 0) {
+  const im = IMG[key];
+  if (!im || !im.naturalWidth) return;
+  const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight) * scale;
+  const w = im.naturalWidth * sc, h = im.naturalHeight * sc;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.filter = filter;
+  ctx.drawImage(im, (W - w) / 2 + ox, (H - h) / 2 + oy, w, h);
+  ctx.restore();
+}
+// 右(名前)と下(心得)だけ暗くして文字を読ませる
+function drawReadShade(ctx, alpha = 1, right = 0.7, bottom = 0.75) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  let g = ctx.createLinearGradient(W - 360, 0, W, 0);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, `rgba(0,0,0,${right})`);
+  ctx.fillStyle = g; ctx.fillRect(W - 360, 0, 360, H);
+  g = ctx.createLinearGradient(0, H - 230, 0, H);
+  g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, `rgba(0,0,0,${bottom})`);
+  ctx.fillStyle = g; ctx.fillRect(0, H - 230, W, 230);
+  ctx.restore();
+}
+function drawCommonFront(ctx, T, th = null) {
+  drawVerticalTitle(ctx, T, 1150, 90, 54, 1, th);
+  drawTipBand(ctx, T, 610, 1, false);
+  const amt = T.done >= 0 ? 1 : T.p;
+  drawEnso(ctx, 1200, 672, 26, amt, 8, "rgb(200,28,38)", 41);
+  if (T.done >= 0) drawSeal(ctx, 1202, 673, 20, clamp01(T.done / 8));
+}
+let washiC = null;
+function getWashi() {
+  if (washiC) return washiC;
+  washiC = document.createElement("canvas"); washiC.width = W; washiC.height = H;
+  const g = washiC.getContext("2d");
+  g.fillStyle = "rgb(232,224,210)"; g.fillRect(0, 0, W, H);
+  const r = rng(77);
+  for (let i = 0; i < 1400; i++) {
+    g.strokeStyle = `rgba(${150 + r() * 60},${130 + r() * 50},${110 + r() * 40},${0.08 + r() * 0.12})`;
+    g.lineWidth = 0.5 + r() * 1.2;
+    const x = r() * W, y = r() * H, a = r() * Math.PI, l = 6 + r() * 30;
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (r() - 0.5) * 8, y + Math.sin(a) * l * 0.5 + (r() - 0.5) * 8, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke();
+  }
+  const v = g.createRadialGradient(W / 2, H / 2, 200, W / 2, H / 2, 800);
+  v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(60,40,20,0.35)");
+  g.fillStyle = v; g.fillRect(0, 0, W, H);
+  return washiC;
+}
+
+const VARIANTS3 = [
+  {
+    key: "P1", name: "P1 写真そのまま・ゆっくり寄る",
+    desc: "次のステージの画面をそのままの色で出して、読み込みの間ゆっくり寄っていく。右と下だけ暗くして名前と心得を読ませる。読み終わると少し強く寄って白く光る。",
+    draw(ctx, T) {
+      const a = clamp01((T.load + 10) / 24);
+      const z = 1.0 + 0.06 * T.p + (T.done >= 0 ? 0.04 * easeOut(clamp01(T.done / 14)) : 0);
+      drawPhoto(ctx, T.s.img, z, a, "brightness(0.92)");
+      drawReadShade(ctx, a);
+      drawCommonFront(ctx, T);
+      if (T.done >= 0) { ctx.save(); ctx.globalAlpha = 0.35 * (1 - clamp01(T.done / 10)); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    }
+  },
+  {
+    key: "P2", name: "P2 色を少し抜く＋光が流れる",
+    desc: "画面の色を半分ほど抜いて少し赤みに寄せる(暗くはしない)。斜めの光の帯が時々ゆっくり横切る。墨絵より明るく、写真よりは落ち着いた見え方。",
+    draw(ctx, T) {
+      const a = clamp01((T.load + 10) / 24);
+      drawPhoto(ctx, T.s.img, 1.03 + 0.03 * T.p, a, "saturate(0.45) sepia(0.25) hue-rotate(-18deg) brightness(0.95) contrast(1.05)");
+      // 光の帯
+      const per = 120, u = ((T.f + 40) % per) / per;
+      const x = lerp(-500, W + 500, u);
+      ctx.save();
+      ctx.globalAlpha = a * 0.18;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.translate(x, H / 2); ctx.rotate(0.35);
+      const g = ctx.createLinearGradient(-140, 0, 140, 0);
+      g.addColorStop(0, "rgba(255,220,210,0)"); g.addColorStop(0.5, "rgba(255,220,210,1)"); g.addColorStop(1, "rgba(255,220,210,0)");
+      ctx.fillStyle = g; ctx.fillRect(-140, -900, 280, 1800);
+      ctx.restore();
+      drawReadShade(ctx, a, 0.65, 0.7);
+      drawCommonFront(ctx, T);
+    }
+  },
+  {
+    key: "P3", name: "P3 斬って差し込む短冊",
+    desc: "画面を斜めに3枚の短冊に切り、読み込みが進むたびに1枚ずつ横から差し込まれる(赤い斬り口の線つき)。読み終わると隙間が閉じて1枚の絵になり、一閃が走る。",
+    draw(ctx, T) {
+      const n = 3, slope = 120;
+      const close = T.done >= 0 ? easeOut(clamp01(T.done / 10)) : 0;
+      for (let i = 0; i < n; i++) {
+        const st = i / n * 0.85;
+        const k = easeOut3(clamp01((T.p - st) / 0.2));
+        if (k <= 0) continue;
+        const x0 = i * W / n, x1 = (i + 1) * W / n;
+        const gap = 10 * (1 - close);
+        const dy = (1 - k) * (i % 2 ? H : -H);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x0 + gap + slope, 0); ctx.lineTo(x1 - gap + slope + (i === n - 1 ? 400 : 0), 0);
+        ctx.lineTo(x1 - gap - slope + (i === n - 1 ? 400 : 0), H); ctx.lineTo(x0 + gap - slope - (i === 0 ? 400 : 0), H);
+        if (i === 0) { ctx.lineTo(-400, 0); }
+        ctx.closePath();
+        ctx.translate(0, dy);
+        ctx.clip();
+        ctx.translate(0, -dy);
+        drawPhoto(ctx, T.s.img, 1.04, 1, "brightness(0.9)", 0, dy * 0.6);
+        ctx.restore();
+        // 斬り口の赤い線
+        if (i > 0 && close < 1) {
+          ctx.save();
+          ctx.globalAlpha = k * (1 - close);
+          ctx.strokeStyle = "rgb(220,36,46)"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(x0 + slope, 0); ctx.lineTo(x0 - slope, H); ctx.stroke();
+          ctx.restore();
+        }
+      }
+      drawReadShade(ctx, 1);
+      if (T.done >= 0 && T.done < 12) {
+        const t = T.done / 12;
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 1 - t;
+        ctx.strokeStyle = "rgb(255,235,235)"; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(-50, H * 0.8); ctx.lineTo(lerp(-50, W + 50, easeOut(clamp01(t * 3))), lerp(H * 0.8, H * 0.15, easeOut(clamp01(t * 3)))); ctx.stroke();
+        ctx.restore();
+      }
+      drawCommonFront(ctx, T);
+    }
+  },
+  {
+    key: "P4", name: "P4 和紙の地に写真を貼る",
+    desc: "明るい和紙(生成り)を敷き、写真を額のように貼る。写真は筆で払うように左から出てくる。文字は墨の色、心得の帯と円相はそのまま。全体がいちばん明るい。",
+    draw(ctx, T) {
+      ctx.drawImage(getWashi(), 0, 0);
+      const fx = 80, fy = 60, fw = 920, fh = 460;
+      const a = clamp01((T.load + 10) / 20);
+      // 影
+      ctx.save(); ctx.globalAlpha = a * 0.35; ctx.fillStyle = "rgb(60,40,20)"; ctx.fillRect(fx + 8, fy + 10, fw, fh); ctx.restore();
+      ctx.save();
+      ctx.globalAlpha = a; ctx.fillStyle = "rgb(250,246,238)"; ctx.fillRect(fx - 10, fy - 10, fw + 20, fh + 20);
+      const rv = T.done >= 0 ? 1 : T.p;
+      ctx.beginPath();
+      const ex = fx + fw * rv;
+      ctx.moveTo(fx, fy);
+      for (let i = 0; i <= 20; i++) { const yy = fy + fh * i / 20; ctx.lineTo(ex + Math.sin(i * 1.7 + T.p * 3) * 14 * (1 - rv * 0.9), yy); }
+      ctx.lineTo(fx, fy + fh); ctx.closePath();
+      ctx.clip();
+      const im = IMG[T.s.img];
+      if (im && im.naturalWidth) {
+        const sc = Math.max(fw / im.naturalWidth, fh / im.naturalHeight);
+        ctx.drawImage(im, fx + (fw - im.naturalWidth * sc) / 2, fy + (fh - im.naturalHeight * sc) / 2, im.naturalWidth * sc, im.naturalHeight * sc);
+      }
+      ctx.restore();
+      ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = "rgb(120,20,28)"; ctx.lineWidth = 2; ctx.strokeRect(fx - 10, fy - 10, fw + 20, fh + 20); ctx.restore();
+      drawCommonFront(ctx, T, { col: "rgb(28,20,18)", shadow: "rgba(255,255,255,0.0)", ch: "rgb(170,24,32)" });
+    }
+  },
+  {
+    key: "P5", name: "P5 黒い帯が開いて画面が出る",
+    desc: "映画の黒帯のように上下から閉じた画面が、読み込みにつれて開いていく(真ん中の細い隙間から次のステージが見える)。開ききると上下に細い帯だけ残る。写真の色はそのまま。",
+    draw(ctx, T) {
+      const p = T.done >= 0 ? 1 : T.p;
+      const open = easeOut(clamp01((T.load + 10) / 30)) * (0.15 + 0.85 * p);
+      drawPhoto(ctx, T.s.img, 1.08 - 0.06 * p, 1, "brightness(0.92)");
+      const bar = lerp(H / 2, 56, open);
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar, W, bar);
+      ctx.fillStyle = "rgb(200,30,40)";
+      ctx.fillRect(0, bar - 2, W, 2); ctx.fillRect(0, H - bar, W, 2);
+      drawReadShade(ctx, 1, 0.6, 0.55);
+      drawCommonFront(ctx, T);
+    }
+  },
+];
+VARIANTS3.forEach(v => v.group = "P");
+VARIANTS.push(...VARIANTS3);
+
+// ---------------- 再生 ----------------
+const main = document.getElementById("main");
+const mctx = main.getContext("2d");
+let current = 10, stageIdx = 1, D = 180, stallOn = true, speed = 1;
+let frame = 0, acc = 0, frozen = null;
+
+const total = () => IN + D + OUT + TAIL;
+function stallWindow(load) {
+  if (!stallOn) return null;
+  for (const w of STALLS) { const a = Math.floor(w[0] * D), b = Math.floor(w[1] * D); if (load >= a && load < b) return a; }
+  return null;
+}
+function makeT(f, sIdx) {
+  let load = f - IN;
+  const sw = load >= 0 && load < D ? stallWindow(load) : null;
+  let fd = f;
+  if (sw !== null) { fd = IN + sw; load = sw; }
+  const x = clamp01(load / D);
+  const done = f - IN - D;
+  return { f: fd, load, x, p: prog(x), done: done >= 0 ? done : -1, s: STAGES[sIdx], stalled: sw !== null };
+}
+function renderScene(ctx, v, f, sIdx) {
+  ctx.save();
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  if (!ready()) { ctx.restore(); return null; }
+  const T = makeT(f, sIdx);
+  VARIANTS[v].draw(ctx, T);
+  let black = 1 - clamp01(f / IN);
+  if (T.done >= 0) black = Math.max(black, clamp01((T.done - OUT_HOLD) / (OUT - OUT_HOLD)));
+  if (black > 0) { ctx.fillStyle = `rgba(0,0,0,${black})`; ctx.fillRect(0, 0, W, H); }
+  ctx.restore();
+  return T;
+}
+
+let last = performance.now();
+function loop(now) {
+  if (!frozen) {
+    acc += (now - last) / (1000 / 60) * speed;
+    last = now;
+    while (acc >= 1) { frame++; if (frame >= total()) { frame = 0; userSlashes = []; } acc -= 1; }
+    const T = renderScene(mctx, current, frame, stageIdx);
+    document.getElementById("stall").textContent = T && T.stalled ? "■ 同期の読み込みで止まっている" : "";
+  } else last = now;
+  requestAnimationFrame(loop);
+}
+
+// UI
+const list = document.getElementById("list");
+VARIANTS.forEach((v, i) => {
+  if (i === 0 || VARIANTS[i - 1].group !== v.group) {
+    const hd = document.createElement("div");
+    hd.className = "label";
+    hd.textContent = { L: "第1弾", M: "第2弾", P: "第3弾(墨なし・明るい)" }[v.group];
+    list.appendChild(hd);
+  }
+  const b = document.createElement("button");
+  b.dataset.idx = i;
+  b.textContent = v.name;
+  b.onclick = () => { current = i; frozen = null; frame = 0; resetMain(); updateUI(); };
+  list.appendChild(b);
+});
+const stBox = document.getElementById("stages");
+STAGES.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.textContent = s.ch.replace("CHAPTER ", "Ch");
+  b.className = "st";
+  b.onclick = () => { stageIdx = i; frame = 0; updateUI(); };
+  stBox.appendChild(b);
+});
+function updateUI() {
+  list.querySelectorAll("button").forEach(b => b.classList.toggle("on", parseInt(b.dataset.idx) === current));
+  [...stBox.children].forEach((b, i) => b.classList.toggle("on", i === stageIdx));
+  document.getElementById("desc").textContent = VARIANTS[current].desc;
+  document.querySelectorAll(".dur").forEach(b => b.classList.toggle("on", parseInt(b.dataset.d) === D));
+  document.getElementById("stallBtn").classList.toggle("on", stallOn);
+  document.querySelectorAll(".sp").forEach(b => b.classList.toggle("on", parseFloat(b.dataset.speed) === speed));
+}
+document.querySelectorAll(".dur").forEach(b => b.onclick = () => { D = parseInt(b.dataset.d); frame = 0; updateUI(); });
+document.getElementById("stallBtn").onclick = () => { stallOn = !stallOn; updateUI(); };
+document.querySelectorAll(".sp").forEach(b => b.onclick = () => { speed = parseFloat(b.dataset.speed); updateUI(); });
+addEventListener("keydown", e => {
+  if (e.key === "ArrowDown") { current = (current + 1) % VARIANTS.length; frame = 0; updateUI(); }
+  if (e.key === "ArrowUp") { current = (current + VARIANTS.length - 1) % VARIANTS.length; frame = 0; updateUI(); }
+  if (e.code === "Space") { e.preventDefault(); if (VARIANTS[current].key === "M11") slashNow(); else { frame = 0; userSlashes = []; } }
+});
+function resetMain() {
+  document.getElementById("side").style.display = "";
+  main.width = W; main.height = H; main.style.width = W + "px"; main.style.height = H + "px";
+}
+
+// #L5,90[,stage] / #all,90[,stage]
+function applyHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h || !ready()) return;
+  const [a, b, c] = h.split(",");
+  const f = parseInt(b || "90");
+  if (c !== undefined && c !== "") stageIdx = Math.max(0, Math.min(STAGES.length - 1, parseInt(c)));
+  if (a === "all" || a === "allM" || a === "allP") {
+    const grp = { all: "L", allM: "M", allP: "P" }[a];
+    const items = VARIANTS.map((v, i) => [v, i]).filter(([v]) => v.group === grp);
+    frozen = "all";
+    document.getElementById("side").style.display = "none";
+    const cw = 640, ch = 360, cols = 3;
+    main.width = cw * cols; main.height = ch * Math.ceil(items.length / cols);
+    main.style.width = main.width + "px"; main.style.height = main.height + "px";
+    mctx.fillStyle = "#111"; mctx.fillRect(0, 0, main.width, main.height);
+    const off = document.createElement("canvas"); off.width = W; off.height = H;
+    const octx = off.getContext("2d");
+    items.forEach(([v, vi], i) => {
+      renderScene(octx, vi, f, stageIdx);
+      const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+      mctx.drawImage(off, 0, 0, W, H, x, y, cw, ch);
+      mctx.fillStyle = "rgba(0,0,0,0.65)"; mctx.fillRect(x, y, 300, 24);
+      mctx.fillStyle = "#fff"; mctx.font = "14px 'Yu Gothic UI'"; mctx.textBaseline = "middle"; mctx.fillText(v.name + "  " + f + "F", x + 6, y + 12);
+      mctx.strokeStyle = "#333"; mctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
+    });
+  } else {
+    const idx = VARIANTS.findIndex(v => v.key === a);
+    if (idx >= 0) current = idx;
+    resetMain();
+    frozen = "one";
+    renderScene(mctx, current, f, stageIdx);
+  }
+  updateUI();
+}
+function onAllLoaded() {
+  STAGES.forEach(s => makeToned(s.img));
+  if (location.hash) applyHash();
+}
+addEventListener("hashchange", () => { frozen = null; applyHash(); });
+function slashNow() { if (frozen) return; const T = makeT(frame, stageIdx); if (T.load >= 0 && T.done < 0 && !T.stalled) userSlashes.push(T.f); }
+main.addEventListener("click", () => { if (VARIANTS[current].key === "M11") slashNow(); });
+updateUI();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

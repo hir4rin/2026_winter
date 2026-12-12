@@ -334,6 +334,8 @@
     <ClCompile Include="UI\Menu\TrainingMenuUI.cpp" />
     <ClCompile Include="Scene\GameOverScene.cpp" />
     <ClCompile Include="Scene\TutorialScene.cpp" />
+    <ClCompile Include="Scene\LoadingScene.cpp" />
+    <ClCompile Include="UI\Menu\LoadingUI.cpp" />
     <ClCompile Include="Scene\StageSelectScene.cpp" />
     <ClCompile Include="Scene\TitleScene.cpp" />
     <ClCompile Include="Scene\ResultScene.cpp" />
@@ -351,6 +353,7 @@
     <ClCompile Include="Stage\TrainOutside.cpp" />
     <ClCompile Include="Stage\Gate\Gate.cpp" />
     <ClCompile Include="Render\CharacterLook.cpp" />
+    <ClCompile Include="Character\Player\PlayerAfterImage.cpp" />
     <ClCompile Include="Render\SwordLook.cpp" />
     <ClCompile Include="Main\FrameProfiler.cpp" />
     <ClCompile Include="Stage\WallZone\WallZone.cpp" />
@@ -577,6 +580,8 @@
     <ClInclude Include="UI\Menu\TrainingMenuUI.h" />
     <ClInclude Include="Scene\GameOverScene.h" />
     <ClInclude Include="Scene\TutorialScene.h" />
+    <ClInclude Include="Scene\LoadingScene.h" />
+    <ClInclude Include="UI\Menu\LoadingUI.h" />
     <ClInclude Include="Scene\StageSelectScene.h" />
     <ClInclude Include="Scene\TitleScene.h" />
     <ClInclude Include="Scene\ResultScene.h" />
@@ -588,6 +593,7 @@
     <ClInclude Include="Render\StageColorGrade.h" />
     <ClInclude Include="Render\TempTopLight.h" />
     <ClInclude Include="Render\CharacterLook.h" />
+    <ClInclude Include="Character\Player\PlayerAfterImage.h" />
     <ClInclude Include="Render\SwordLook.h" />
     <ClInclude Include="Main\FrameProfiler.h" />
     <ClInclude Include="Stage\SkyBox.h" />
@@ -635,6 +641,7 @@
     <None Include="Render\Shader\LitModelPS.hlsl" />
     <None Include="Render\Shader\StageLight.hlsli" />
     <None Include="Render\Shader\EnemyCutPS.hlsl" />
+    <None Include="Render\Shader\AfterImagePS.hlsl" />
     <None Include="Render\Shader\VertexShader.h" />
     <None Include="Render\Shader\DataType.h" />
     <None Include="Render\Shader\DxShader_Common_D3D11.h" />

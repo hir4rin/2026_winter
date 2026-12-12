@@ -3620,3 +3620,49 @@
 - フォトモードのカメラの窓・ステージ編集の窓は、そのモードの間だけ出る(選択の対象外)。**新しいデバッグ窓を足したら `DebugWindow` と `imguiApp.cpp` の名前の表2つに足す**。
 - Debug x64 のビルドと `-bench=120 -stage=3` は通った。画面での確認はまだ。
 - (追記)画面の名前を「バトルガイド」から「操作指南」に変えた(ポーズの項目名・画面のタイトル)。クラス名・ファイル名(`BattleGuideScene` / `BattleGuideUI` / `BattleGuide.csv`)はそのまま。
+
+### 2026-12-12 ジャスト回避の青白い残像(PlayerAfterImage)
+- モックの N(`../tools/JustDodgeMock/`)をゲームに入れた。ジャスト回避の宙返りの間、今の姿勢を青白く一定の間隔で置き、その場で薄れて消える。
+- `Character/Player/PlayerAfterImage.h/.cpp`(vcxproj/filters に登録)。`Player::m_afterImage`。残像は最大12個で、プレイヤーと刀の複製を使い回す(刀は必殺技の刀に持ち替えたら作り直す)。
+  - 置くとき: 全部のフレームのワールド行列(`MV1GetFrameLocalWorldMatrix`)を複製に `MV1SetFrameUserLocalWorldMatrix` で写して姿勢を止める。刀は `MV1GetMatrix` を写す。
+  - 置くのは `Player::Draw` の中(その時に描く姿勢と同じになる)。ステートは `RequestSpawn()` で頼むだけ。
+  - 描くのは本体より先(Zを書かない加算なので本体が上に乗る)。時間は実フレームで進む(`Player::Update`)。
+- `PlayerStateJustDodge`: Enter で1つ、そのあと自分の時間で `kAfterImageInterval`(4F)ごと。
+- 見た目: `Render/Shader/AfterImagePS.hlsl`(b13。テクスチャの透明は切り抜き、色＝中の明るさ＋ふちの光)。`ModelShaderManager::DrawAfterImage`。複製のマテリアルは全部加算。
+- 値は `PlayerAfterImage.cpp` 先頭(残る長さ24F・濃さ0.6・消え方1.3乗・色 0.55,0.75,1.0・ふち 細さ2.0/強さ1.6・中0.3。モックの N の既定値)。
+- `PlayerWeapon::GetCurrentModelHandle` を public にした。
+- Debug・Release(x64)のビルドは通った。一時コードでステージ1の Idle から前・後ろのジャスト回避に入れて撮った(`../tools/JustDodgeMock/game_ghost_sheet.png`。一時コードは消した)。**実際に敵の攻撃をジャスト回避しての確認はまだ**(色・濃さ、後ろ回避でカメラが追いつかずプレイヤーが画面の外に出る所)。
+
+### 2026-12-12 ステージの読み込みを非同期にした(LoadingScene)
+- ローディングの演出(モックの ★ L5＋L4＋L1 に決定)を動かすための土台。**演出はまだ仮**(黒い画面に「Now Loading」と増える「.」、下に赤い進み具合の線)。
+- `System::BeginLoadStage(type, isAsync)`: `LoadStage` と同じものを読み始める。モデルは `SetUseASyncLoadFlag(TRUE)` で非同期、エフェクトは `m_pendingEffects` にためるだけ(Effekseer は非同期で読めない)。同じステージなら何もしない。
+- `System::UpdateLoadStage(budgetMs)`: 決めた時間の間 `ProcessMessage()` を何回も呼んで非同期を進め、終わったらエフェクトを1つずつ同期で読む。全部終わったら true。`GetLoadStageRate()` は (読み終わった数 ÷ 全部の数)。
+- `System::LoadStage` は `BeginLoadStage(type, false)` ＋ 終わるまで `UpdateLoadStage` で、今までと同じく同期(SceneMain::Init・-bench はこちら。読み込み済みなら何もしない)。
+- `Scene/LoadingScene`(vcxproj/filters に登録): コンストラクタで `BeginLoadStage`、毎フレーム `UpdateLoadStage(10ms)` して描き、終わったら `ResetScene<SceneMain>`。ステージセレクトとリザルトのリトライはここを通る。ゲームオーバー・トレーニングのやり直しは同じステージなので今まで通り SceneMain へ直接。
+- 測った値(Release・起動してすぐ各ステージ): 列車 約0.65秒・ステージ1 約0.76秒・チュートリアル 約1.3秒・トレーニング 約0.52秒(前の同期は約1.0〜1.5秒)。その間も画面は回り、フレームの間隔は最大約33ms(1フレーム飛ぶ程度。エフェクト1つ・大きいモデルの最後の処理の所)。
+- Debug・Release(x64)ともビルドは通った。**ステージセレクトから選んで入る確認・演出の作り込み(墨絵・縦書きの名前・心得の帯・円相と朱印)はまだ**。
+
+### 2026-12-12 ローディング画面の演出(LoadingUI、★ L5＋L4＋L1)
+- `UI/Menu/LoadingUI.h/.cpp`(vcxproj/filters に登録)。`LoadingScene` が持って、毎フレーム `Update(フレーム, 見せる進み具合, 読み終わってからのフレーム)` → `Draw`。
+  - 墨絵: 次のステージの画像を赤黒にした `tone番号.png` を、`reveal番号.png`(墨がにじむ順番。白い所ほど先)を使って `DrawBlendGraph` で出す。**reveal は `LoadBlendGraph` で読むこと**(LoadGraph だと全部出る)。DrawBlendGraph はブレンド画像が border より明るい所を描くので、border を 255 から下げていく。読み終わると16Fで全体へ広がる。その上に全体を少し暗くする黒。
+  - 右に縦書きのステージ名(1文字ずつ下りてくる、赤い縁取り)、左に縦の章(`chapterLabel`、トレーニングは「TRAINING」)と赤い線。「ー」は縦の線で描く。
+  - 下に心得の帯(`band.png`)＋「心得」＋本文。本文は150Fごとに次へ(最初はランダム)、`{LB}{X}{Y}{RT}{LT}` はボタンの画像。X.png は余白が大きいので2.2倍、Y は `Y_hd.png`。本文の左端は「心得」に重ならないように `kTipMinX` より右。
+  - 右下に円相(`enso.png` を `DrawCircleGaugeF` で上から時計回りに描き足す、最大94%)、読み終わると朱印「忍」(`seal.png`)が押される。
+- `LoadingScene`: 黒から20Fで出る。見せる進み具合は本当の進み具合を1フレームに最大1/45で追う(読み込みが一瞬でも墨が広がるのを見せる。最短約0.75秒＋終わりの24F)。読み終わって見せる進み具合も1になったら、朱印 → 14Fから10Fで暗くして SceneMain へ。
+- 画像は `data/UI/Loading/`。作り直しは `../tools/LoadingGen/MakeLoadingParts.ps1`(`loading_parts.html` を Edge のヘッドレスで撮る。reveal は1枚数秒かかる)。番号は StageType(0〜5)。
+- 一時コードで進み具合を遅くしてステージ1・トレーニング・列車・チュートリアルを撮って、墨が順に広がる・名前・心得・円相が出るのを確認した(一時コードは消した)。Debug・Release(x64)ともビルドは通った。**ステージセレクトから実際に入る流れ・朱印が押される瞬間は画面ではまだ見ていない**。
+- (追記)墨の背景は暗くて見づらかったので、**P1「写真そのまま・ゆっくり寄る」に変えた**(案は `../tools/LoadingMock/` の第3弾)。
+  - `LoadingUI::DrawPhoto`: ステージセレクトと同じ `data/UI/StageSelect/stage番号.jpg` を画面を埋める大きさで元の色(明るさ235)のまま描く(寄る動きは入れたが、ユーザーの希望で外した。止まった写真)。読み終わった瞬間に白を35%から10Fで消す。
+  - `DrawShade`: 名前と心得が読めるように、右360pxと下230pxだけ黒のグラデーション(4pxごとの四角)。値は .cpp 先頭の `kPhoto〜` / `kShade〜`。
+  - 墨の画像(tone・reveal)は消した。`MakeLoadingParts.ps1` の既定は enso・seal・band だけ。
+  - 一時コードで進み具合を遅くしてステージ1・列車を撮って確認した(一時コードは消した)。Debug・Release(x64)ともビルドは通った。白く光る瞬間は画面では見ていない。
+
+### 2026-12-13 Unity のシーンをゲームのデータ(data/Stage)に合わせた
+- ゲーム側で直した CSV を優先して、Unity(`ninja_motion`)のシーンを合わせた。ツールは `Assets/Editor/GameDataSync.cs`(`-batchmode -executeMethod GameDataSync.Check` で比べるだけ、`.Apply` で合わせて保存。結果は `Library/GameDataSync.txt`)。前のシーンは `ninja_motion/Backup/before_sync_1213/`。
+- 比べる物: 敵(Enemies)・壁ゾーン・フェーズのエリア・明かり(005 ステージ1 / 006 チュートリアル / 007 トレーニング / 004 列車は敵だけ / 003 デモは敵と壁ゾーン)。
+- 直した所: ステージ1 = `Run_Corridor1` の Z、`DeathZone__Death_Floor` を足した(箱は壁キックの箱を複製)、エリア `Area_Holo`・`Area_Room`・`Area_Valley` の位置と大きさ。チュートリアル = 敵のフェーズ(+3)、エリア `Area_Kick`・`Area_Run` を足した。列車 = 敵のフェーズとグループ。デモ = 敵(銃兵・バズーカ・ボス)と壁ゾーン `WallRunZone_Street_LeftWall`、目印に付いていた古い敵の点を外した。
+- `GateAssetTool` のチュートリアルの扉の開くフェーズを CSV に合わせた(TutRoomExit 2→5、TutShaft 4→7)。ステージ1の扉は同じだった。
+- チェックポイント・PhaseFlow は Unity に対応する物が無いので触っていない。Unity で書き出し直してもゲームのデータは変わらない状態(Check で全部「同じ」)。
+- (追記)チャプター1(チュートリアル)の最後の長い壁キックの縦穴に、薄い床のような板が浮いていたので消した。縦穴の 6m ごとの明かり(`StageLight`)が明かりの 4m 下に「床の光のたまり(Pool)」を作っていたもの(5枚、y 2〜26m)。
+  - シーンから消して書き出し直した(`TutorialStageTool.RemoveShaftPoolsAndExport`。見えない面も調べ直した)。`BuildLongShaft` でも作った直後に Pool を消すようにしたので、作り直しても出ない。明かり・電球はそのまま。
+  - 書き出した `TutorialStage.mv1` を縦穴の中から撮って、前の版にあった板が消えたのを確認した。ゲームを動かしての確認はまだ。

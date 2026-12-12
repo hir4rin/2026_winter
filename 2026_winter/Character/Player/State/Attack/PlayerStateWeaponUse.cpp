@@ -14,7 +14,6 @@ namespace
 PlayerStateWeaponUse::PlayerStateWeaponUse(std::weak_ptr<Player> player) :
 	PlayerState(player)
 {
-	//TODO: player->m_stolenWeapon を m_weapon に覚える
 	//playerが既に破棄されていたら早期リターンする
 	if (m_owner.expired())return;
 
@@ -40,10 +39,7 @@ void PlayerStateWeaponUse::Enter()
 		return;
 	}
 
-	//TODO: 武器が無ければ Fall へ
-	//TODO: m_profile = 武器->GetUseProfile()
 	m_profile = m_weapon.lock()->GetUseProfile();
-	//TODO: アニメ(m_profile.animName / animSpeed / startFrame)
 	
 	//comboIndex があれば ComboChain の行のアニメ(CSV で替えたら一緒に替わる)
 	//無ければアニメCSVの key(RPG7 の AirBazookaFire など)
@@ -61,9 +57,7 @@ void PlayerStateWeaponUse::Enter()
 	}
 	player->m_anim.ChangeAnimWithModelHandle(player->m_modelHandle, animName, false, m_profile.animSpeed, m_profile.endFrame, m_profile.startFrame, blendFrame);
 
-	//TODO: RootMotionCancel::Down
 	player->m_anim.SetRootMotionEnable(RootMotionCancel::Down);
-	//TODO: カメラを m_profile.camera へ
 	if (auto cameraManager = player->m_cameraManager.lock())
 	{
 		cameraManager->ChangeStateFromScene(m_profile.camera);
@@ -81,9 +75,7 @@ void PlayerStateWeaponUse::Update()
 	auto player = m_owner.lock();
 	if (!player) return;
 
-	//TODO: 速度0
 	player->m_rb.m_vel = Vector3(0.0f, 0.0f, 0.0f);
-	//TODO: 敵の方を向く
 	auto weapon = m_weapon.lock();
 	auto enemy = weapon ? weapon->GetOwner() : nullptr;
 	if (enemy)
@@ -93,13 +85,11 @@ void PlayerStateWeaponUse::Update()
 		if (toEnemy.Magnitude() > 0.0f) player->m_targetVec = toEnemy.Normalize();
 	}
 
-	//TODO: m_profile.useFrame を越えたら 武器->Use()(1回だけ)
 	if (!m_isUsed && player->m_anim.GetNowAnimFrame() >= m_profile.useFrame)
 	{
 		if (weapon) weapon->Use();
 		m_isUsed = true;
 	}
-	//TODO: m_profile.endFrame を越えたら Fall
 	++m_realFrame;
 	bool isEnd = player->m_anim.GetNowAnimFrame() >= m_profile.endFrame;
 	if (m_profile.afterKillFrame >= 0)
@@ -124,15 +114,12 @@ void PlayerStateWeaponUse::Update()
 		return;
 	}
 	 
-	//TODO: m_anim.Update()
 	player->m_anim.Update();
 
 }
 
 void PlayerStateWeaponUse::Exit()
 {
-	//TODO: まだ使っていなければ 返す or 投げる
-	//TODO: 今のカメラが m_profile.camera なら PlayerCaemra へ
 		//使う前に終わったら敵に返す
 	if (!m_isUsed)
 	{

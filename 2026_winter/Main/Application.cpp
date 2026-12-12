@@ -2,11 +2,6 @@
 #include "EffekseerForDXLib.h"
 #include "Game.h"
 #include "Scene/TitleScene.h"
-#include "Scene/ResultScene.h"
-#include "Scene/SceneMain.h"
-#include "Scene/TutorialScene.h"
-#include "Scene/StageSelectScene.h"
-#include "Input.h"
 #include <algorithm>
 #include <cstring>
 #include "Scene/SceneController.h"
@@ -29,7 +24,6 @@ namespace
 {
 	constexpr int kEffekseerMaxParticleNum = 8000;//画面に表示する最大パーティクル数
 	constexpr LONGLONG kFrameTimeMicroSec = 16667;//fpsを60に固定するための1フレームの時間(マイクロ秒)
-	constexpr int kBenchFrame = 660;//-bench のときに動かすフレーム数(11秒)
 	constexpr int kVSyncPacingMinHz = 58;//この範囲のリフレッシュレートなら VSync で60fpsに合わせる
 	constexpr int kVSyncPacingMaxHz = 62;
 	const char* const kMv1LikeUnityShaderDir = "data\\Title\\IdaFaber\\shaders\\bin\\";
@@ -136,47 +130,10 @@ bool Application::Init()
 void Application::Run()
 {
 	SceneController sceneController;
-	//起動の引数に -bench を付けると、ステージ1にそのまま入って kBenchFrame フレーム動かして終わる(重さを測る用。Log/FrameStats.txt)
-	//-bench=3600 のようにフレーム数も変えられる。-stage=2 でステージの番号(StageType)を選べる
-	const char* benchArg = strstr(GetCommandLineA(), "-bench");
-	const bool isBench = benchArg != nullptr;
-	const int benchFrame = (isBench && benchArg[6] == '=') ? atoi(benchArg + 7) : kBenchFrame;
-	//-result でリザルト画面だけを仮の結果で開く(見た目の確認用。自己ベストは保存しない)
-	if (strstr(GetCommandLineA(), "-result"))
-	{
-		sceneController.ResetScene<ResultScene>(StageType::Cyber, ResultScene::MakeDebugData(), false);
-	}
-	//-tutorial=Ult でチュートリアルだけを開く(見た目の確認用。名前は Tutorial.csv の id)
-	else if (const char* tutorialArg = strstr(GetCommandLineA(), "-tutorial="))
-	{
-		std::string id = tutorialArg + 10;
-		id = id.substr(0, id.find(' '));
-		Input::GetInstance().Init();//ふだんは前のシーンで済ませている
-		sceneController.ResetScene<TutorialScene>(id);
-	}
-	//-select でステージセレクトだけを音なしで開く(見た目の確認用)
-	else if (strstr(GetCommandLineA(), "-select"))
-	{
-		Input::GetInstance().Init();
-		System::GetInstance().GetSoundManager().ToggleMute();
-		sceneController.ResetScene<StageSelectScene>();
-	}
-	else if (isBench)
-	{
-		const char* stageArg = strstr(GetCommandLineA(), "-stage=");
-		const int stageNo = stageArg ? atoi(stageArg + 7) : static_cast<int>(StageType::Cyber);
-		const bool isValidStage = stageNo >= 0 && stageNo < static_cast<int>(StageType::Num);
-		sceneController.ResetScene<SceneMain>(isValidStage ? static_cast<StageType>(stageNo) : StageType::Cyber);
-	}
-	else
-	{
-		sceneController.ResetScene<TitleScene>();
-	}
-	int frameCount = 0;
+	sceneController.ResetScene<TitleScene>();
 
 	while (ProcessMessage() != -1)
 	{
-		if (isBench && ++frameCount > benchFrame) break;
 		//このフレームの開始時間を取得
 		LONGLONG start = GetNowHiPerformanceCount();
 		FrameProfiler::GetInstance().BeginFrame();
@@ -295,20 +252,16 @@ void Application::InitFramePacing()
 	//(このPCでは ScreenFlip の VSync 待ちが効かず、自前の待ちだけだと少しずつずれて引っかかる)
 	const int refreshRate = GetRefreshRate();
 	m_isVSyncPacing = refreshRate >= kVSyncPacingMinHz && refreshRate <= kVSyncPacingMaxHz;
-	//(確認用)-pace=busy / both / wait / dwm / vblank で待ち方を切り替える
-	const char* commandLine = GetCommandLineA();
-	if (strstr(commandLine, "-pace=busy")) m_paceMode = PaceMode::Busy;
-	else if (strstr(commandLine, "-pace=both")) m_paceMode = PaceMode::VSyncAndBusy;
-	else if (strstr(commandLine, "-pace=wait")) m_paceMode = PaceMode::WaitVSync;
-	else if (strstr(commandLine, "-pace=dwm")) m_paceMode = PaceMode::Dwm;
-	else if (strstr(commandLine, "-pace=vblank")) m_paceMode = PaceMode::VBlank;
-	else if (strstr(commandLine, "-pace=none")) m_paceMode = PaceMode::None;
-	else m_paceMode = m_isVSyncPacing ? PaceMode::VBlank : PaceMode::Busy;
-	//ScreenFlip の VSync 待ちは前のやり方(both)のときだけ
-	SetWaitVSyncFlag(m_paceMode == PaceMode::VSyncAndBusy ? TRUE : FALSE);
-	//(確認用)-presentdelay=6 のように、更新から絵を出すまでの時間(ms)を変えられる
-	const char* delayArg = strstr(commandLine, "-presentdelay=");
-	m_presentDelayMicroSec = delayArg ? static_cast<long long>(atof(delayArg + 14) * 1000.0) : kPresentDelayMicroSec;
+	if (m_isVSyncPacing)
+	{
+		m_paceMode = PaceMode::VBlank;
+	}
+	else
+	{
+		m_paceMode = PaceMode::Busy;
+	}
+	SetWaitVSyncFlag(FALSE);
+	m_presentDelayMicroSec = kPresentDelayMicroSec;
 	if (!m_presentTimer) m_presentTimer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
 }
 

@@ -399,6 +399,7 @@ void Player::Update(Camera& camera)
 	//これらは押し戻しの時に呼ばれないのでずれる→そこでも呼ぶ必要あり
 	BloodWingUpdate();
 	m_weapon->Update();//武器の更新
+	m_afterImage.Update();
 
 	//奪った武器の更新
 	if (m_stolenWeapon)
@@ -432,6 +433,8 @@ void Player::Update(Camera& camera)
 }
 void Player::Draw()
 {
+	//残像は本体より先に描く(Zを書かないので本体が上に乗る)
+	m_afterImage.Draw(m_modelHandle, m_weapon->GetCurrentModelHandle(), !m_isSkillInvisible && !m_isHidden);
 	//スキル攻撃中はモデルを描画しない(代わりにスキルのエフェクトが出ている)//演出で隠しているときも描かない
 	if (!m_isSkillInvisible && !m_isHidden)
 	{

@@ -29,8 +29,8 @@ namespace
     constexpr float kHeavyLandingSEVolumeRate = 1.5f;
     constexpr float kChargeSwingSEVolumeRate = 1.5f;
     constexpr float kChargeWaveSEVolumeRate = 1.5f;
-    constexpr float kFootstepSEVolumeRate = 0.8f;
-    constexpr float kJumpSEVolumeRate = 1.5f;
+    constexpr float kFootstepSEVolumeRate = 1.0f;
+    constexpr float kJumpSEVolumeRate = 1.3f;
     constexpr float kLandSEVolumeRate = 1.2f;
     constexpr float kWallKickSEVolumeRate = 1.5f;
     constexpr float kDieSEVolumeRate = 1.5f;

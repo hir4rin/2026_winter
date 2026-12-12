@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ジャスト回避の演出</title>
+<style>
+:root{--bg:#0d0b0e;--panel:#17141a;--line:#2b2530;--text:#e9e4ea;--sub:#9a909f;--accent:#dc3a48;--accent2:#8a1a24;--good:#e0b45a}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Yu Gothic","Meiryo",sans-serif}
+header{position:sticky;top:0;z-index:5;background:rgba(13,11,14,.95);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{font-family:"Yu Mincho","YuMincho",serif;font-weight:600;font-size:20px;margin:0 0 8px;letter-spacing:.06em}
+h1 small{font-family:"Yu Gothic UI",sans-serif;font-size:12px;color:var(--sub);font-weight:400;margin-left:10px;letter-spacing:0}
+.row{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px;margin-top:6px}
+.grp{color:var(--sub);font-size:12px;min-width:5.5em}
+.btn{background:#221d26;color:var(--text);border:1px solid #3a3240;border-radius:4px;padding:4px 9px;font-size:13px;cursor:pointer;font-family:inherit}
+.btn:hover{border-color:var(--accent)}
+.btn.on{background:var(--accent2);border-color:var(--accent)}
+.btn.pre{border-color:#5a4a20}
+.btn.pre.on{background:#4a3a14;border-color:var(--good)}
+.btn b{color:var(--accent);margin-right:4px;font-family:"Yu Mincho",serif}
+.btn.on b{color:#fff}
+.sep{width:1px;height:20px;background:var(--line)}
+.state{font-size:12px;color:var(--sub);font-variant-numeric:tabular-nums;min-width:15em}
+main{padding:14px 16px 40px;max-width:1500px;margin:0 auto}
+#bigwrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+@media (max-width:1100px){#bigwrap{grid-template-columns:1fr}}
+#big{display:block;width:100%;aspect-ratio:16/9;background:#000;border:1px solid var(--line);border-radius:4px}
+#desc{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.65;color:var(--sub)}
+#desc h3{margin:0 0 6px;font-size:14px;color:var(--text)}
+#desc li{margin-bottom:4px}
+#desc li b{color:var(--accent);font-family:"Yu Mincho",serif;margin-right:4px}
+.timeline{position:relative;height:22px;margin-top:6px;background:#141116;border:1px solid var(--line);border-radius:3px;font-size:10px;color:var(--sub)}
+.timeline div{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:center;border-right:1px solid #2b2530;overflow:hidden;white-space:nowrap}
+.timeline .slow{background:#2a1418;color:#e7a0a8}
+.timeline #cur{position:absolute;top:-3px;bottom:-3px;width:2px;background:#fff;border:0}
+h2{font-size:14px;margin:22px 0 8px;color:var(--sub);font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:1100px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;cursor:pointer}
+.card:hover{border-color:#6a4a50}
+.card.sel{border-color:var(--accent)}
+.card.rec{border-color:#5a4a20}
+.card canvas{display:block;width:100%;aspect-ratio:16/9;background:#000}
+.card .t{padding:5px 8px 7px;font-size:12px}
+.card .t b{color:var(--accent);font-family:"Yu Mincho",serif;margin-right:5px}
+.card.rec .t b{color:var(--good)}
+.note{margin:18px 0 0;font-size:12px;color:var(--sub);line-height:1.7}
+body.shot header,body.shot #bigwrap,body.shot .note,body.shot h2.h-single,body.shot #singles{display:none}
+body.shot main{padding:0;max-width:none}
+body.shot h2{margin:0;padding:4px 6px;color:#fff}
+body.shot .grid{gap:4px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ジャスト回避の演出<small>剣兵の横斬りを後ろ宙返りでジャスト回避する場面をくり返す。下のボタンで演出を組み合わせる(押すたびに付け外し)</small></h1>
+  <div class="row"><span class="grp">組み合わせ</span><span id="presets"></span></div>
+  <div class="row"><span class="grp">① 成立の瞬間</span><span id="g0"></span></div>
+  <div class="row"><span class="grp">② スロー中</span><span id="g1"></span></div>
+  <div class="row"><span class="grp">③ 解除</span><span id="g2"></span></div>
+  <div class="row"><span class="grp">④ 見返り</span><span id="g3"></span></div>
+  <div class="row" id="nrow">
+    <span class="grp">N の設定</span>
+    <label style="color:var(--sub)">間隔 <input id="niv" type="range" min="1" max="12" value="4" style="width:90px;accent-color:var(--accent)"> <b id="nivv" style="color:var(--text)">4F</b></label>
+    <label style="color:var(--sub)">残る長さ <input id="nlife" type="range" min="6" max="60" value="24" style="width:90px;accent-color:var(--accent)"> <b id="nlifev" style="color:var(--text)">24F</b></label>
+    <label style="color:var(--sub)">濃さ <input id="nden" type="range" min="10" max="100" value="60" style="width:90px;accent-color:var(--accent)"> <b id="ndenv" style="color:var(--text)">60%</b></label>
+    <button class="btn" id="nworld">消え方を世界の時間に(スロー中は残る)</button>
+    <button class="btn" id="nafter">スローの後も出す</button>
+  </div>
+  <div class="row">
+    <span class="grp">再生</span>
+    <button class="btn on" id="slowon">スロー(0.2倍・41F)</button>
+    <label style="color:var(--sub)">速さ <select id="spd" class="btn"><option value="1">×1</option><option value="0.5">×1/2</option><option value="0.25">×1/4</option><option value="0.1">×1/10</option></select></label>
+    <button class="btn" id="pause">一時停止</button>
+    <button class="btn" id="prev">◀1F</button>
+    <button class="btn" id="next">1F▶</button>
+    <span class="state" id="state"></span>
+  </div>
+</header>
+<main>
+  <div id="bigwrap">
+    <div>
+      <canvas id="big" width="960" height="540"></canvas>
+      <div class="timeline" id="tl"></div>
+    </div>
+    <div id="desc"></div>
+  </div>
+  <h2>おすすめの組み合わせ(押すと上に出す)</h2>
+  <div class="grid" id="combos"></div>
+  <h2 class="h-single">一つずつ</h2>
+  <div class="grid" id="singles"></div>
+  <p class="note">
+    背景・剣兵・プレイヤーは DxLib で撮ったもの(<code>dodgeshot.exe</code>。トレーニングルーム、剣兵の横斬り Combo_Attack_04_01(ゲームと同じ 0.35 倍)、プレイヤーは回避の転がり(Roll_B_180)の出だし → ジャスト回避の宙返り(Ninja_Acrobatic_Backflip))。<br>
+    フレームはジャスト回避が決まった瞬間を 0 として数える(60fps)。今のゲームと同じく、決まると世界が 0.2 倍になり、プレイヤーだけふつうの速さで 41F 宙返りする。宙返りが終わるとスローも終わる。<br>
+    URL の <code>#A+C+F,6</code> でその組み合わせのそのフレームに止める。<code>#all,6</code> で全部をそのフレームに止める。<code>#all,6,shot</code> で組み合わせのカードだけにする。
+  </p>
+</main>
+
+<script src="shot/pos.js"></script>
+<script>
+const W = 960, H = 540;
+const CROP = SHOT.crop, CW = CROP[2], CH = CROP[3], COLS = SHOT.cols;
+const SLOW = 41, TS = 0.2, EAS = 0.35, HITA = 6.5;
+const LEAD = 50, TAIL = 100, LOOP = LEAD + TAIL;
+const GLINT = {x: 478, y: 336};    // 刃が体をかすめた所
+
+const FX = [
+  {k: "A", g: 0, name: "残像(空蝉)", desc: "避ける前の場所に白銀の分身が残り、剣がそれをすり抜ける。30F で薄れて消える。"},
+  {k: "B", g: 0, name: "変わり身の術", desc: "残った分身が 4F 後に墨の煙と呪符になって弾ける。呪符は世界の時間で舞う(スロー中はゆっくり)。"},
+  {k: "C", g: 0, name: "刃の閃き", desc: "剣が体をかすめた所に白い十字の光と火花。ギリギリで避けた感じ。"},
+  {k: "D", g: 0, name: "墨の衝撃の輪", desc: "プレイヤーを中心に墨の輪が一瞬広がる(内側に細い白い線)。"},
+  {k: "E", g: 0, name: "白い一瞬", desc: "決まった 1F だけ画面をネガに反転、続けて白く光って 5F で引く。"},
+  {k: "F", g: 1, name: "色を抜く＋墨のふち", desc: "世界の色を抜き、ふちに墨。プレイヤーだけ色が残る。入りに放射ブラー。RT で目的地を見るときの効果と同じ系統。"},
+  {k: "G", g: 1, name: "世界が青く沈む", desc: "世界を暗く青く沈め、プレイヤーの輪郭に赤い光。"},
+  {k: "I", g: 1, name: "プレイヤーの残像", desc: "スロー中、宙返りの後ろに赤い残像が 4 枚続く。自分だけ速く動いている感じ。"},
+  {k: "N", g: 1, name: "青白い残像を一定間隔で", desc: "A の残像を青白くして、ジャスト回避が決まった瞬間から一定の間隔でその時の姿勢を置いていく。一つ一つはその場に残って薄れて消える。間隔・残る長さ・濃さは上の「N の設定」で変えられる。"},
+  {k: "J", g: 1, name: "宙で止まる粒", desc: "漂う火の粉と塵。世界の時間で動くので、スロー中はほぼ止まる。"},
+  {k: "K", g: 2, name: "吸い込んでから戻す", desc: "終わる 8F 前から画面が少し寄って吸い込まれ、0F でプレイヤーから色が輪になって戻る(外へ放射ブラー)。"},
+  {k: "L", g: 2, name: "墨が割れる", desc: "終わる瞬間、ふちの墨にひびが走って破片になって飛び散る(墨のふちが無いときも墨を出す)。"},
+  {k: "M", g: 3, name: "反撃の受付", desc: "スロー中、プレイヤーの横に Y ボタンが出て脈打つ(反撃を受け付けている合図)。"},
+];
+const COMBOS = [
+  {id: "N", no: "★", name: "青白い残像を一定間隔で", desc: "決まった瞬間から一定の間隔で青白い残像を置いていく。"},
+  {id: "A+C+F", no: "★1", name: "控えめ(残像＋刃の閃き＋色抜き)", desc: "今ある物(LookNextFx の色抜き・墨のふち)を使い回せる。何が起きたかが一番分かりやすい。"},
+  {id: "A+D+F+J+L+M", no: "★2", name: "忍(残像＋墨の輪＋色抜き＋粒＋墨が割れる＋受付)", desc: "墨でそろえた案。解除の気持ちよさを墨の破片で出す。"},
+  {id: "E+B+G+I+K+M", no: "★3", name: "派手(白い一瞬＋変わり身＋青く沈む＋残像＋吸い込み)", desc: "Witch Time 系。成立・スロー・解除の全部に山がある。"},
+  {id: "C+E+F+K", no: "★4", name: "鋭い(刃の閃き＋白い一瞬＋色抜き＋吸い込み)", desc: "分身を出さず、光と色だけで見せる。短く鋭い。"},
+  {id: "", no: "今", name: "今(スローだけ)", desc: "今のゲームと同じ。スローとアニメだけ。"},
+];
+
+// ---------- 状態 ----------
+let cur = new Set(["N"]);
+const opt = {slow: true, spd: 1, paused: false, niv: 4, nlife: 24, nden: 0.6, nworld: false, nafter: false};
+let tick = 0, acc = 0;
+const img = {};
+function loadImg(k, src) { return new Promise(r => { const i = new Image(); i.onload = () => { img[k] = i; r(); }; i.src = src; }); }
+
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+function mk(w = W, h = H) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+
+// ---------- 時間 ----------
+function pIdx(e) {
+  if (e < -4) return 0;
+  if (e < 0) return 1 + (e + 4);
+  if (e <= SLOW) return Math.min(49, 8 + e);
+  return 50;
+}
+function wTime(e) { // 世界の時間
+  if (!opt.slow || e < 0) return e;
+  if (e < SLOW) return TS * e;
+  return TS * SLOW + (e - SLOW);
+}
+function eIdx(e) {
+  let a = HITA + EAS * wTime(e);
+  a = clamp(a, 0, 24);
+  return Math.round(a * 2);
+}
+function pChest(i) { const p = SHOT.player.pos[i]; return {x: p[0], y: p[1]}; }
+
+// ---------- 素材 ----------
+const tintPool = [mk(CW, CH), mk(CW, CH), mk(CW, CH), mk(CW, CH), mk(CW, CH), mk(CW, CH)];
+let tintN = 0;
+function cell(sheet, i) { return [(i % COLS) * CW, Math.floor(i / COLS) * CH, CW, CH]; }
+function tinted(i, color) {
+  const c = tintPool[tintN++ % tintPool.length], x = c.getContext("2d");
+  x.globalCompositeOperation = "source-over"; x.clearRect(0, 0, CW, CH);
+  x.drawImage(img.pl, ...cell(img.pl, i), 0, 0, CW, CH);
+  x.globalCompositeOperation = "source-in"; x.fillStyle = color; x.fillRect(0, 0, CW, CH);
+  x.globalCompositeOperation = "source-over";
+  return c;
+}
+function drawPlayer(ctx, i) { ctx.drawImage(img.pl, ...cell(img.pl, i), CROP[0], CROP[1], CW, CH); }
+function drawEnemy(ctx, i) { ctx.drawImage(img.en, ...cell(img.en, i), CROP[0], CROP[1], CW, CH); }
+
+// 墨のふち
+let vig = null;
+function buildVignette() {
+  vig = mk(); const x = vig.getContext("2d"), r = rng(5);
+  x.fillStyle = "#070506"; x.fillRect(0, 0, W, H);
+  x.globalCompositeOperation = "destination-out";
+  x.save(); x.translate(W / 2, H / 2); x.scale(1, 0.62);
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, W * 0.56);
+  g.addColorStop(0, "rgba(0,0,0,1)"); g.addColorStop(0.62, "rgba(0,0,0,1)"); g.addColorStop(0.86, "rgba(0,0,0,.55)"); g.addColorStop(1, "rgba(0,0,0,0)");
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, W * 0.56, 0, 7); x.fill(); x.restore();
+  // ふちをにじませる(墨を足す)
+  x.globalCompositeOperation = "source-over";
+  for (let i = 0; i < 160; i++) {
+    const a = r() * Math.PI * 2, d = 0.86 + r() * 0.2;
+    const px = W / 2 + Math.cos(a) * W * 0.56 * d, py = H / 2 + Math.sin(a) * W * 0.56 * 0.62 * d;
+    const rad = 10 + r() * 46;
+    const gg = x.createRadialGradient(px, py, 0, px, py, rad);
+    gg.addColorStop(0, `rgba(7,5,6,${0.5 + r() * 0.5})`); gg.addColorStop(1, "rgba(7,5,6,0)");
+    x.fillStyle = gg; x.beginPath(); x.arc(px, py, rad, 0, 7); x.fill();
+  }
+  // 内側のふちに暗い赤
+  x.globalCompositeOperation = "source-atop";
+  x.save(); x.translate(W / 2, H / 2); x.scale(1, 0.62);
+  const rr = x.createRadialGradient(0, 0, W * 0.4, 0, 0, W * 0.62);
+  rr.addColorStop(0, "rgba(120,10,20,.0)"); rr.addColorStop(0.35, "rgba(110,8,18,.55)"); rr.addColorStop(0.7, "rgba(40,0,6,0)");
+  x.fillStyle = rr; x.fillRect(-W, -H * 2, W * 2, H * 4); x.restore();
+  x.globalCompositeOperation = "source-over";
+}
+// 墨の破片
+const shards = (() => {
+  const r = rng(91), out = [];
+  for (let i = 0; i < 46; i++) {
+    const a = (i / 46) * Math.PI * 2 + r() * 0.1;
+    const d = 0.9 + r() * 0.25;
+    const x = W / 2 + Math.cos(a) * W * 0.56 * d, y = H / 2 + Math.sin(a) * W * 0.56 * 0.62 * d;
+    const s = 26 + r() * 60, pts = [];
+    const n = 3 + Math.floor(r() * 3);
+    for (let k = 0; k < n; k++) { const b = k / n * Math.PI * 2 + r() * 0.8; pts.push([Math.cos(b) * s * (0.5 + r() * 0.6), Math.sin(b) * s * (0.5 + r() * 0.6)]); }
+    out.push({x, y, a, pts, sp: 6 + r() * 10, rot: (r() - 0.5) * 0.3});
+  }
+  return out;
+})();
+const cracks = (() => {
+  const r = rng(17), out = [];
+  for (let i = 0; i < 14; i++) {
+    const a = r() * Math.PI * 2; let x = W / 2 + Math.cos(a) * W * 0.62, y = H / 2 + Math.sin(a) * H * 0.62;
+    const pts = [[x, y]];
+    for (let k = 0; k < 5; k++) { x += (W / 2 - x) * 0.12 + (r() - 0.5) * 40; y += (H / 2 - y) * 0.12 + (r() - 0.5) * 40; pts.push([x, y]); }
+    out.push(pts);
+  }
+  return out;
+})();
+// 粒
+const motes = (() => { const r = rng(33), o = []; for (let i = 0; i < 90; i++) o.push({x: r() * W, y: r() * H, vx: 0.4 + r() * 1.2, vy: -0.6 - r() * 1.4, s: 1 + r() * 2.6, ember: r() < 0.55, ph: r() * 6}); return o; })();
+// 呪符と煙
+const talis = (() => { const r = rng(61), o = []; for (let i = 0; i < 16; i++) o.push({a: -Math.PI / 2 + (r() - 0.5) * 3.4, sp: 6 + r() * 10, rot: r() * 6, rs: (r() - 0.5) * 0.5, sw: r() * 6, w: 10 + r() * 6}); return o; })();
+const smokes = (() => { const r = rng(71), o = []; for (let i = 0; i < 14; i++) o.push({dx: (r() - 0.5) * 70, dy: (r() - 0.7) * 90, rad: 26 + r() * 36, sp: 0.6 + r()}); return o; })();
+
+// ---------- 作業用 ----------
+const world = mk(), comp = mk(), tmp = mk(), out = mk();
+const wctx = world.getContext("2d"), cctx = comp.getContext("2d"), tctx = tmp.getContext("2d"), octx = out.getContext("2d");
+
+function radialBlur(ctx, src, cx, cy, str, n = 6) {
+  if (str <= 0.001) return;
+  tctx.clearRect(0, 0, W, H); tctx.drawImage(src, 0, 0);
+  ctx.save();
+  for (let i = 1; i <= n; i++) {
+    const s = 1 + str * i / n;
+    ctx.globalAlpha = 0.55 / (i + 0.6);
+    ctx.setTransform(s, 0, 0, s, cx - cx * s, cy - cy * s);
+    ctx.drawImage(tmp, 0, 0);
+  }
+  ctx.restore();
+}
+
+// ---------- 各演出 ----------
+function fxGhost(ctx, e, has) {
+  const gi = pIdx(-1);
+  if (has.B) {
+    if (e < 0 || e >= 5) return;
+  } else if (e < 0 || e > 32) return;
+  const a = has.B ? 0.75 : 0.75 * Math.pow(1 - e / 32, 1.4);
+  const jit = (e % 3 == 0 ? 2 : 0);
+  ctx.save();
+  ctx.globalAlpha = a * 0.55; ctx.filter = "blur(4px)"; ctx.globalCompositeOperation = "lighter";
+  ctx.drawImage(tinted(gi, "#b9cdf0"), CROP[0], CROP[1]);
+  ctx.filter = "none"; ctx.globalCompositeOperation = "source-over";
+  ctx.globalAlpha = a; ctx.drawImage(tinted(gi, "#e6eefc"), CROP[0] + jit, CROP[1]);
+  // 横に走る走査線
+  ctx.globalAlpha = a * 0.5; ctx.drawImage(tinted(gi, "#9fb4e0"), CROP[0] - 6 - jit * 2, CROP[1]);
+  ctx.restore();
+}
+// 青白い残像を一定間隔で置く
+function fxGhostTrail(ctx, e) {
+  if (e < 0) return;
+  const last = opt.nafter ? 60 : SLOW;
+  // 古い物から描く
+  for (let ts = 0; ts <= Math.min(e, last); ts += opt.niv) {
+    const age = opt.nworld ? wTime(e) - wTime(ts) : e - ts;
+    if (age >= opt.nlife) continue;
+    const k = age / opt.nlife;
+    const a = opt.nden * Math.pow(1 - k, 1.3);
+    const gi = pIdx(ts);
+    ctx.save();
+    ctx.globalAlpha = a * 0.6; ctx.filter = "blur(4px)"; ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(tinted(gi, "#5f9bff"), CROP[0], CROP[1]);
+    ctx.filter = "none"; ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = a; ctx.drawImage(tinted(gi, "#c2d9ff"), CROP[0], CROP[1]);
+    ctx.restore();
+  }
+}
+function fxSubst(ctx, e) {
+  const t0 = 5; if (e < t0) return;
+  // 弾けた勢いは 6F だけふつうの時間、そのあとは世界の時間で進む
+  const re0 = e - t0, w = re0 < 6 ? re0 : 6 + (wTime(e) - wTime(t0 + 6));
+  const re = e - t0;
+  const c = pChest(pIdx(-1));
+  // 煙
+  for (const s of smokes) {
+    const k = w / 30; if (k > 1.2) continue;
+    const rad = s.rad * (0.5 + ease(w / 10) * 0.9 + k * 0.4);
+    const a = (re < 2 ? 1 : 1) * 0.75 * clamp(1 - k, 0, 1);
+    const x = c.x + s.dx * ease(w / 8) * s.sp, y = c.y + s.dy * ease(w / 8) * s.sp - w * 0.6;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+    g.addColorStop(0, `rgba(28,24,30,${a})`); g.addColorStop(0.6, `rgba(20,16,22,${a * 0.6})`); g.addColorStop(1, "rgba(20,16,22,0)");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, 7); ctx.fill();
+  }
+  // 弾けた瞬間の白
+  if (re < 4) { ctx.save(); ctx.globalCompositeOperation = "lighter"; const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 90); g.addColorStop(0, `rgba(255,255,255,${0.8 * (1 - re / 4)})`); g.addColorStop(1, "rgba(255,255,255,0)"); ctx.fillStyle = g; ctx.fillRect(c.x - 90, c.y - 90, 180, 180); ctx.restore(); }
+  // 呪符
+  for (const p of talis) {
+    const d = (1 - Math.pow(0.86, w)) / 0.14;
+    const x = c.x + Math.cos(p.a) * p.sp * d + Math.sin(w * 0.15 + p.sw) * 8;
+    const y = c.y + Math.sin(p.a) * p.sp * d + 0.025 * w * w;
+    const a = clamp(1 - (w - 18) / 12, 0, 1); if (a <= 0) continue;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(p.rot + p.rs * w); ctx.scale(1, Math.cos(w * 0.2 + p.sw));
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "#e9dfc8"; ctx.fillRect(-p.w / 2, -p.w * 1.4, p.w, p.w * 2.8);
+    ctx.strokeStyle = "#a3101e"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(0, -p.w * 1.1); ctx.lineTo(0, p.w * 1.1); ctx.moveTo(-p.w * 0.3, -p.w * 0.5); ctx.lineTo(p.w * 0.3, -p.w * 0.5); ctx.stroke();
+    ctx.restore();
+  }
+}
+function fxGlint(ctx, e) {
+  // 刃の通り道(当たる少し前から)
+  if (e >= -3 && e < 6) {
+    const k = (e + 3) / 9;
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = `rgba(220,235,255,${0.7 * (1 - k)})`; ctx.lineWidth = 3 * (1 - k) + 1; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.ellipse(GLINT.x + 90, GLINT.y + 10, 150, 46, -0.15, Math.PI * 0.72, Math.PI * (0.72 + 0.5 * ease(k * 2))); ctx.stroke();
+    ctx.restore();
+  }
+  if (e < 0 || e > 14) return;
+  const k = 1 - e / 14, s = ease(e / 2);
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  const g = ctx.createRadialGradient(GLINT.x, GLINT.y, 0, GLINT.x, GLINT.y, 50 * s + 8);
+  g.addColorStop(0, `rgba(255,255,255,${k})`); g.addColorStop(0.35, `rgba(200,220,255,${k * 0.5})`); g.addColorStop(1, "rgba(160,190,255,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(GLINT.x, GLINT.y, 50 * s + 8, 0, 7); ctx.fill();
+  ctx.fillStyle = `rgba(255,255,255,${k})`;
+  const L = 120 * s * (0.6 + 0.4 * k), w = 3 * k + 0.8;
+  ctx.translate(GLINT.x, GLINT.y); ctx.rotate(-0.3 + e * 0.03);
+  ctx.beginPath(); ctx.moveTo(-L, 0); ctx.lineTo(0, -w); ctx.lineTo(L, 0); ctx.lineTo(0, w); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(0, -L * 0.6); ctx.lineTo(w, 0); ctx.lineTo(0, L * 0.6); ctx.lineTo(-w, 0); ctx.fill();
+  ctx.restore();
+  // 火花(世界の時間)
+  const r = rng(7), w0 = wTime(e);
+  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+  for (let i = 0; i < 14; i++) {
+    const a = -0.4 + (r() - 0.5) * 2.4, sp = 5 + r() * 8, life = 10 + r() * 8;
+    if (w0 > life) continue;
+    const d = (1 - Math.pow(0.84, w0)) / 0.16;
+    const x = GLINT.x + Math.cos(a) * sp * d, y = GLINT.y + Math.sin(a) * sp * d + 0.1 * w0 * w0;
+    ctx.strokeStyle = `rgba(255,${200 + r() * 55 | 0},170,${1 - w0 / life})`; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - Math.cos(a) * 9, y - Math.sin(a) * 9); ctx.stroke();
+  }
+  ctx.restore();
+}
+function fxInkRing(ctx, e) {
+  if (e < 0 || e > 18) return;
+  const c = pChest(pIdx(0)), k = e / 18, R = 30 + 300 * ease(k), a = 1 - k;
+  const r = rng(13);
+  ctx.save();
+  for (let i = 0; i < 90; i++) {
+    const ang = i / 90 * Math.PI * 2 + r() * 0.05;
+    const rr = R * (0.94 + r() * 0.1), s = (6 + r() * 14) * (1 - k * 0.6);
+    const x = c.x + Math.cos(ang) * rr, y = c.y + Math.sin(ang) * rr * 0.55;
+    ctx.globalAlpha = a * (0.6 + r() * 0.4);
+    ctx.fillStyle = r() < 0.15 ? "#5a0a14" : "#060405";
+    ctx.beginPath(); ctx.ellipse(x, y, s * 1.6, s * 0.7, ang + Math.PI / 2, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = a; ctx.globalCompositeOperation = "lighter";
+  ctx.strokeStyle = "rgba(240,240,255,.8)"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(c.x, c.y, R * 0.9, R * 0.9 * 0.55, 0, 0, 7); ctx.stroke();
+  ctx.restore();
+}
+function fxMotes(ctx, e) {
+  const w = wTime(e);
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (const m of motes) {
+    const x = ((m.x + m.vx * (w + 400)) % (W + 40) + W + 40) % (W + 40) - 20;
+    const y = ((m.y + m.vy * (w + 400)) % (H + 40) + H + 40) % (H + 40) - 20;
+    const fl = 0.6 + 0.4 * Math.sin(w * 0.3 + m.ph);
+    if (m.ember) {
+      const g = ctx.createRadialGradient(x, y, 0, x, y, m.s * 3);
+      g.addColorStop(0, `rgba(255,140,90,${0.9 * fl})`); g.addColorStop(1, "rgba(255,60,40,0)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, m.s * 3, 0, 7); ctx.fill();
+    } else {
+      ctx.fillStyle = `rgba(220,225,240,${0.35 * fl})`; ctx.beginPath(); ctx.arc(x, y, m.s * 0.7, 0, 7); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+function fxTrail(ctx, e, s) {
+  if (e < 1 || e > SLOW) return;
+  for (let k = 4; k >= 1; k--) {
+    const i = pIdx(e - k * 2); if (i < 8) continue;
+    ctx.save(); ctx.globalAlpha = 0.42 * (1 - k / 5) * s; ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(tinted(i, k % 2 ? "#ff3048" : "#b0101e"), CROP[0], CROP[1]);
+    ctx.restore();
+  }
+}
+function fxRim(ctx, i, a) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a; ctx.filter = "blur(5px)"; ctx.globalCompositeOperation = "lighter";
+  const t = tinted(i, "#ff2a40"); ctx.drawImage(t, CROP[0], CROP[1]); ctx.drawImage(t, CROP[0], CROP[1]);
+  ctx.restore();
+}
+function fxCounter(ctx, e, i) {
+  if (e < 4 || e > SLOW) return;
+  const c = pChest(i), k = (e - 4);
+  const a = Math.min(1, k / 4) * (e > SLOW - 4 ? (SLOW - e) / 4 : 1);
+  const pulse = 1 + 0.08 * Math.sin(k * 0.45);
+  const x = c.x + 120, y = c.y - 70, s = 44 * pulse * (k < 4 ? 0.6 + 0.4 * ease(k / 4) : 1);
+  ctx.save(); ctx.globalAlpha = a;
+  const g = ctx.createRadialGradient(x, y, 0, x, y, s);
+  g.addColorStop(0, "rgba(255,60,70,.55)"); g.addColorStop(1, "rgba(255,40,60,0)");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fill();
+  ctx.drawImage(img.y, x - s * 0.5, y - s * 0.5, s, s);
+  ctx.restore();
+}
+function drawVignette(ctx, a, scale = 1) {
+  if (a <= 0) return;
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.translate(W / 2, H / 2); ctx.scale(scale, scale); ctx.translate(-W / 2, -H / 2);
+  ctx.drawImage(vig, 0, 0);
+  if (scale < 1) { ctx.fillStyle = "#070506"; const m = 400; ctx.fillRect(-m, -m, W + m * 2, m); ctx.fillRect(-m, H, W + m * 2, m); ctx.fillRect(-m, 0, m, H); ctx.fillRect(W, 0, m, H); }
+  ctx.restore();
+}
+function fxShards(ctx, e) {
+  const k = e - SLOW;
+  // ひび
+  if (k >= -3 && k < 2) {
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.strokeStyle = `rgba(255,235,235,${k < 0 ? (k + 3) / 3 : 1 - k / 2})`; ctx.lineWidth = 1.6;
+    for (const p of cracks) { ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); }
+    ctx.restore();
+  }
+  if (k < 0 || k > 22) return;
+  for (const s of shards) {
+    const d = s.sp * k * (1 + k * 0.04), a = 1 - k / 22;
+    ctx.save(); ctx.translate(s.x + Math.cos(s.a) * d, s.y + Math.sin(s.a) * d + 0.15 * k * k); ctx.rotate(s.rot * k);
+    ctx.globalAlpha = a; ctx.fillStyle = "#070506"; ctx.strokeStyle = "#7a0c18"; ctx.lineWidth = 2;
+    ctx.beginPath(); s.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+
+// ---------- 1枚 ----------
+function render(dst, set, t) {
+  const has = {}; for (const k of set) has[k] = true;
+  const e = t - LEAD;
+  const pi = pIdx(e), ei = eIdx(e);
+  const vigOn = has.F || has.L;
+  const releaseFx = has.K || has.L;
+  // スローの強さ
+  let s = 0;
+  if (opt.slow && e >= 0 && e < SLOW) {
+    s = Math.min(1, e / 3);
+    if (!releaseFx && e > SLOW - 6) s = (SLOW - e) / 6;
+  }
+  // 世界
+  wctx.clearRect(0, 0, W, H);
+  wctx.drawImage(img.bg, 0, 0);
+  drawEnemy(wctx, ei);
+  // 色
+  cctx.setTransform(1, 0, 0, 1, 0, 0); cctx.globalAlpha = 1; cctx.filter = "none"; cctx.globalCompositeOperation = "source-over";
+  cctx.clearRect(0, 0, W, H);
+  cctx.drawImage(world, 0, 0);
+  const kRel = e - SLOW; // 解除からのフレーム
+  let gradeA = s;
+  if (has.K && opt.slow && kRel >= 0 && kRel < 16) gradeA = 1;
+  if (gradeA > 0 && (has.F || has.G)) {
+    cctx.save(); cctx.globalAlpha = gradeA;
+    cctx.filter = has.G ? "saturate(.25) brightness(.55) contrast(1.1)" : "grayscale(1) contrast(1.15) brightness(.82)";
+    cctx.drawImage(world, 0, 0); cctx.restore();
+    if (has.G) { cctx.save(); cctx.globalAlpha = gradeA * 0.55; cctx.globalCompositeOperation = "multiply"; cctx.fillStyle = "#2a4a9a"; cctx.fillRect(0, 0, W, H); cctx.restore(); }
+    // K: プレイヤーから色が輪になって戻る
+    if (has.K && kRel >= 0 && kRel < 16) {
+      const c = pChest(pi), R = 1300 * ease(kRel / 14);
+      cctx.save(); cctx.beginPath(); cctx.arc(c.x, c.y, R, 0, 7); cctx.clip(); cctx.drawImage(world, 0, 0); cctx.restore();
+      cctx.save(); cctx.globalCompositeOperation = "lighter"; cctx.strokeStyle = `rgba(255,240,240,${0.8 * (1 - kRel / 16)})`; cctx.lineWidth = 6 * (1 - kRel / 16) + 1;
+      cctx.beginPath(); cctx.arc(c.x, c.y, R, 0, 7); cctx.stroke(); cctx.restore();
+    }
+  }
+  if (has.J) fxMotes(cctx, e);
+  if (has.N) fxGhostTrail(cctx, e);
+  if (has.A || has.B) fxGhost(cctx, e, has);
+  if (has.B) fxSubst(cctx, e);
+  if (has.I) fxTrail(cctx, e, opt.slow ? Math.max(s, e < SLOW ? 1 : 0) : 1);
+  if (has.G) fxRim(cctx, pi, s * 0.9);
+  drawPlayer(cctx, pi);
+  if (has.C) fxGlint(cctx, e);
+  if (has.D) fxInkRing(cctx, e);
+  // 墨のふち
+  if (vigOn) {
+    let va = s;
+    if (releaseFx && opt.slow && e >= 0 && e < SLOW) va = Math.min(1, e / 3);
+    let vs = 1;
+    if (has.K && kRel >= -8 && kRel < 0) vs = 1 - 0.06 * ease((kRel + 8) / 8);
+    if (has.K && kRel >= 0 && kRel < 10 && !has.L) { va = 1 - kRel / 10; vs = 1 + 0.25 * ease(kRel / 10); }
+    if (has.L && kRel >= 0) va = 0;
+    drawVignette(cctx, va * (has.F ? 0.95 : 0.8), vs);
+  }
+  if (has.L && opt.slow) fxShards(cctx, e);
+  if (has.M && opt.slow) fxCounter(cctx, e, pi);
+
+  // 画面全体
+  octx.setTransform(1, 0, 0, 1, 0, 0); octx.globalAlpha = 1; octx.filter = "none"; octx.globalCompositeOperation = "source-over";
+  octx.fillStyle = "#000"; octx.fillRect(0, 0, W, H);
+  // K: 吸い込む(寄る)
+  let zoom = 1; const zc = pChest(pi);
+  if (has.K && opt.slow && kRel >= -8 && kRel < 0) zoom = 1 + 0.045 * ease((kRel + 8) / 8);
+  if (has.K && opt.slow && kRel >= 0 && kRel < 6) zoom = 1 + 0.045 * (1 - ease(kRel / 6));
+  octx.save(); octx.translate(zc.x, zc.y); octx.scale(zoom, zoom); octx.translate(-zc.x, -zc.y);
+  octx.drawImage(comp, 0, 0); octx.restore();
+  // 放射ブラー
+  if (has.F && e >= 0 && e < 8) radialBlur(octx, out, zc.x, zc.y, 0.08 * (1 - e / 8));
+  if (has.K && opt.slow && kRel >= -8 && kRel < 0) radialBlur(octx, out, zc.x, zc.y, -0.03 * ease((kRel + 8) / 8));
+  if (has.K && opt.slow && kRel >= 0 && kRel < 10) radialBlur(octx, out, zc.x, zc.y, 0.12 * (1 - kRel / 10));
+  // E: 白い一瞬
+  if (has.E && e === 0) { tctx.clearRect(0, 0, W, H); tctx.drawImage(out, 0, 0); octx.filter = "invert(1) contrast(1.3)"; octx.drawImage(tmp, 0, 0); octx.filter = "none"; }
+  if (has.E && e >= 1 && e < 6) { octx.save(); octx.globalCompositeOperation = "lighter"; octx.fillStyle = `rgba(255,250,250,${0.75 * (1 - (e - 1) / 5)})`; octx.fillRect(0, 0, W, H); octx.restore(); }
+
+  const d = dst.getContext("2d");
+  d.setTransform(1, 0, 0, 1, 0, 0);
+  d.drawImage(out, 0, 0, dst.width, dst.height);
+}
+
+// ---------- 画面 ----------
+const big = document.getElementById("big");
+function setKey(s) { return [...s].sort().join("+"); }
+function parseSet(str) { return new Set(str.split("+").filter(k => FX.some(f => f.k == k))); }
+function mkBtn(html, cls, on) { const b = document.createElement("button"); b.className = "btn " + cls; b.innerHTML = html; b.onclick = on; return b; }
+const fxBtns = {};
+FX.forEach(f => { const b = mkBtn(`<b>${f.k}</b>${f.name}`, "", () => { cur.has(f.k) ? cur.delete(f.k) : cur.add(f.k); refresh(); }); b.title = f.desc; fxBtns[f.k] = b; document.getElementById("g" + f.g).appendChild(b); });
+const preBtns = COMBOS.map(c => { const b = mkBtn(`<b>${c.no}</b>${c.name.split("(")[0]}`, "pre", () => { cur = parseSet(c.id); refresh(); }); b.title = c.desc; document.getElementById("presets").appendChild(b); return b; });
+const cards = [];
+function addCard(parent, set, no, name, rec) {
+  const el = document.createElement("div"); el.className = "card" + (rec ? " rec" : "");
+  const cv = document.createElement("canvas"); cv.width = 480; cv.height = 270;
+  el.appendChild(cv);
+  const t = document.createElement("div"); t.className = "t"; t.innerHTML = `<b>${no}</b>${name}`; el.appendChild(t);
+  el.onclick = () => { cur = new Set(set); refresh(); window.scrollTo({top: 0, behavior: "smooth"}); };
+  parent.appendChild(el); cards.push({el, cv, set: new Set(set)});
+}
+COMBOS.forEach(c => addCard(document.getElementById("combos"), parseSet(c.id), c.no, c.name, c.no.startsWith("★")));
+FX.forEach(f => addCard(document.getElementById("singles"), new Set([f.k]), f.k, f.name, false));
+
+function refresh() {
+  const key = setKey(cur);
+  FX.forEach(f => fxBtns[f.k].classList.toggle("on", cur.has(f.k)));
+  COMBOS.forEach((c, i) => preBtns[i].classList.toggle("on", setKey(parseSet(c.id)) == key));
+  cards.forEach(c => c.el.classList.toggle("sel", setKey(c.set) == key));
+  const combo = COMBOS.find(c => setKey(parseSet(c.id)) == key);
+  let html = `<h3>${combo ? combo.no + " " + combo.name : (key ? key.replaceAll("+", "＋") : "今(スローだけ)")}</h3>`;
+  if (combo) html += `<p style="margin:0 0 8px">${combo.desc}</p>`;
+  html += "<ul style='padding-left:16px;margin:0'>" + FX.filter(f => cur.has(f.k)).map(f => `<li><b>${f.k}</b>${f.name}: ${f.desc}</li>`).join("") + "</ul>";
+  if (!cur.size) html += "<p style='margin:0'>今のゲームと同じ。スローとアニメだけ。</p>";
+  document.getElementById("desc").innerHTML = html;
+  if (!document.body.classList.contains("shot")) history.replaceState(null, "", "#" + (key || "now") + (opt.paused ? "," + (tick - LEAD) : ""));
+}
+
+// タイムライン
+(function () {
+  const tl = document.getElementById("tl");
+  const seg = (a, b, txt, cls = "") => { const d = document.createElement("div"); d.style.left = (a / LOOP * 100) + "%"; d.style.width = ((b - a) / LOOP * 100) + "%"; d.textContent = txt; if (cls) d.className = cls; tl.appendChild(d); };
+  seg(0, LEAD - 4, "剣兵が振りかぶる"); seg(LEAD - 4, LEAD, "回避"); seg(LEAD, LEAD + SLOW, "ジャスト回避・スロー(41F)", "slow"); seg(LEAD + SLOW, LOOP, "解除 → ふつう");
+  const c = document.createElement("div"); c.id = "cur"; tl.appendChild(c);
+})();
+
+let rr = 0;
+function draw() {
+  const t = ((tick % LOOP) + LOOP) % LOOP;
+  render(big, cur, t);
+  // カードは何枚かずつ
+  const n = opt.paused ? cards.length : 3;
+  for (let i = 0; i < n; i++) { const c = cards[(rr++) % cards.length]; render(c.cv, c.set, t); }
+  const e = t - LEAD;
+  const ph = e < -4 ? "振りかぶり" : e < 0 ? "回避" : e < SLOW ? "スロー中" : e < SLOW + 16 ? "解除" : "ふつう";
+  document.getElementById("state").textContent = `フレーム ${e >= 0 ? "+" : ""}${e}(${ph})`;
+  document.getElementById("cur").style.left = (t / LOOP * 100) + "%";
+}
+let last = 0, dirty = true;
+function loop(now) {
+  if (!last) last = now;
+  const dt = Math.min(100, now - last); last = now;
+  if (!opt.paused) { acc += dt * opt.spd / (1000 / 60); while (acc >= 1) { tick++; acc -= 1; } dirty = true; }
+  if (dirty) { draw(); dirty = opt.paused ? false : true; }
+  requestAnimationFrame(loop);
+}
+const pb = document.getElementById("pause");
+function setPause(p) { opt.paused = p; pb.classList.toggle("on", p); pb.textContent = p ? "再生" : "一時停止"; dirty = true; refresh(); }
+pb.onclick = () => setPause(!opt.paused);
+document.getElementById("prev").onclick = () => { tick--; setPause(true); };
+document.getElementById("next").onclick = () => { tick++; setPause(true); };
+document.getElementById("spd").onchange = e => opt.spd = +e.target.value;
+const sb = document.getElementById("slowon");
+sb.onclick = () => { opt.slow = !opt.slow; sb.classList.toggle("on", opt.slow); dirty = true; };
+function slider(id, key, unit, scale = 1) {
+  const el = document.getElementById(id), v = document.getElementById(id + "v");
+  el.oninput = () => { opt[key] = +el.value * scale; v.textContent = el.value + unit; dirty = true; };
+}
+slider("niv", "niv", "F"); slider("nlife", "nlife", "F"); slider("nden", "nden", "%", 0.01);
+for (const id of ["nworld", "nafter"]) { const b = document.getElementById(id); b.onclick = () => { opt[id] = !opt[id]; b.classList.toggle("on", opt[id]); dirty = true; }; }
+document.getElementById("big").onclick =() => setPause(!opt.paused);
+document.addEventListener("keydown", e => {
+  if (e.key == " ") { e.preventDefault(); setPause(!opt.paused); }
+  else if (e.key == "," || e.key == "ArrowLeft") { tick--; setPause(true); }
+  else if (e.key == "." || e.key == "ArrowRight") { tick++; setPause(true); }
+});
+
+// #A+C+F,6 / #all,6 / #all,6,shot
+function applyHash() {
+  const h = decodeURIComponent(location.hash.slice(1)); if (!h) return;
+  const [k, fr, mode] = h.split(",");
+  if (k && k != "all") cur = k == "now" ? new Set() : parseSet(k);
+  if (mode == "shot") document.body.classList.add("shot");
+  if (fr !== undefined && fr !== "") { tick = LEAD + (+fr); setPause(true); }
+}
+
+Promise.all([loadImg("bg", "shot/bg.png"), loadImg("en", "shot/enemy.png"), loadImg("pl", "shot/player.png"), loadImg("y", "../../2026_winter/data/UI/button/Y.png")]).then(() => {
+  buildVignette(); applyHash(); refresh(); requestAnimationFrame(loop);
+});
+</script>
+</body>
+</html>

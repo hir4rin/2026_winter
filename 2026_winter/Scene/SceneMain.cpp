@@ -76,11 +76,6 @@ namespace
 
 	//スクリーンショットの保存先
 	const char* const kScreenshotPath = "data/SaveData/screenShot.png";
-
-	//スキルエフェクト確認用
-	constexpr float kDebugSkillEffectScale = 20.0f;//分身モデルは1/20で作っているので20倍して元の大きさに戻す
-	constexpr float kDebugSkillEffectDistance = 300.0f;//プレイヤーの正面のどこを中心にするか
-	constexpr int kChargeHoldLabelFrame = 120;//F11で切り替えた案の名前を出すフレーム
 }
 
 SceneMain::SceneMain(SceneController& controller, StageType stageType, std::optional<RespawnInfo> respawn,
@@ -385,16 +380,7 @@ void SceneMain::NormalUpdate()
 	m_battleManager->Update();//Systemでタイムスケールを戻した後に更新する
 
 	//エンディング(最後のフェーズの遷移表の event が Ending)
-	//F7 か起動の引数 -ending で、敵を消してすぐ始める(確認用)
-	const bool isF7Pressed = CheckHitKey(KEY_INPUT_F7) != 0;
-	const bool isDebugEnding = (isF7Pressed && !m_wasF7Pressed) || (m_frameCount == 2 && strstr(GetCommandLineA(), "-ending"));
-	m_wasF7Pressed = isF7Pressed;
-	if (isDebugEnding && !m_ending)
-	{
-		m_enemyManager->DebugClearEnemies();
-		m_phaseManager->DebugFinish();
-	}
-	if ((m_phaseManager->TakeEndingRequest() || isDebugEnding) && !m_ending) StartEnding();
+	if (m_phaseManager->TakeEndingRequest() && !m_ending) StartEnding();
 	if (m_ending) m_ending->Update();
 	if (m_tutorialFinale) m_tutorialFinale->Update();
 	//押し戻しの後のプレイヤーの位置で、近い明かりを点ける
@@ -416,41 +402,6 @@ void SceneMain::NormalUpdate()
 	}
 	m_wasF4Pressed = isF4Pressed;
 //#endif
-
-	//F5/F6/F9キーでスキルエフェクトを再生する(エフェクト確認用)
-	const bool isF5Pressed = CheckHitKey(KEY_INPUT_F5) != 0;
-	const bool isF6Pressed = CheckHitKey(KEY_INPUT_F6) != 0;
-	const bool isF9Pressed = CheckHitKey(KEY_INPUT_F9) != 0;
-	if (isF5Pressed && !m_wasF5Pressed)
-	{
-		PlayDebugSkillEffect(System::GetInstance().GetHandle(AsyncData::DebugGhostDashEffect), kDebugSkillEffectDistance);
-	}
-	if (isF6Pressed && !m_wasF6Pressed)
-	{
-		PlayDebugSkillEffect(System::GetInstance().GetHandle(AsyncData::DebugGhostDash3DEffect), kDebugSkillEffectDistance);
-	}
-	//地上弱スキル//押すたびに1→2→3段目
-	//1,2は強スキルと同じく敵の位置(正面)に出す//3はプレイヤーの足元から、ゲームでは逆を向くので180度ずらす
-	if (isF9Pressed && !m_wasF9Pressed)
-	{
-		const auto key = static_cast<AsyncData>(static_cast<int>(AsyncData::DebugGleamLight1Effect) + m_debugGleamStep);
-		const bool isStep3 = m_debugGleamStep == 2;
-		PlayDebugSkillEffect(System::GetInstance().GetHandle(key), isStep3 ? 0.0f : kDebugSkillEffectDistance, isStep3 ? DX_PI_F : 0.0f);
-		m_debugGleamStep = (m_debugGleamStep + 1) % 3;
-	}
-	m_wasF5Pressed = isF5Pressed;
-	m_wasF6Pressed = isF6Pressed;
-	m_wasF9Pressed = isF9Pressed;
-
-	//F11で溜め中のエフェクトの案を切り替える(確認用)
-	const bool isF11Pressed = CheckHitKey(KEY_INPUT_F11) != 0;
-	if (isF11Pressed && !m_wasF11Pressed)
-	{
-		System::GetInstance().CycleChargeHoldType();
-		m_chargeHoldLabelFrame = kChargeHoldLabelFrame;
-	}
-	m_wasF11Pressed = isF11Pressed;
-	if (m_chargeHoldLabelFrame > 0) --m_chargeHoldLabelFrame;
 
 	//再生中のエフェクトを、このフレームのタイムスケールに合わせて進める(自分の速さを持つエフェクトの設定し直しもここで行う)
 	EffectManager::GetInstance().Update();
@@ -478,19 +429,6 @@ void SceneMain::NormalUpdate()
 	}
 
 
-}
-
-void SceneMain::PlayDebugSkillEffect(int effectHandle, float forwardDistance, float rotOffset)
-{
-	const Vector3 playerPos = m_player->GetRigidBody().GetPos();
-	const Vector3 forward = m_player->GetTargetVec();
-	const Vector3 center = playerPos + forward * forwardDistance;
-
-	const int playingHandle = PlayEffekseer3DEffect(effectHandle);
-	SetPosPlayingEffekseer3DEffect(playingHandle, center.x, center.y, center.z);
-	//プレイヤーと同じ向きにする
-	SetRotationPlayingEffekseer3DEffect(playingHandle, 0.0f, atan2f(forward.x, forward.z) + rotOffset, 0.0f);
-	SetScalePlayingEffekseer3DEffect(playingHandle, kDebugSkillEffectScale, kDebugSkillEffectScale, kDebugSkillEffectScale);
 }
 
 bool SceneMain::CanOpenTutorial() const
@@ -603,11 +541,6 @@ void SceneMain::NormalDraw()
 	
 	m_uiManager->Draw();
 
-	//F11で切り替えた溜め中のエフェクトの案の名前
-	if (m_chargeHoldLabelFrame > 0)
-	{
-		DrawFormatString(20, 200, GetColor(255, 230, 120), "溜めエフェクト[F11]: %s", System::GetInstance().GetChargeHoldName());
-	}
 	FrameProfiler::GetInstance().Mark("Draw:UI");
 	//カクつきの切り分け(F2。Release でも出す)
 	if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::CameraCheck))m_cameraManager->DrawDebugWindow();

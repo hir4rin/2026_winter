@@ -13,6 +13,7 @@ namespace
 	const std::wstring kLookPixelShaderPath = L"Render/Shader/CharacterLookPS.hlsl";
 	const std::wstring kSwordPixelShaderPath = L"Render/Shader/SwordPS.hlsl";
 	const std::wstring kUltSwordPixelShaderPath = L"Render/Shader/UltSwordPS.hlsl";
+	const std::wstring kAfterImagePixelShaderPath = L"Render/Shader/AfterImagePS.hlsl";
 	const char* const kShaderEntryPoint = "main";
 	const char* const kVertexShaderTarget = "vs_5_0";
 	const char* const kPixelShaderTarget = "ps_5_0";
@@ -51,6 +52,8 @@ void ModelShaderManager::Init()
 	m_lightConstantBuffer = CreateShaderConstantBuffer(sizeof(StageLightConstant));
 	m_colorGradeBuffer = CreateShaderConstantBuffer(sizeof(ColorGradeConstant));
 	m_guardRimBuffer = CreateShaderConstantBuffer(sizeof(GuardRimConstant));
+	m_afterImagePixelShader = LoadShaderWithMacro(kAfterImagePixelShaderPath, kPixelShaderTarget, { {nullptr,nullptr} }, false);
+	m_afterImageBuffer = CreateShaderConstantBuffer(sizeof(AfterImageConstant));
 	m_atmosphereBuffer = CreateShaderConstantBuffer(sizeof(AtmosphereConstant));
 	m_cutPixelShader = LoadShaderWithMacro(kCutPixelShaderPath, kPixelShaderTarget, { {nullptr,nullptr} }, false);
 	m_cutBumpPixelShader = LoadShaderWithMacro(kCutPixelShaderPath, kPixelShaderTarget, { {"BUMPMAP",""}, {nullptr,nullptr} }, false);
@@ -92,6 +95,10 @@ void ModelShaderManager::Terminate()
 	if (m_guardRimBuffer != -1)DeleteShaderConstantBuffer(m_guardRimBuffer);
 	m_guardRimBuffer = -1;
 	m_isGuardRim = false;
+	if (m_afterImagePixelShader != -1)DeleteShader(m_afterImagePixelShader);
+	m_afterImagePixelShader = -1;
+	if (m_afterImageBuffer != -1)DeleteShaderConstantBuffer(m_afterImageBuffer);
+	m_afterImageBuffer = -1;
 	if (m_atmosphereBuffer != -1)DeleteShaderConstantBuffer(m_atmosphereBuffer);
 	m_atmosphereBuffer = -1;
 	if (m_cutPixelShader != -1)DeleteShader(m_cutPixelShader);
@@ -166,6 +173,17 @@ void ModelShaderManager::ClearGuardRim()
 	buffer->color = { 0.0f, 0.0f, 0.0f, 0.0f };
 	UpdateShaderConstantBuffer(m_guardRimBuffer);
 	m_isGuardRim = false;
+}
+
+void ModelShaderManager::DrawAfterImage(int modelHandle, const COLOR_F& color, float rimPower, float rimRate, float baseRate)
+{
+	if (!m_isInit || m_afterImagePixelShader == -1)return;
+	auto* buffer = static_cast<AfterImageConstant*>(GetBufferShaderConstantBuffer(m_afterImageBuffer));
+	buffer->color = { color.r, color.g, color.b, color.a };
+	buffer->param = { rimPower, rimRate, baseRate, 0.0f };
+	UpdateShaderConstantBuffer(m_afterImageBuffer);
+	SetShaderConstantBuffer(m_afterImageBuffer, DX_SHADERTYPE_PIXEL, kAfterImageSlot);
+	DrawModelWithShader(modelHandle, m_afterImagePixelShader);
 }
 
 void ModelShaderManager::SetCutPlane(const VECTOR& normal, float distance, float rimWidth)

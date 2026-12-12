@@ -19,7 +19,6 @@ void BossAppearCamera::Enter(CameraData data)
 	m_timer = 0.0f;
 	ResetBlend(data.pos, data.target);
 
-	//TODO: ここで見せたい座標・注視点(m_goalPos/m_goalTarget)をセットする(ボスの座標など)
 }
 
 void BossAppearCamera::Update()
@@ -37,7 +36,6 @@ void BossAppearCamera::Update()
 		m_target = m_goalTarget;
 	}
 
-	//TODO: 一定フレーム経過したら元のStateに戻す
 	//auto cameraManager = m_owner.lock();
 	//if (cameraManager && m_timer > 何フレーム)
 	//{
@@ -57,7 +55,6 @@ void BossAppearCamera::Exit()
 
 void BossAppearCamera::FixCameraPos()
 {
-	//TODO: 必要ならここでm_goalPos/m_goalTargetを計算する(ボスの座標を参照するならEnemyManager経由で取得する)
 }
 
 void BossAppearCamera::CameraSetting()

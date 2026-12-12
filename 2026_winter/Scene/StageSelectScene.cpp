@@ -2,6 +2,7 @@
 #include "SceneController.h"
 #include "DxLib.h"
 #include "SceneMain.h"
+#include "LoadingScene.h"
 #include "TitleScene.h"
 #include "TutorialScene.h"
 #include "ResultScene.h"
@@ -203,7 +204,7 @@ void StageSelectScene::FadeOutUpdate()
 	m_fadeFrame++;
 	if (m_fadeFrame >= kFadeFrame)
 	{
-		//真っ黒になったら「Now Loading」を1回出す(読み込みは次のフレームの SceneMain::Init で行う)
+		//真っ黒になったら「Now Loading」を1回出す(読み込みは次の LoadingScene で行う)
 		m_updateFunc = static_cast<UpdateFunc_t>(&StageSelectScene::LoadingUpdate);
 		m_drawFunc = static_cast<DrawFunc_t>(&StageSelectScene::LoadingDraw);
 	}
@@ -212,7 +213,7 @@ void StageSelectScene::FadeOutUpdate()
 void StageSelectScene::LoadingUpdate()
 {
 	//このシーンはここで破棄されるので、呼んだ後は何もしない
-	m_controller.ResetScene<SceneMain>(GetCursorStage());
+	m_controller.ResetScene<LoadingScene>(GetCursorStage());
 }
 
 void StageSelectScene::LoadingDraw()

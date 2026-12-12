@@ -28,7 +28,6 @@ void Stage1FazeCamera::Enter(CameraData data)
 	m_timer =0.0f;
 	ResetBlend(data.pos, data.target);
 
-	//TODO: ここで見せたい座標・注視点(m_goalPos/m_goalTarget)をセットする
 	m_goalPos = kGoalPos;
 	m_goalTarget = kGoalTarget;
 }
@@ -48,7 +47,6 @@ void Stage1FazeCamera::Update()
 		m_target = m_goalTarget;
 	}
 
-	//TODO: 一定フレーム経過したら元のStateに戻す
 	auto cameraManager = m_owner.lock();
 	if (cameraManager && m_timer > kChangeTime)
 	{
@@ -70,7 +68,6 @@ void Stage1FazeCamera::Exit()
 
 void Stage1FazeCamera::FixCameraPos()
 {
-	//TODO: 必要ならここでm_goalPos/m_goalTargetを計算する
 }
 
 void Stage1FazeCamera::CameraSetting()

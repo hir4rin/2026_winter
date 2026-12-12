@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>loading parts</title>
+<style>html,body{margin:0;background:transparent;overflow:hidden}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// ローディング画面の画像を描く(MakeLoadingParts.ps1 が Edge のヘッドレスで撮る)。描き方は LoadingMock の ★ L5＋L4＋L1 と同じ
+// ?part=tone&img=stage3 / reveal&seed=4 / enso / seal / band
+const MINCHO = "'Yu Mincho', 'YuMincho', '游明朝', serif";
+const W = 1280, H = 720;
+const q = new URLSearchParams(location.search);
+const part = q.get("part");
+const cv = document.getElementById("c");
+const ctx = cv.getContext("2d");
+
+function rng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const hash = (a, b) => { const v = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return v - Math.floor(v); };
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function size(w, h) { cv.width = w; cv.height = h; }
+
+// 赤黒の墨絵
+function drawTone(key) {
+  size(W, H);
+  const im = new Image();
+  im.onload = () => {
+    const sc = Math.max(W / im.naturalWidth, H / im.naturalHeight);
+    ctx.drawImage(im, (W - im.naturalWidth * sc) / 2, (H - im.naturalHeight * sc) / 2, im.naturalWidth * sc, im.naturalHeight * sc);
+    const d = ctx.getImageData(0, 0, W, H);
+    const a = d.data;
+    const dark = [8, 4, 6], mid = [120, 14, 22], light = [236, 222, 212];
+    for (let i = 0; i < a.length; i += 4) {
+      let l = (a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) / 255;
+      l = clamp01((l - 0.06) / 0.7);
+      l = l * l * (3 - 2 * l);
+      let c0, c1, t;
+      if (l < 0.55) { t = l / 0.55; c0 = dark; c1 = mid; } else { t = (l - 0.55) / 0.45; c0 = mid; c1 = light; }
+      a[i] = lerp(c0[0], c1[0], t); a[i + 1] = lerp(c0[1], c1[1], t); a[i + 2] = lerp(c0[2], c1[2], t); a[i + 3] = 255;
+    }
+    ctx.putImageData(d, 0, 0);
+  };
+  im.src = "../../2026_winter/data/UI/StageSelect/" + key + ".jpg";
+}
+
+// 墨がにじむ順番(白い所ほど先に出る)。進み具合 p(0〜1.5) を 255〜0 にしたもの(DrawBlendGraph は明るい所から描くため)
+// p<=1 は読み込み中(墨の塊が順に広がる)、1〜1.5 は読み終わったあとに全体へ広がる分
+function drawReveal(seed) {
+  size(W, H);
+  const r = rng(seed * 7 + 3); const blobs = [];
+  for (let i = 0; i < 16; i++) {
+    const t = i === 0 ? 0 : r() * 0.75;
+    blobs.push({ x: 640 + (r() - 0.5) * 1100 * (0.4 + t), y: 360 + (r() - 0.5) * 600 * (0.4 + t), R: 140 + r() * 220, t, s: r() * 100,
+      dots: Array.from({ length: 10 }, () => ({ a: r() * Math.PI * 2, d: 1.05 + r() * 0.5, r: 3 + r() * 12 })) });
+  }
+  const PMAX = 1.5;
+  // easeOut3 の逆
+  const inv = k => 1 - Math.cbrt(1 - k);
+  const img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let best = PMAX;
+      for (const b of blobs) {
+        const dx = x - b.x, dy = y - b.y;
+        const d = Math.sqrt(dx * dx + dy * dy);
+        const a = Math.atan2(dy, dx);
+        const ia = Math.floor(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * 48);
+        const wob = 1 + 0.12 * Math.sin(a * 5 + b.s) + 0.07 * Math.sin(a * 11 + b.s * 2) + 0.05 * (hash(b.s, ia) - 0.5);
+        let s = d / (b.R * wob);
+        // 飛び散った粒
+        for (const dt of b.dots) {
+          const px = b.x + Math.cos(dt.a) * b.R * dt.d, py = b.y + Math.sin(dt.a) * b.R * dt.d;
+          const dd = Math.hypot(x - px, y - py);
+          if (dd < dt.r) s = Math.min(s, 0.75 + dd / dt.r * 0.25);
+        }
+        let p;
+        if (s <= 1) p = b.t + 0.3 * inv(s);
+        else p = 1 + (s - 1) / 1.8 * 0.5;
+        if (p < best) best = p;
+      }
+      const v = 255 - Math.round(clamp01(best / PMAX) * 255);
+      const o = (y * W + x) * 4;
+      img.data[o] = img.data[o + 1] = img.data[o + 2] = v; img.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  // にじみのふちを少しぼかす
+  ctx.filter = "blur(3px)";
+  ctx.drawImage(cv, 0, 0);
+  ctx.filter = "none";
+}
+
+// 筆の円相(4倍。上から時計回りに描き始める。全部で 1.88π)
+function drawEnso() {
+  const S = 4, sz = 256;
+  size(sz, sz);
+  const cx = sz / 2, cy = sz / 2, r = 26 * S, width = 8 * S;
+  const rr = rng(41); const bristles = [];
+  for (let i = 0; i < 16; i++) bristles.push({ o: rr() * 2 - 1, w: 0.7 + rr() * 1.6, a: 0.45 + rr() * 0.55, s: rr() * 100, dry: rr() });
+  const a0 = -Math.PI / 2, span = Math.PI * 1.88, N = 140;
+  ctx.strokeStyle = "rgb(200,28,38)"; ctx.lineCap = "round"; ctx.lineJoin = "round";
+  for (const b of bristles) {
+    ctx.lineWidth = b.w * width / 8;
+    ctx.globalAlpha = b.a;
+    ctx.beginPath();
+    let pen = false;
+    for (let i = 0; i <= N; i++) {
+      const u = i / N;
+      const ang = a0 + span * u;
+      const th = (1 - 0.6 * u) * Math.min(1, 0.55 + u * 10);
+      const rad = r + b.o * width * 0.5 * th + Math.sin(u * 9 + b.s) * width * 0.05;
+      const dry = u > 0.5 && hash(b.s, i >> 2) < (u - 0.5) * 1.7 * (0.3 + b.dry);
+      const x = cx + Math.cos(ang) * rad, y = cy + Math.sin(ang) * rad;
+      if (dry) { pen = false; continue; }
+      if (!pen) { ctx.moveTo(x, y); pen = true; } else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+
+// 朱印「忍」(4倍、少し傾けてある)
+function drawSeal() {
+  const S = 4, sz = 128;
+  size(sz, sz);
+  const s = 20 * S;
+  ctx.translate(sz / 2, sz / 2); ctx.rotate(-0.06);
+  ctx.fillStyle = "rgb(190,28,36)";
+  ctx.beginPath();
+  ctx.moveTo(-s / 2 + 3 * S, -s / 2); ctx.lineTo(s / 2, -s / 2 + 2 * S); ctx.lineTo(s / 2 - 2 * S, s / 2); ctx.lineTo(-s / 2, s / 2 - 3 * S); ctx.closePath();
+  ctx.fill();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.font = `800 ${s * 0.7}px ${MINCHO}`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("忍", 0, 2 * S);
+}
+
+// 心得の帯(980x74。左右は透明へ、上下に赤い線)
+function drawBand() {
+  const bw = 980, bh = 74;
+  size(bw, bh);
+  const g = ctx.createLinearGradient(0, 0, bw, 0);
+  g.addColorStop(0, "rgba(16,4,7,0)"); g.addColorStop(0.12, "rgba(16,4,7,0.88)"); g.addColorStop(0.88, "rgba(16,4,7,0.88)"); g.addColorStop(1, "rgba(16,4,7,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, bw, bh);
+  const lg = ctx.createLinearGradient(0, 0, bw, 0);
+  lg.addColorStop(0, "rgba(200,30,40,0)"); lg.addColorStop(0.2, "rgba(200,30,40,0.9)"); lg.addColorStop(0.8, "rgba(200,30,40,0.9)"); lg.addColorStop(1, "rgba(200,30,40,0)");
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, bw, 2); ctx.fillRect(0, bh - 2, bw, 2);
+}
+
+if (part === "tone") drawTone(q.get("img"));
+else if (part === "reveal") drawReveal(parseInt(q.get("seed")));
+else if (part === "enso") drawEnso();
+else if (part === "seal") drawSeal();
+else if (part === "band") drawBand();
+</script></body></html>

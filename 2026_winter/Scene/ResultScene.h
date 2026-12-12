@@ -26,9 +26,6 @@ public:
 	void NormalDraw() override;
 	void FadeOutDraw() override;
 
-	//デバッグ起動(-result)用の仮の結果
-	static ResultData MakeDebugData();
-
 	//自己ベスト(Save/BestScore.txt。1行に「ステージ番号 スコア」。無ければ0)
 	static int LoadBestScore(int stage);
 

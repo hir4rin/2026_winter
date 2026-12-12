@@ -77,10 +77,10 @@ enum class AsyncData : int
 	TrainingRoomColModel,//トレーニングルームの当たり判定
 	AreaWallEffect,
 	WallBreakEffect,
-	//デバッグ
-	DebugGhostDashEffect,//スキルエフェクト確認用(F5キーで再生)
-	DebugGhostDash3DEffect,//スキルエフェクト確認用(F6キーで再生)
-	DebugGleamLight1Effect,//地上弱スキル1〜3段目の確認用(F9キーで順に再生)//1〜3は連続した値にしておく
+	//スキル
+	DebugGhostDashEffect,//強スキル1
+	DebugGhostDash3DEffect,//強スキル2
+	DebugGleamLight1Effect,//地上弱スキル1〜3段目
 	DebugGleamLight2Effect,
 	DebugGleamLight3Effect,
 	GhostSkill3FallEffect,//スキル3の落下中の分身と残像//プレイヤーに追従させる
@@ -176,11 +176,22 @@ public:
 	/// </summary>
 	/// <note>同じステージなら何もしない。同期で読むので終わるまで戻らない</note>
 	void LoadStage(StageType type);
+	/// <summary>
+	/// LoadStage と同じものを読み始める(モデルは非同期、エフェクトは UpdateLoadStage で1つずつ同期)
+	/// </summary>
+	/// <note>同じステージなら何もしない(GetLoadStageRate は1)</note>
+	void BeginLoadStage(StageType type, bool isAsync = true);
+	/// <summary>
+	/// BeginLoadStage の読み込みを進める。終わったら true
+	/// </summary>
+	/// <param name="budgetMs">この呼び出しで使ってよい時間(ミリ秒)</param>
+	bool UpdateLoadStage(float budgetMs);
+	//ステージの読み込みの進み具合(0〜1)
+	float GetLoadStageRate() const;
 	int GetHandle(AsyncData key) { return m_asyncHandles[key]; }
 
-	//溜め中のエフェクトの案の切り替え(確認用)//0 は今の A(赤黒の瘴気)
+	//溜め中のエフェクトの種類//0 は A(赤黒の瘴気)
 	static constexpr int kChargeHoldTypeNum = 17;
-	void CycleChargeHoldType() { m_chargeHoldType = (m_chargeHoldType + 1) % kChargeHoldTypeNum; }
 	int GetChargeHoldType() const { return m_chargeHoldType; }
 	const char* GetChargeHoldName() const;
 	AsyncData GetChargeHoldEffectKey() const;
@@ -217,6 +228,8 @@ private:
 	std::vector<AsyncData> m_stageModels;
 	std::vector<AsyncData> m_stageEffects;
 	int m_loadedStage = -1;//読み込んであるステージ(StageType)。-1は無し
+	std::vector<std::pair<AsyncData, std::string>> m_pendingEffects;//これから読むエフェクト(UpdateLoadStage で1つずつ)
+	int m_loadTotal = 0;//BeginLoadStage で読むものの数(モデル＋エフェクト)
 
 	SoundManager m_soundManager;//サウンドマネージャー//GetSoundManager()経由でPlayBgm等を呼ぶ
 	CameraOption m_cameraOption;//ゲームを閉じるまで覚えておく

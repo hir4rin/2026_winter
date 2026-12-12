@@ -1,0 +1,123 @@
+0 sasakiPlayer parent=-2
+1 Paladin_J_Nordstrom.001 parent=0
+2 Paladin_J_Nordstrom_Helmet.001 parent=0
+3 Paladin_J_Nordstrom_Shield parent=0
+4 Paladin_J_Nordstrom_Sword parent=0
+5 Player parent=0
+6 mixamorig:Hips parent=5
+7 mixamorig:LeftUpLeg parent=6
+8 mixamorig:LeftLeg parent=7
+9 mixamorig:LeftFoot parent=8
+10 mixamorig:LeftToeBase parent=9
+11 mixamorig:LeftToe_End parent=10
+12 mixamorig:RightUpLeg parent=6
+13 mixamorig:RightLeg parent=12
+14 mixamorig:RightFoot parent=13
+15 mixamorig:RightToeBase parent=14
+16 mixamorig:RightToe_End parent=15
+17 mixamorig:Spine parent=6
+18 mixamorig:Spine1 parent=17
+19 mixamorig:Spine2 parent=18
+20 mixamorig:LeftShoulder parent=19
+21 mixamorig:LeftArm parent=20
+22 mixamorig:LeftForeArm parent=21
+23 mixamorig:LeftHand parent=22
+24 mixamorig:LeftHandIndex1 parent=23
+25 mixamorig:LeftHandIndex2 parent=24
+26 mixamorig:LeftHandIndex3 parent=25
+27 mixamorig:LeftHandIndex4 parent=26
+28 mixamorig:LeftHandMiddle1 parent=23
+29 mixamorig:LeftHandMiddle2 parent=28
+30 mixamorig:LeftHandMiddle3 parent=29
+31 mixamorig:LeftHandMiddle4 parent=30
+32 mixamorig:LeftHandPinky1 parent=23
+33 mixamorig:LeftHandPinky2 parent=32
+34 mixamorig:LeftHandPinky3 parent=33
+35 mixamorig:LeftHandPinky4 parent=34
+36 mixamorig:LeftHandRing1 parent=23
+37 mixamorig:LeftHandRing2 parent=36
+38 mixamorig:LeftHandRing3 parent=37
+39 mixamorig:LeftHandRing4 parent=38
+40 mixamorig:LeftHandThumb1 parent=23
+41 mixamorig:LeftHandThumb2 parent=40
+42 mixamorig:LeftHandThumb3 parent=41
+43 mixamorig:LeftHandThumb4 parent=42
+44 mixamorig:Shield_joint parent=22
+45 mixamorig:Neck parent=19
+46 mixamorig:Head parent=45
+47 mixamorig:HeadTop_End parent=46
+48 mixamorig:LeftEye parent=46
+49 mixamorig:RightEye parent=46
+50 mixamorig:RightShoulder parent=19
+51 mixamorig:RightArm parent=50
+52 mixamorig:RightForeArm parent=51
+53 mixamorig:RightHand parent=52
+54 mixamorig:RightHandIndex1 parent=53
+55 mixamorig:RightHandIndex2 parent=54
+56 mixamorig:RightHandIndex3 parent=55
+57 mixamorig:RightHandIndex4 parent=56
+58 mixamorig:RightHandMiddle1 parent=53
+59 mixamorig:RightHandMiddle2 parent=58
+60 mixamorig:RightHandMiddle3 parent=59
+61 mixamorig:RightHandMiddle4 parent=60
+62 mixamorig:RightHandPinky1 parent=53
+63 mixamorig:RightHandPinky2 parent=62
+64 mixamorig:RightHandPinky3 parent=63
+65 mixamorig:RightHandPinky4 parent=64
+66 mixamorig:RightHandRing1 parent=53
+67 mixamorig:RightHandRing2 parent=66
+68 mixamorig:RightHandRing3 parent=67
+69 mixamorig:RightHandRing4 parent=68
+70 mixamorig:RightHandThumb1 parent=53
+71 mixamorig:RightHandThumb2 parent=70
+72 mixamorig:RightHandThumb3 parent=71
+73 mixamorig:RightHandThumb4 parent=72
+74 mixamorig:Sword_joint parent=53
+eAtk=38
+anim 0 Execution_Target_01 50.0
+anim 1 Execution_Target_02 56.0
+anim 2 Execution_Target_03 46.0
+anim 3 Ninja_Chudan_Attack_FootPlantJumpSlash_Victim 65.0
+anim 4 Ninja_Chudan_Attack_RunSlashFinisher_Victim 110.0
+anim 5 Ninja_Chudan_Attack_StabBehind_Victim 85.0
+anim 6 Ninja_Chudan_Attack_StabChest_Victim 90.0
+anim 7 Ninja_fromAbove_Attack_StabDown_Victim 90.0
+anim 8 Ninja_fromAbove_Attack_StabDown_ForwardFacing_Victim 90.0
+anim 9 Ninja_Sneak_Attack_StabBehind_Victim 100.0
+anim 10 Die 78.0
+anim 11 Kirimomi 80.0
+anim 12 Idle 250.0
+anim 13 Hit 30.0
+anim 14 BackStep 49.0
+anim 15 Attack 70.0
+anim 16 Run 21.0
+anim 17 StrafeLeft 39.0
+anim 18 StrafeRight 39.0
+anim 19 Walk 31.0
+anim 20 Block_End 23.0
+anim 21 Block_Hit 25.0
+anim 22 Block_Hit_Break 30.0
+anim 23 Block_Loop 82.0
+anim 24 Block_Start 13.0
+anim 25 Hit_Combat_B 25.0
+anim 26 Hit_Combat_F 25.0
+anim 27 Hit_Combat_L 25.0
+anim 28 Hit_Combat_R 25.0
+anim 29 Hit_Combat_Death 89.0
+anim 30 Get_Up_Combat 65.0
+anim 31 Hit_Large_Combat_B 30.0
+anim 32 Hit_Large_Combat_F 30.0
+anim 33 Hit_Large_Combat_L 30.0
+anim 34 Hit_Large_Combat_R 30.0
+anim 35 Knock_Down_Start 30.0
+anim 36 Knock_Down_Loop 38.0
+anim 37 Knock_Down_End 44.0
+anim 38 Combo_Attack_04_01 50.0
+anim 39 Combo_Attack_Wave_05_02 46.0
+anim 40 Combo_Attack_Wave_05_04 50.0
+anim 41 Run_Combat_Loop_F_0_RM 20.0
+anim 42 Run_Combat_Loop_F_L_45_RM 20.0
+anim 43 Run_Combat_Loop_F_R_45_RM 20.0
+anim 44 Walk_Loop_F_0_RM 32.0
+anim 45 Enemy_Launch 40.0
+anim 46 Jump_Combat_Loop_0 10.0

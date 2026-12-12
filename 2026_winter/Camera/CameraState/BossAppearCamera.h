@@ -17,7 +17,6 @@ public:
 	Type GetCameraType()const override { return Type::BossAppearCamera; }
 	virtual BlendSetting GetBlendSetting()const override
 	{
-		//TODO: ここは自分で調整する
 		return BlendSetting{
 			.mode = BlendSetting::Mode::None,
 			.duration = 0.0f,

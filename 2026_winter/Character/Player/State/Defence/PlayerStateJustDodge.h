@@ -17,5 +17,6 @@ public:
     bool IsInvincible()const override { return true; }//ジャスト回避中はずっと無敵
 private:
     PlayerStateDodge::AvoidState m_avoidState;//直前の回避が前回避か後ろ回避か//アニメーションの切り替えに使う
+    float m_afterImageTimer = 0.0f;//次の残像までのフレーム
 };
 
