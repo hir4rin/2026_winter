@@ -36,7 +36,7 @@ void StageColorGrade::DrawBackground() const
 
 	const Preset& preset = m_type == Type::Red ? kRedPreset : kGrayPreset;
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * m_rate));
-	DrawBox(0, 0, Game::kScreenWidth, Game::kScreenHeight, GetColor(preset.backR, preset.backG, preset.backB), true);
+	DrawBox(0, 0, Game::GetScreenWidth(), Game::GetScreenHeight(), GetColor(preset.backR, preset.backG, preset.backB), true);
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }
 

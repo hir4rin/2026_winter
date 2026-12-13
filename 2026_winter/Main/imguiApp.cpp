@@ -3,6 +3,7 @@
 #include "imgui_internal.h"
 #include "backends/imgui_impl_win32.h"
 #include "backends/imgui_impl_dx11.h"
+#include "Main/Game.h"
 #include <d3d11.h>
 #include <cmath>
 #include <algorithm>
@@ -169,6 +170,12 @@ void imguiApp::NewFrame()
 
 	ImGui_ImplDX11_NewFrame();//描画側の1フレーム分の準備
 	ImGui_ImplWin32_NewFrame();//入力側の1フレーム分の準備(マウス座標などの更新)
+	//描く画面(1920x1080)とウィンドウの大きさが違うので、その比で拡大して描く(マウスはウィンドウの座標のまま)
+	ImGuiIO& io = ImGui::GetIO();
+	if (io.DisplaySize.x > 0.0f && io.DisplaySize.y > 0.0f)
+	{
+		io.DisplayFramebufferScale = ImVec2(Game::GetScreenWidth() / io.DisplaySize.x, Game::GetScreenHeight() / io.DisplaySize.y);
+	}
 	ImGui::NewFrame();//ImGui本体に「新しいフレームが始まった」と伝える
 	if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) KeepWindowsInsideGame();
 }

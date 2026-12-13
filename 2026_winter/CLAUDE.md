@@ -3666,3 +3666,61 @@
 - (追記)チャプター1(チュートリアル)の最後の長い壁キックの縦穴に、薄い床のような板が浮いていたので消した。縦穴の 6m ごとの明かり(`StageLight`)が明かりの 4m 下に「床の光のたまり(Pool)」を作っていたもの(5枚、y 2〜26m)。
   - シーンから消して書き出し直した(`TutorialStageTool.RemoveShaftPoolsAndExport`。見えない面も調べ直した)。`BuildLongShaft` でも作った直後に Pool を消すようにしたので、作り直しても出ない。明かり・電球はそのまま。
   - 書き出した `TutorialStage.mv1` を縦穴の中から撮って、前の版にあった板が消えたのを確認した。ゲームを動かしての確認はまだ。
+
+### 2026-12-13 コンボトライアル(ポーズから開く・見るだけ)
+- スト6のコンボの一覧のように、左にコンボ名とその下のコマンド(ボタンの画像を ▸ でつなぐ)、右にそのコンボの動画をくり返し流す。**成功の判定・ゲーム中の HUD は無い**(最初に作った判定・HUD はユーザーの希望で消した)。
+- ポーズの「操作指南」の下に「コンボトライアル」(`PauseScene` の `MenuItem::ComboTrial`)。`Scene/ComboTrialScene` を上に積む。↑↓ で選ぶ、B で戻る。
+- コンボの一覧は `ComboTrialScene.cpp` のコンストラクタに直接書いてある(名前・ボタン・動画・説明)。今は 切り上げ1(X Y)/ 切り上げ2(X X Y)/ 切り上げ3(X X X Y)/ 弱4(X×4)/ 強3(Y×3)/ 空中弱5(X Y のあと X×5)/ 切り下し攻撃(A X。空中弱5を単体で出す)/ 空中強(A Y)。8項目が枠に収まるように、`ComboTrialUI` で項目の間隔を詰めている(`MenuUI` の `ItemPitch` / `ItemHeight` を virtual にした)。コマンドのボタンは X・Y・A の画像がある。
+- 空中の X は、近くに宙に浮いた敵がいないと空中弱1ではなく空中弱5(急降下)になる(`PlayerStateAttack` の `SearchNearbyAirEnemy`)。なので空中弱5の動画は切り上げ1で打ち上げてから撮り、切り下し攻撃は敵が地上にいるままジャンプして X で撮った。切り上げは上がりきると AirStay に移るので、そこで X を押す。
+- `UI/Menu/ComboTrialUI`(`PauseUI` 継承)。項目を2段の高さにするため、`MenuUI` の `DrawItemText` を virtual にして `IsTallItems()`(標準は札があるとき)を足した。
+- 動画は `data/Tutorial/combo_rise1〜3.mp4`・`combo_weak4.mp4`・`combo_heavy3.mp4`・`combo_airweak5.mp4`・`combo_downslash.mp4`・`combo_airheavy.mp4`(640x360・30fps・音なし)。トレーニングルームで一時コード(コンボの番号の変化を見ながら `Input::StartRecord` で X・Y を入れ、毎フレーム JPEG で保存 → ffmpeg)で撮った。撮るときだけ敵の欠損を切った(`TrainingManager::Settings::partBreak = 2`)。一時コードは消した。
+- Debug・Release(x64)のビルドは通った。一時コードで画面を撮って、一覧・コマンド・動画が出ることは確認した。**ポーズから実際に開いて操作する確認はまだ**。
+
+### 2026-12-13 ポーズから開いた画面を閉じる・戻るときの演出
+- 前は、ポーズから開いた画面(カメラ設定・操作指南・コンボトライアル)で B を押すとその場で消え、ポーズのメニューも一瞬で全部出ていた。開くたびに後ろの暗い幕も薄い所から出直していた。
+- `PauseUI` に足したもの: `StartClose()` / `IsClosing()` / `IsCloseEnd()`(閉じる演出 8F。パネルが来た方へ引っ込みながら消える。`ApplyOpen` の中で開く演出に重ねる)、`RestartOpen()`(開く演出をやり直す)、`SetShadeFull()`(暗い幕を最初から濃く描く)、`DrawShadeOnly()`。
+- 子の画面(`CameraOptionScene` / `BattleGuideScene` / `ComboTrialScene`): コンストラクタで `SetShadeFull(true)`。B(カメラ設定は「戻る」の決定演出の後も)で `StartClose()`、`Update` で閉じ終わったら `PopScene`。
+- ポーズ(と操作指南 → チュートリアルから戻ったとき): `NormalUpdate` で `m_isChildOpen` が立っていたら `RestartOpen()`(ポーズは幕も濃いまま)。子が Pop されたフレームの Draw は、まだ `m_isChildOpen` が立っているので、`SceneController::IsTopScene(this)`(足した)で自分が一番上なら幕だけ描く(1フレーム明るくならないように)。
+- トレーニングの設定メニュー(`TrainingMenuScene`、ポーズを通らずゲームに戻る)は変えていない。
+- 一時コードでトレーニングルームでポーズ → コンボトライアル → B を自動の入力で流して毎フレーム撮り、引っ込んで消える → 幕だけ → ポーズが滑って出る、の流れと背景が明るくならないことを確認した。カメラ設定・操作指南・チュートリアルから戻るところは画面では見ていない。Debug・Release(x64)のビルドは通った。
+
+### 2026-12-13 ポーズ・トレーニングの設定メニューを閉じるときの演出
+- 前は B / Start でその場で消えていた。今はパネルが引っ込み、後ろの暗い幕も一緒に消えて(8F)からゲームに戻る。
+- `PauseUI::StartClose(bool isShadeOut)`: true なら `DrawShade` の濃さも閉じる演出に合わせて0へ(`m_isShadeOut`)。ポーズから開いた子の画面は今まで通り false(幕は残す)。
+- `PauseScene`: B / Start は `m_decideItem = ReturnGame` で `FadeOutUpdate` へ。`FadeOutUpdate` は決定の演出(14F)の後、ステージセレクト以外は `StartClose(true)` → 閉じ終わったら `Decide`。ゲームに戻る音(PauseClose)は閉じ始めに鳴らす(`Decide` からは外した)。フォトモード・ステージ編集も同じく閉じてから。
+- `TrainingMenuScene`: 変更なしで閉じる・決定(トレーニング終了以外)は `StartCloseToGame()` → `CloseUpdate` で閉じ終わったら `PopScene`。設定を変えて閉じたとき(暗くして作り直す)は、メニューが引っ込みながら暗くなる(`ResetDraw` で UI も描く)。
+- 一時コードでトレーニングルームで Start → B、= → B を自動の入力で流して毎フレーム撮り、どちらもパネルと幕が消えてから戻ることを確認した。設定を変えて閉じる・フォトモードへの決定は画面では見ていない。Debug・Release(x64)のビルドは通った。
+
+
+### 2026-12-13 ゲームのアイコン(exe)
+- タイトルロゴそのまま(案 L1。案は `../tools/IconMock/icon_mock.html`)を `icon.ico`(256・128・64・48・32・24・16px、中身は PNG)にして exe に入れた。作り直しは `../tools/IconMock/MakeIco.ps1`(既定で L1 をここの `icon.ico` に書く)。
+- 入れ方は 2025_winter と同じ: `Resource.rc`(`IDI_ICON1 ICON "icon.ico"`)・`resource.h`(`IDI_ICON1` = 101)・`icon.ico` を vcxproj/filters に登録、`Application::Init` の `DxLib_Init` の前で `SetWindowIconID(IDI_ICON1)`。
+- Debug・Release(x64)のビルドは通った。exe から取り出したアイコンが元の画像と同じなのは確認した。**起動したときのウィンドウ・タスクバーのアイコンはまだ見ていない**。
+
+### 2026-12-13 フルスクリーン(枠なしのウィンドウをモニターいっぱいに)
+- 本物のフルスクリーン(`ChangeWindowMode(FALSE)`)はデバイスの作り直しで画像・MakeScreen・Effekseer が消えるおそれがある(`SetUseGraphBaseDataBackup(FALSE)` なので戻らない)ので使わない。ウィンドウモードのまま枠を消して大きさを変える。描くのはいつも 1280x720 で、DxLib がウィンドウの大きさに引き伸ばす。
+- `Application::SetFullScreen(bool)` / `IsFullScreen()`。フルスクリーン: 今の位置を `m_windowPosX/Y` に覚える → `MonitorFromWindow` + `GetMonitorInfo` でウィンドウがいるモニターの範囲 → `SetWindowStyleMode(2)` → `SetWindowSize` → `SetWindowPosition`。戻す: `SetWindowStyleMode(0)` → 1280x720 → 覚えた位置。
+  - **`SetWindowSize` はウィンドウをメインのモニターの真ん中に寄せ直す**ので、位置は大きさの後で決める(先に決めると左のモニターでも右のモニターの真ん中に出た)。
+- ポーズの3番目に「ウィンドウモード」(`PauseScene::MenuItem::WindowMode`)。A でその場で切り替える(ポーズは閉じない)。今の状態は説明文に出す(名前に入れると枠からはみ出した)。起動はいつもウィンドウで、設定は保存しない。
+- 確認: 一時コードで左のモニターに置いて切り替え、ウィンドウが左のモニター(-1920,121 / 1920x1080)とぴったり同じになり、戻すと元の位置・1280x720 になること、フルスクリーンでポーズの項目が枠に収まることを撮って確かめた(一時コードは消した)。Debug・Release のビルドは通った。**ポーズで実際に A を押しての切り替え・ImGui(F2)のマウスの位置・Windows の表示スケールが100%でないPCはまだ見ていない**。
+
+### 2026-12-13 描く解像度を 1920x1080 にした(フルスクリーンでぼやける件)
+- 1280x720 で描いて DxLib がモニター(1920x1080)へ 1.5 倍に引き伸ばしていたので、文字のふちがにじんでいた(拡大して確認)。
+- `Game::kRenderWidth/kRenderHeight`(1920x1080)を足し、`Application::Init` で `SetGraphMode(1920, 1080)` ＋ `Game::SetScreenSize(1920, 1080)` ＋ `SetWindowSize(1280, 720)`。ウィンドウでは DxLib が 1280x720 に縮めて見せる。**解像度は起動時の1回だけ**(途中で `SetGraphMode` するとデバイスの作り直しになる)。
+  - 設計解像度(`kScreenWidth/kScreenHeight` = 1280x720)はそのまま。UI は今まで通り設計の座標で書いて `Game::ScaleX/ScaleY/GetScale` で描く(`GetScale()` が 1.5 になった)。**画面いっぱいに描くときは `Game::GetScreenWidth/Height`、設計の座標なら `kScreenWidth` に `ScaleX` を通す**。
+  - 1280 のまま塗っていた3か所(`StageColorGrade`・`SceneMain`・`TrainingMenuScene` の `DrawBox`)を `GetScreenWidth/Height` にした。
+  - ImGui: 描く画面とウィンドウの大きさが違うので、`imguiApp::NewFrame` で `io.DisplayFramebufferScale` = 描く画面 ÷ ウィンドウ。ウィンドウでは前と同じ大きさ、フルスクリーンでは等倍(画面に対して小さめ)。マウスはどちらでも合う。
+- 確認: 一時コードでタイトル・ステージセレクト・ローディング・リザルト・ゲームオーバー・ステージ1とトレーニングの HUD・ポーズ・カメラ設定・操作指南・コンボトライアル・チュートリアルを、変える前と後で撮って並べた。配置のずれは無し、文字がくっきりした。ウィンドウは 1280x720、フルスクリーンは 1920x1080 になるのも見た。Debug・Release のビルドは通った。
+- 必殺技ゲージの輪など、前もって 1280 用に縮めた画像(`tools/HudGen/ShrinkUltParts.ps1`)は 1.5 倍に拡大されるので少し甘い。気になったら縮める倍率を 1.5 倍にして作り直す。戦闘中のエフェクト・血殺・暗殺の UI はまだ見ていない。
+
+### 2026-12-13 ポーズにサウンド設定(BGM・SE の音量)
+- ポーズの「カメラ設定」の下に「サウンド設定」。`Scene/SoundOptionScene.h/.cpp`(CameraOptionScene と同じ作り。見た目は TrainingMenuUI)。項目は BGM / SE / 戻る、←→で 0〜10(7 が標準)、すぐ反映。ゲームを閉じるまで覚えておく(保存はしない。カメラ設定と同じ)。
+- `SoundManager`: `SetBgmLevel / SetSELevel / GetBgmLevel / GetSELevel`(`kVolumeLevelMax` 10・`kVolumeLevelDefault` 7)。マスター音量 = 今までの初期値 × 段階 ÷ 7(10 で約1.43倍、255 で止める)。前の `SetBgmVolume / SetSEVolume / GetBgmVolume / GetSEVolume` は消した(どこからも使われていなかった)。
+- **SE の音量を鳴らすときに計算するようにした**: 前は Init で「マスター音量 × 倍率」を `m_seVolumes` に入れていたので、マスター音量を変えても SE は変わらなかった。今は `m_seRates`(倍率)を持ち、`CalcSeVolume` で計算(PlaySE / PlaySELoop / FadeOutSE)。鳴っている SE(足音のループなど)も段階を変えた瞬間に直す。
+- SE を変えると `ValueChange` が新しい大きさで鳴る(先に段階を変えてから `StartValueChange`)。
+- Debug・Release のビルドは通った。Release を起動して落ちないことだけ確かめた。**ポーズで実際に開いて音量を変える確認はまだ**。
+- (追記)サウンド設定のバーを長くした: TrainingMenuUI のバーは値の枠(`SetValueSlot`)の幅で描くので、`SoundOptionScene` の枠を全角の空白6個分(`kBarSlot`)にした。これ以上広げると「＜」が「BGM」にかかる。説明は「〜。7 が標準。」だけにした(「0 で消える」を入れると「。」だけが次の行に落ちた)。
+- (追記)**ポーズの「ウィンドウモード」を「ウィンドウ」にして、←→ で フル / 1280 を選ぶ形にした**(A での切り替えはやめた。A では何もしない)。押した瞬間だけ切り替えて `ValueChange` を鳴らす。
+  - `PauseUI::SetItemValues(項目ごとの文字)` / `StartItemValueChange(dir)`: 項目の右に値を出し、選んでいる間は＜＞(TrainingMenuUI と同じ見た目・揺れ・入る動き)。空の項目は出さない。`DrawListPanel` の後に `DrawItemValues`。
+  - 項目名が長いと値と重なるので、名前は「ウィンドウ」、値は「1280」(「ウィンドウサイズ」＋「1280×720」は重なった)。
+- 一時コードでポーズ(ウィンドウを選んだところ)とサウンド設定を撮って、重なりが無いのを確かめた(一時コードは消した)。Debug・Release のビルドは通った。**実際に ←→ でフルスクリーンに切り替える操作はまだ試していない**(切り替えの処理は前の `Application::SetFullScreen` のまま)。

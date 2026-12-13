@@ -58,6 +58,11 @@ public:
 	void PopScene();
 
 	/// <summary>
+	/// 一番上に積まれているシーンか
+	/// </summary>
+	bool IsTopScene(const Scene* scene) const;
+
+	/// <summary>
 	/// 内部に持ってるシーンのUpdateを呼び出す
 	/// </summary>
 	void Update();

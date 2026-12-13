@@ -386,7 +386,7 @@ bool MenuUI::HasItemLabels() const
 
 float MenuUI::ItemPitch() const
 {
-	if (HasItemLabels())
+	if (IsTallItems())
 	{
 		return kItemPitchLabeled;
 	}
@@ -395,7 +395,7 @@ float MenuUI::ItemPitch() const
 
 float MenuUI::ItemHeight() const
 {
-	if (HasItemLabels())
+	if (IsTallItems())
 	{
 		return kItemHeightLabeled;
 	}

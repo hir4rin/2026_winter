@@ -7,6 +7,9 @@ namespace Game
 	constexpr int kScreenWidth = 1280;
 	constexpr int kScreenHeight = 720;
 	constexpr int kColorBitNum = 32;
+	//実際に描く解像度(フルスクリーンでぼやけないように大きく描く。ウィンドウでは設計解像度に縮めて見せる)
+	constexpr int kRenderWidth = 1920;
+	constexpr int kRenderHeight = 1080;
 
 	//現在の実解像度を取得する(ウィンドウ/フルスクリーンの切り替えで変わる)
 	int GetScreenWidth();

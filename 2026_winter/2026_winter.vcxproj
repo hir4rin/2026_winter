@@ -327,7 +327,10 @@
     <ClCompile Include="imgui\backends\imgui_impl_dx11.cpp" />
     <ClCompile Include="Scene\PauseScene.cpp" />
     <ClCompile Include="Scene\CameraOptionScene.cpp" />
+    <ClCompile Include="Scene\SoundOptionScene.cpp" />
     <ClCompile Include="Scene\BattleGuideScene.cpp" />
+    <ClCompile Include="Scene\ComboTrialScene.cpp" />
+    <ClCompile Include="UI\Menu\ComboTrialUI.cpp" />
     <ClCompile Include="Camera\CameraOption.cpp" />
     <ClCompile Include="Scene\TrainingMenuScene.cpp" />
     <ClCompile Include="Battle\TrainingManager.cpp" />
@@ -573,7 +576,10 @@
     <ClInclude Include="imgui\backends\imgui_impl_dx11.h" />
     <ClInclude Include="Scene\PauseScene.h" />
     <ClInclude Include="Scene\CameraOptionScene.h" />
+    <ClInclude Include="Scene\SoundOptionScene.h" />
     <ClInclude Include="Scene\BattleGuideScene.h" />
+    <ClInclude Include="Scene\ComboTrialScene.h" />
+    <ClInclude Include="UI\Menu\ComboTrialUI.h" />
     <ClInclude Include="Camera\CameraOption.h" />
     <ClInclude Include="Scene\TrainingMenuScene.h" />
     <ClInclude Include="Battle\TrainingManager.h" />
@@ -633,6 +639,13 @@
     <ClInclude Include="UI\Menu\TutorialUI.h" />
     <ClInclude Include="UI\Menu\ResultUI.h" />
     <ClInclude Include="UI\UIFont.h" />
+    <ClInclude Include="resource.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Resource.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="icon.ico" />
   </ItemGroup>
   <ItemGroup>
     <!-- 実行時にD3DCompileFromFileでコンパイルするので、ビルドではコンパイルしない(Noneにしておく) -->

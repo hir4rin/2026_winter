@@ -52,11 +52,13 @@ protected:
 	//選択帯のY(前の項目から滑ってくる)
 	float SelectBarY() const;
 	//項目の札と名前を描く(枠からはみ出す分は切る)
-	void DrawItemText(int index, float x, float y, unsigned int color, unsigned int labelColor);
+	virtual void DrawItemText(int index, float x, float y, unsigned int color, unsigned int labelColor);
 	//札がある項目があるか(あれば項目を2段にする)
 	bool HasItemLabels() const;
-	float ItemPitch() const;
-	float ItemHeight() const;
+	//項目を2段の高さにするか(標準は札があるとき)
+	virtual bool IsTallItems() const { return HasItemLabels(); }
+	virtual float ItemPitch() const;
+	virtual float ItemHeight() const;
 	//「詳細」のような見出しと右へ伸びる線
 	void DrawHeaderLine(float x1, float y, float x2, const std::string& label);
 	//線が左から右へ薄くなる横線

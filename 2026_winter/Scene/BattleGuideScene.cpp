@@ -38,6 +38,7 @@ BattleGuideScene::BattleGuideScene(SceneController& controller, const PauseUI::R
 	assert(!m_guides.empty() && "BattleGuide.csvに出せる項目がありません");
 
 	m_ui.Init();
+	m_ui.SetShadeFull(true);//ポーズの幕の続き
 	m_ui.SetTitle("操作指南");
 	m_ui.SetListHeader("ガイド");
 	m_ui.SetItems(names);
@@ -78,6 +79,15 @@ void BattleGuideScene::ApplyCursor()
 void BattleGuideScene::Update()
 {
 	m_ui.Update();
+	//閉じる演出が終わったらポーズに戻る
+	if (m_ui.IsClosing())
+	{
+		if (m_ui.IsCloseEnd())
+		{
+			m_controller.PopScene();
+		}
+		return;
+	}
 	(this->*m_updateFunc)();
 }
 
@@ -90,7 +100,12 @@ void BattleGuideScene::NormalUpdate()
 	//下のシーンはUpdateされないので、ここで入力を更新する
 	auto& input = Input::GetInstance();
 	input.Update();
-	m_isChildOpen = false;//ここが呼ばれたらチュートリアルは閉じている
+	//ここが呼ばれたらチュートリアルは閉じている。開く演出をやり直す
+	if (m_isChildOpen)
+	{
+		m_isChildOpen = false;
+		m_ui.RestartOpen();
+	}
 
 	//↑↓は長押しで進む。端で回るのは押した瞬間だけ
 	const int itemNum = static_cast<int>(m_guides.size());
@@ -118,8 +133,7 @@ void BattleGuideScene::NormalUpdate()
 	if (input.IsTriggered("B"))
 	{
 		System::GetInstance().GetSoundManager().PlaySE("Cancel");
-		//このシーンは破棄されるので、呼んだ後は何もしない
-		m_controller.PopScene();
+		m_ui.StartClose();
 		return;
 	}
 }
@@ -140,7 +154,15 @@ void BattleGuideScene::FadeInDraw()
 void BattleGuideScene::NormalDraw()
 {
 	//チュートリアルは後ろの画面を写して敷くので、その間はゲームの画面だけにする
-	if (m_isChildOpen)return;
+	if (m_isChildOpen)
+	{
+		//チュートリアルが閉じたフレームは、開き直す前に幕だけ描く
+		if (m_controller.IsTopScene(this))
+		{
+			m_ui.DrawShadeOnly();
+		}
+		return;
+	}
 	m_ui.Draw();
 }
 

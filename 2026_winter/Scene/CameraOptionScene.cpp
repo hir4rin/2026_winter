@@ -33,6 +33,7 @@ CameraOptionScene::CameraOptionScene(SceneController& controller) :Scene(control
 	m_drawFunc = static_cast<DrawFunc_t>(&CameraOptionScene::NormalDraw);
 
 	m_ui.Init();
+	m_ui.SetShadeFull(true);//ポーズの幕の続き
 	m_ui.SetTitle("カメラ設定");
 	m_ui.SetListHeader("設定");
 	m_ui.SetItems(std::vector<std::string>(std::begin(kItemNames), std::end(kItemNames)));
@@ -116,6 +117,15 @@ void CameraOptionScene::ApplyToUI()
 void CameraOptionScene::Update()
 {
 	m_ui.Update();
+	//閉じる演出が終わったらポーズに戻る
+	if (m_ui.IsClosing())
+	{
+		if (m_ui.IsCloseEnd())
+		{
+			m_controller.PopScene();
+		}
+		return;
+	}
 	(this->*m_updateFunc)();
 }
 
@@ -169,7 +179,7 @@ void CameraOptionScene::NormalUpdate()
 	if (input.IsTriggered("Start") || input.IsTriggered("B"))
 	{
 		System::GetInstance().GetSoundManager().PlaySE("Cancel");
-		m_controller.PopScene();
+		m_ui.StartClose();
 		return;
 	}
 }
@@ -180,7 +190,7 @@ void CameraOptionScene::FadeOutUpdate()
 	m_decideFrame++;
 	if (m_decideFrame >= kDecideWaitFrame)
 	{
-		m_controller.PopScene();
+		m_ui.StartClose();
 	}
 }
 

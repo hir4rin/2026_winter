@@ -29,7 +29,10 @@ private:
 	{
 		ReturnGame,//ゲームに戻る
 		CameraOption,//カメラ設定
+		SoundOption,//サウンド設定(BGM・SEの音量)
+		WindowMode,//ウィンドウサイズ(フル・1280x720)
 		BattleGuide,//操作指南(今までのチュートリアル)
+		ComboTrial,//コンボトライアル
 		PhotoMode,//フォトモード(カメラデバッグ)
 		StageEdit,//ステージ編集(壁ゾーン)
 		StageSelect,//ステージセレクトへ戻る

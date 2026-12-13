@@ -232,11 +232,28 @@ void TrainingMenuScene::Close()
 	if (m_training && !(m_settings == m_training->GetSettings()))
 	{
 		m_resetFrame = 0;
+		m_ui.StartClose(true);
 		m_updateFunc = static_cast<UpdateFunc_t>(&TrainingMenuScene::ResetUpdate);
 		m_drawFunc = static_cast<DrawFunc_t>(&TrainingMenuScene::ResetDraw);
 		return;
 	}
-	m_controller.PopScene();
+	StartCloseToGame();
+}
+
+void TrainingMenuScene::StartCloseToGame()
+{
+	m_ui.StartClose(true);
+	m_updateFunc = static_cast<UpdateFunc_t>(&TrainingMenuScene::CloseUpdate);
+	m_drawFunc = static_cast<DrawFunc_t>(&TrainingMenuScene::FadeOutDraw);
+}
+
+void TrainingMenuScene::CloseUpdate()
+{
+	//閉じる演出が終わったらゲームに戻る
+	if (m_ui.IsCloseEnd())
+	{
+		m_controller.PopScene();
+	}
 }
 
 void TrainingMenuScene::ResetUpdate()
@@ -252,10 +269,11 @@ void TrainingMenuScene::ResetUpdate()
 
 void TrainingMenuScene::ResetDraw()
 {
-	//メニューは消して、止まったゲームの画面を暗くしていく
+	//メニューは引っ込めながら、止まったゲームの画面を暗くしていく
+	m_ui.Draw();
 	const float rate = static_cast<float>(m_resetFrame) / static_cast<float>(kResetFadeFrame);
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, static_cast<int>(255 * rate));
-	DrawBox(0, 0, Game::kScreenWidth, Game::kScreenHeight, 0x000000, true);
+	DrawBox(0, 0, Game::GetScreenWidth(), Game::GetScreenHeight(), 0x000000, true);
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }
 
@@ -270,7 +288,7 @@ void TrainingMenuScene::Decide(MenuItem item)
 	default:
 		break;
 	}
-	m_controller.PopScene();
+	StartCloseToGame();
 }
 
 void TrainingMenuScene::FadeOutUpdate()

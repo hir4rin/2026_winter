@@ -1,6 +1,7 @@
 ﻿#include "SoundManager.h"
 #include "DxLib.h"
 #include <cassert>
+#include <algorithm>
 
 
 namespace
@@ -167,7 +168,7 @@ void SoundManager::Init()
 	{
 		const std::string path = std::string("data/Sound/SE/Player/") + se.file;
 		m_sounds[se.name] = LoadSoundMem(path.c_str(), kSEBufferNum);//無ければ-1(鳴らさないだけ)
-		m_seVolumes[se.name] = static_cast<int>(m_masterVolume2 * se.rate);
+		m_seRates[se.name] = se.rate;
 	}
 
 	//SEの読み込み(UI)。tools/SePrep/PrepUiSe.sh で作る
@@ -195,16 +196,16 @@ void SoundManager::Init()
 	{
 		const std::string path = std::string("data/Sound/SE/UI/") + se.file;
 		m_sounds[se.name] = LoadSoundMem(path.c_str(), kSEBufferNum);//無ければ-1(鳴らさないだけ)
-		m_seVolumes[se.name] = static_cast<int>(m_masterVolume2 * se.rate);
+		m_seRates[se.name] = se.rate;
 	}
 	//焚き火・風は長いので1つだけ
 	m_sounds["TitleFire"] = LoadSoundMem("data/Sound/SE/UI/TitleFire.wav", 1);
-	m_seVolumes["TitleFire"] = static_cast<int>(m_masterVolume2 * kTitleFireSEVolumeRate);
+	m_seRates["TitleFire"] = kTitleFireSEVolumeRate;
 	m_sounds["TitleWind"] = LoadSoundMem("data/Sound/SE/UI/TitleWind.wav", 1);
-	m_seVolumes["TitleWind"] = static_cast<int>(m_masterVolume2 * kTitleWindSEVolumeRate);
+	m_seRates["TitleWind"] = kTitleWindSEVolumeRate;
 	//登場・エンディングの風(タイトルと同じ音。タイトルの止める処理とぶつからないように別に読む)
 	m_sounds["FallWind"] = LoadSoundMem("data/Sound/SE/UI/TitleWind.wav", 1);
-	m_seVolumes["FallWind"] = static_cast<int>(m_masterVolume2 * kFallWindSEVolumeRate);
+	m_seRates["FallWind"] = kFallWindSEVolumeRate;
 
 	//SEの読み込み(システム)
 	m_sounds["CameraSyatterSE"] = LoadSoundMem("data/Sound/SE/System/CameraSyatterSE.mp3");
@@ -224,17 +225,17 @@ void SoundManager::Init()
 	m_sounds["BossLastVoice"] = LoadSoundMem("data/Sound/SE/BossEnemy/BossLastVoice.mp3");
 
 	//音量の設定
-	m_seVolumes["CameraSyatterSE"] = m_masterVolume2 * kCameraSyatterSEVolumeRate;
-	m_seVolumes["MascotHitSE"] = m_masterVolume2 * kMascotHitSEVolumeRate;
-	m_seVolumes["AwayMascotSE"] = m_masterVolume2 * kAwayMascotSEVolumeRate;
-	m_seVolumes["WallBreakSE"] = m_masterVolume2 * kWallBreakSEVolumeRate;
-	m_seVolumes["GameClearSE"] = m_masterVolume2 * kGameClearSEVolumeRate;
-	m_seVolumes["ZakoVoice1"] = m_masterVolume2 * kZakoVoice1VolumeRate;
-	m_seVolumes["ZakoVoice2"] = m_masterVolume2 * kZakoVoice2VolumeRate;
-	m_seVolumes["BossHadouVoice"] = m_masterVolume2 * kBossHadouVoiceVolumeRate;
-	m_seVolumes["BossFireToarchVoice"] = m_masterVolume2 * kBossFireToarchVoiceVolumeRate;
-	m_seVolumes["BossSummonVoice"] = m_masterVolume2 * kBossSummonVoiceVolumeRate;
-	m_seVolumes["BossLastVoice"] = m_masterVolume2 * kBossLastVoiceVolumeRate;
+	m_seRates["CameraSyatterSE"] = kCameraSyatterSEVolumeRate;
+	m_seRates["MascotHitSE"] = kMascotHitSEVolumeRate;
+	m_seRates["AwayMascotSE"] = kAwayMascotSEVolumeRate;
+	m_seRates["WallBreakSE"] = kWallBreakSEVolumeRate;
+	m_seRates["GameClearSE"] = kGameClearSEVolumeRate;
+	m_seRates["ZakoVoice1"] = kZakoVoice1VolumeRate;
+	m_seRates["ZakoVoice2"] = kZakoVoice2VolumeRate;
+	m_seRates["BossHadouVoice"] = kBossHadouVoiceVolumeRate;
+	m_seRates["BossFireToarchVoice"] = kBossFireToarchVoiceVolumeRate;
+	m_seRates["BossSummonVoice"] = kBossSummonVoiceVolumeRate;
+	m_seRates["BossLastVoice"] = kBossLastVoiceVolumeRate;
 
 	//SEのリスト
 	const std::vector<std::string> seNames = {
@@ -254,7 +255,7 @@ void SoundManager::Init()
 	//SEの音量設定
 	for (const auto& key : seNames)
 	{
-		ChangeVolumeSoundMem(m_seVolumes[key], m_sounds[key]);
+		ChangeVolumeSoundMem(CalcSeVolume(key), m_sounds[key]);
 	}
 }
 
@@ -264,7 +265,7 @@ void SoundManager::PlaySE(const std::string& name)
     if (it == m_sounds.end() || it->second < 0) return;
 
     //バッファが複数あるので、鳴っている途中でも重ねて鳴る
-    ChangeVolumeSoundMem(ApplyMute(m_seVolumes[name]), it->second);
+    ChangeVolumeSoundMem(ApplyMute(CalcSeVolume(name)), it->second);
     PlaySoundMem(it->second, DX_PLAYTYPE_BACK);
 
 
@@ -321,7 +322,7 @@ void SoundManager::PlaySELoop(const std::string& name)
 	if (it == m_sounds.end() || it->second < 0) return;
 	//すでに再生中なら、再生しない
 	if (CheckSoundMem(it->second) == 1)return;
-	ChangeVolumeSoundMem(ApplyMute(m_seVolumes[name]), it->second);
+	ChangeVolumeSoundMem(ApplyMute(CalcSeVolume(name)), it->second);
 	PlaySoundMem(it->second, DX_PLAYTYPE_LOOP);
 }
 
@@ -368,7 +369,7 @@ void SoundManager::FadeOutSE(const std::string& name, int frames)
 
 	SeFade fade;
 	fade.handle = handle;
-	fade.startVolume = m_seVolumes[name];//現在設定されている音量から下げていく
+	fade.startVolume = ApplyMute(CalcSeVolume(name));//現在設定されている音量から下げていく
 	fade.elapsedFrame = 0;
 	fade.totalFrame = frames > 0 ? frames : 1;
 	m_seFades.push_back(fade);
@@ -395,17 +396,29 @@ void SoundManager::Update()
 	}
 }
 
-void SoundManager::SetBgmVolume(int volume)
+void SoundManager::SetBgmLevel(int level)
 {
-    m_masterVolume = volume;
+    m_bgmLevel = std::clamp(level, 0, kVolumeLevelMax);
+    m_masterVolume = CalcMasterVolume(kDefaultBgmVolume, m_bgmLevel);
     if (m_currentBgm != -1) ChangeVolumeSoundMem(ApplyMute(CalcBgmVolume(m_currentBgmName)), m_currentBgm);
 }
 
-void SoundManager::SetSEVolume(int volume)
+void SoundManager::SetSELevel(int level)
 {
-    m_masterVolume2 = volume;
-    //SEを流す
-    PlaySE("cursor");
+    m_seLevel = std::clamp(level, 0, kVolumeLevelMax);
+    m_masterVolume2 = CalcMasterVolume(kDefaultSEVolume, m_seLevel);
+    //鳴っているSE(ループの足音など)にもすぐ反映
+    for (const auto& [name, rate] : m_seRates)
+    {
+        const int handle = m_sounds[name];
+        if (handle < 0 || CheckSoundMem(handle) != 1) continue;
+        ChangeVolumeSoundMem(ApplyMute(CalcSeVolume(name)), handle);
+    }
+}
+
+int SoundManager::CalcMasterVolume(int defaultVolume, int level)
+{
+    return defaultVolume * level / kVolumeLevelDefault;
 }
 
 void SoundManager::ToggleMute()
@@ -424,5 +437,16 @@ int SoundManager::CalcBgmVolume(const std::string& name) const
 {
 	auto it = m_bgmRates.find(name);
 	const float rate = it != m_bgmRates.end() ? it->second : 1.0f;
-	return static_cast<int>(m_masterVolume * rate);
+	return (std::min)(static_cast<int>(m_masterVolume * rate), kVolumeMax);
+}
+
+int SoundManager::CalcSeVolume(const std::string& name) const
+{
+	auto it = m_seRates.find(name);
+	float rate = 1.0f;
+	if (it != m_seRates.end())
+	{
+		rate = it->second;
+	}
+	return (std::min)(static_cast<int>(m_masterVolume2 * rate), kVolumeMax);
 }

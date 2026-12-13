@@ -12,6 +12,7 @@
 #include "Render/CharacterLook.h"
 #include "DataLoader/DataManager.h"
 #include "Render/Mv1LikeUnity.h"
+#include "resource.h"
 #include <d3d11.h>
 #include <dxgi.h>
 #include <dwmapi.h>
@@ -48,9 +49,13 @@ bool Application::Init()
 	ChangeWindowMode(true);
 	//タイトル変更
 	SetMainWindowText("-忍-");
+	//アイコンの変更
+	SetWindowIconID(IDI_ICON1);
 
-	//画面のサイズ変更
-	SetGraphMode(Game::kScreenWidth, Game::kScreenHeight, Game::kColorBitNum);
+	//描く解像度は大きく、ウィンドウは設計解像度の大きさ(DxLibが縮めて見せる)
+	SetGraphMode(Game::kRenderWidth, Game::kRenderHeight, Game::kColorBitNum);
+	Game::SetScreenSize(Game::kRenderWidth, Game::kRenderHeight);
+	SetWindowSize(Game::kScreenWidth, Game::kScreenHeight);
 	//DirectInputのジョイパッド列挙で約20秒止まるため、DirectInputを使わない(XInputのコントローラーは使える)
 	SetUseDirectInputFlag(false);
 	//ウィンドウの外に出したImGuiを触るとゲームのウィンドウが非アクティブになるので、非アクティブでも止めない
@@ -243,6 +248,34 @@ void Application::Terminate()
 	Effkseer_End();
 
 	DxLib_End();
+}
+
+void Application::SetFullScreen(bool isFullScreen)
+{
+	if (isFullScreen == m_isFullScreen) return;
+
+	if (isFullScreen)
+	{
+		//戻すときのために今の位置を覚える
+		GetWindowPosition(&m_windowPosX, &m_windowPosY);
+		//ウィンドウがいるモニターの範囲
+		HMONITOR monitor = MonitorFromWindow(GetMainWindowHandle(), MONITOR_DEFAULTTONEAREST);
+		MONITORINFO info = {};
+		info.cbSize = sizeof(info);
+		if (!GetMonitorInfo(monitor, &info)) return;
+		//枠とタイトルバーを消して、モニターいっぱいにする(絵は1280x720のまま引き伸ばされる)
+		//SetWindowSize は位置を真ん中に寄せ直すので、位置はその後で決める
+		SetWindowStyleMode(2);
+		SetWindowSize(info.rcMonitor.right - info.rcMonitor.left, info.rcMonitor.bottom - info.rcMonitor.top);
+		SetWindowPosition(info.rcMonitor.left, info.rcMonitor.top);
+	}
+	else
+	{
+		SetWindowStyleMode(0);
+		SetWindowSize(Game::kScreenWidth, Game::kScreenHeight);
+		SetWindowPosition(m_windowPosX, m_windowPosY);
+	}
+	m_isFullScreen = isFullScreen;
 }
 
 void Application::InitFramePacing()

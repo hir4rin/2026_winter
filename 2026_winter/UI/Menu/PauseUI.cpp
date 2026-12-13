@@ -66,8 +66,20 @@ namespace
 	constexpr int kListDelay = 2;
 	constexpr int kRecordDelay = 5;
 	constexpr int kGuideDelay = 6;
+	constexpr int kCloseFrame = 8;//閉じる演出
 
 	constexpr int kFps = 60;
+
+	//項目の右の値(TrainingMenuUIと同じ見た目)
+	constexpr float kValueRightX = 408.0f;//>の右端
+	constexpr float kValueOffsetY = 9.0f;//項目の文字と小さい文字の高さの差
+	constexpr float kArrowGap = 6.0f;//値と＜＞の間
+	constexpr int kValueChangeFrame = 8;
+	constexpr float kValueSlide = 14.0f;
+	constexpr float kArrowPop = 6.0f;
+	constexpr float kArrowBob = 2.0f;
+	constexpr float kArrowBobSpeed = 0.12f;
+	constexpr int kArrowG = 170, kArrowB = 180;
 }
 
 PauseUI::~PauseUI()
@@ -86,6 +98,66 @@ void PauseUI::Update()
 {
 	MenuUI::Update();
 	m_openFrame++;
+	if (m_closeFrame >= 0) m_closeFrame++;
+	if (m_valueChangeFrame >= 0 && m_valueChangeFrame < kValueChangeFrame) m_valueChangeFrame++;
+}
+
+void PauseUI::StartItemValueChange(int dir)
+{
+	m_valueChangeDir = dir;
+	m_valueChangeFrame = 0;
+}
+
+void PauseUI::DrawItemValues()
+{
+	const int arrowW = GetDrawStringWidthToHandle(">", 1, m_smallFont);
+	const int rightArrowX = ToScreenX(kValueRightX) - arrowW;
+	const int gap = ToScreenX(kArrowGap) - ToScreenX(0.0f);//画面の大きさに合わせた間
+	for (int i = 0; i < static_cast<int>(m_itemValues.size()) && i < static_cast<int>(m_items.size()); ++i)
+	{
+		const std::string& text = m_itemValues[i];
+		if (text.empty())continue;
+		const bool isSelect = (i == m_cursor);
+		const int textY = ToScreenY(kItemStartY + kItemPitch * i + kValueOffsetY);
+		const int textW = GetDrawStringWidthToHandle(text.c_str(), static_cast<int>(text.size()), m_smallFont);
+		const int textRight = rightArrowX - gap;
+		unsigned int textColor = GetColor(220, 150, 160);
+		if (isSelect)
+		{
+			textColor = GetColor(255, 236, 238);
+		}
+
+		//変わった直後は押した向きから入る
+		float ease = 1.0f;
+		if (isSelect && m_valueChangeFrame >= 0 && m_valueChangeFrame < kValueChangeFrame)
+		{
+			const float t = static_cast<float>(m_valueChangeFrame) / kValueChangeFrame;
+			ease = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+		}
+		const float inX = m_valueChangeDir * kValueSlide * (1.0f - ease);
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(static_cast<int>(255 * ease)));
+		DrawStringToHandle(textRight - textW + static_cast<int>(inX), textY, text.c_str(), textColor, m_smallFont);
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
+		if (!isSelect)continue;
+
+		//＜＞(ゆっくり外へ揺れる。押した側は外へ跳ねる)
+		const float bob = kArrowBob * (0.5f + 0.5f * std::sin(m_frame * kArrowBobSpeed));
+		const float pop = kArrowPop * (1.0f - ease);
+		float leftOut = bob;
+		float rightOut = bob;
+		if (m_valueChangeDir < 0)
+		{
+			leftOut += pop;
+		}
+		else
+		{
+			rightOut += pop;
+		}
+		const unsigned int arrowColor = GetColor(255, kArrowG, kArrowB);
+		const int leftArrowX = textRight - textW - gap - arrowW;
+		DrawStringToHandle(leftArrowX - static_cast<int>(leftOut), textY, "<", arrowColor, m_smallFont);
+		DrawStringToHandle(rightArrowX + static_cast<int>(rightOut), textY, ">", arrowColor, m_smallFont);
+	}
 }
 
 void PauseUI::ApplyOpen(int delay, float dir)
@@ -96,6 +168,38 @@ void PauseUI::ApplyOpen(int delay, float dir)
 	const float flicker = (f >= 0 && f < kOpenFlickerFrame && (f % 2) == 1) ? 0.35f : 1.0f;
 	m_alpha = ease * flicker;
 	m_offsetX = (1.0f - ease) * -kOpenSlide * dir;
+	//閉じるときは来た方へ引っ込みながら消える
+	if (m_closeFrame >= 0)
+	{
+		const float c = std::clamp(static_cast<float>(m_closeFrame) / kCloseFrame, 0.0f, 1.0f);
+		m_alpha *= 1.0f - c * c;
+		m_offsetX += c * c * -kOpenSlide * dir;
+	}
+}
+
+void PauseUI::StartClose(bool isShadeOut)
+{
+	if (m_closeFrame >= 0) return;
+	m_closeFrame = 0;
+	m_isShadeOut = isShadeOut;
+}
+
+bool PauseUI::IsCloseEnd() const
+{
+	return m_closeFrame >= kCloseFrame;
+}
+
+void PauseUI::RestartOpen()
+{
+	m_openFrame = 0;
+	m_closeFrame = -1;
+	m_isShadeOut = false;
+}
+
+void PauseUI::DrawShadeOnly()
+{
+	DrawShade();
+	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 }
 
 void PauseUI::Draw()
@@ -113,6 +217,7 @@ void PauseUI::Draw()
 		DrawBox(ToScreenX(kListX1 + kListFillInset), ToScreenY(kListY1 + kListFillInset),
 			ToScreenX(kListX2 - kListFillInset), ToScreenY(kListY2 - kListFillInset), GetColor(kShadeR, kShadeG, kShadeB), TRUE);
 		DrawListPanel();
+		DrawItemValues();
 		DrawDescription();
 	}
 
@@ -131,7 +236,13 @@ void PauseUI::Draw()
 
 void PauseUI::DrawShade()
 {
-	const float rate = (std::min)(1.0f, static_cast<float>(m_openFrame) / kShadeInFrame);
+	float rate = (std::min)(1.0f, static_cast<float>(m_openFrame) / kShadeInFrame);
+	if (m_isShadeFull) rate = 1.0f;
+	//ゲームに戻るときは幕も一緒に消す
+	if (m_isShadeOut && m_closeFrame >= 0)
+	{
+		rate *= 1.0f - std::clamp(static_cast<float>(m_closeFrame) / kCloseFrame, 0.0f, 1.0f);
+	}
 	const float sw = static_cast<float>(Game::GetScreenWidth());
 	const float sh = static_cast<float>(Game::GetScreenHeight());
 

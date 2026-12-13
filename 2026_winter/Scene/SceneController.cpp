@@ -36,6 +36,11 @@ void SceneController::PopScene()
 	scenes_.pop_back();
 }
 
+bool SceneController::IsTopScene(const Scene* scene) const
+{
+	return !scenes_.empty() && scenes_.back().get() == scene;
+}
+
 void SceneController::Update()
 {
 	// 末尾の要素に対してのみUpdateする

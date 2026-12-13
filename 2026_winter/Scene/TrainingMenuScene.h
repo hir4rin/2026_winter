@@ -63,6 +63,9 @@ private:
 	void ApplyToUI();
 	//メニューを閉じる(変えた設定があれば暗くして作り直す)
 	void Close();
+	//閉じる演出を始めて、終わったらゲームに戻る
+	void StartCloseToGame();
+	void CloseUpdate();
 	//暗くしてから新しい設定でSceneMainを作り直す
 	//SceneMainの中から作り直すと、古いシーンの後片付けが新しいシーンのInitより後に走るので、ここから作り直す
 	void ResetUpdate();

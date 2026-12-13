@@ -37,13 +37,13 @@ public:
 	void StopSE(const std::string& name);
 	void FadeOutSE(const std::string& name, int frames);//指定フレームかけて音量を0にしながら止める
 	void FadeOutBgm(int frames);//再生中のBGMを指定フレームかけて音量を0にしながら止める(呼んだ直後からPlayBgmで別のBGMを重ねて再生できる)
-	//セット
-	void SetBgmVolume(int volume);//0～255
-	void SetSEVolume(int volume);//0～255
-
-	//音量設定用
-	int GetBgmVolume() { return m_masterVolume; }
-	int GetSEVolume() { return m_masterVolume2; }
+	//音量の段階(0～kVolumeLevelMax。kVolumeLevelDefault が初期の音量)
+	static constexpr int kVolumeLevelMax = 10;
+	static constexpr int kVolumeLevelDefault = 7;
+	void SetBgmLevel(int level);
+	void SetSELevel(int level);
+	int GetBgmLevel()const { return m_bgmLevel; }
+	int GetSELevel()const { return m_seLevel; }
 
 	//ミュート(全音量を0にする)の切り替え。F3キーに割り当てる想定
 	void ToggleMute();
@@ -53,22 +53,28 @@ private:
 	//ミュート中なら0を、そうでなければvolumeそのものを返す。ChangeVolumeSoundMemに渡す直前に必ずこれを通す
 	int ApplyMute(int volume)const { return m_isMuted ? 0 : volume; }
 	int CalcBgmVolume(const std::string& name)const;//マスター音量×曲ごとの倍率
+	int CalcSeVolume(const std::string& name)const;//マスター音量×SEごとの倍率
+	static int CalcMasterVolume(int defaultVolume, int level);//段階からマスター音量
 
 
 	std::unordered_map<std::string, int> m_sounds;
 	std::unordered_map<std::string, int>m_soundVolumes;//名前と音量を紐づける
-	std::unordered_map<std::string, int>m_seVolumes;//名前と音量を紐づける
+	std::unordered_map<std::string, float>m_seRates;//SEの音量倍率
 	std::unordered_map<std::string, float>m_bgmRates;//BGMの音量倍率
 	std::unordered_map<std::string, bool>m_bgmLoops;//BGMをループするか
 	std::unordered_map<std::string, int>m_bgmStartMs;//BGMを流し始める位置(ミリ秒)
 	//内部的なもの
 #ifdef _DEBUG
-	int m_masterVolume = kDebugBgmMasterVolumeDefault;//255が最大
-	int m_masterVolume2 = kDebugSEMasterVolumeDefault;//255が最大
+	static constexpr int kDefaultBgmVolume = kDebugBgmMasterVolumeDefault;
+	static constexpr int kDefaultSEVolume = kDebugSEMasterVolumeDefault;
 #else
-	int m_masterVolume = kBgmMasterVolumeDefault;//255が最大
-	int m_masterVolume2 = kSEMasterVolumeDefault;//255が最大
+	static constexpr int kDefaultBgmVolume = kBgmMasterVolumeDefault;
+	static constexpr int kDefaultSEVolume = kSEMasterVolumeDefault;
 #endif
+	int m_masterVolume = kDefaultBgmVolume;//255が最大
+	int m_masterVolume2 = kDefaultSEVolume;//255が最大
+	int m_bgmLevel = kVolumeLevelDefault;//BGMの段階
+	int m_seLevel = kVolumeLevelDefault;//SEの段階
 	//見た目用
 	int m_currentBgm = -1;
 	std::string m_currentBgmName;

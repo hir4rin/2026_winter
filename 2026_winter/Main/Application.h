@@ -20,6 +20,9 @@ private:
 
 	bool m_requestedExit = false;//ゲームの終了をがリクエスト
 	bool m_isFullScreen = false;//現在フルスクリーンかどうか
+	//フルスクリーンにする前のウィンドウの位置(戻すとき用)
+	int m_windowPosX = 0;
+	int m_windowPosY = 0;
 	bool m_wasF2Pressed = false;//F2キーの押しっぱなし判定用
 	bool m_isVSyncPacing = false;//モニターが60Hz前後か
 	//モニターの更新を待った後、絵を出すまで空ける時間(マイクロ秒)
@@ -80,6 +83,12 @@ public:
 	/// アプリケーションの終了
 	/// </summary>
 	void Terminate();
+
+	/// <summary>
+	/// フルスクリーン(枠なしでモニターいっぱい)とウィンドウを切り替える
+	/// </summary>
+	void SetFullScreen(bool isFullScreen);
+	bool IsFullScreen() const { return m_isFullScreen; }
 
 
 };
