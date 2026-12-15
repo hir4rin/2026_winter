@@ -57,6 +57,8 @@ enum class AsyncData : int
 	KingmechGroundPunchEffect,//地面パンチの衝撃
 	KingmechDashTrailEffect,//ダッシュアタックの突進中の土煙
 	KingmechDashImpactEffect,//ダッシュアタックのぶつかった衝撃
+	KingmechEyeGlowEffect,//登場演出で目が光る(目1つぶん)
+	KingmechDustEffect,//登場演出の土煙(起き上がる・吠える)
 	EnemyBazookaMissileEffect,//バズーカ兵のミサイル弾(本体・炎・煙)
 	//マスコット
 	MascotModel,

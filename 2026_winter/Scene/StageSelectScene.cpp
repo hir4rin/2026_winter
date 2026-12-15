@@ -199,6 +199,7 @@ void StageSelectScene::NormalUpdate()
 	}
 }
 
+
 void StageSelectScene::FadeOutUpdate()
 {
 	m_fadeFrame++;

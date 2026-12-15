@@ -39,6 +39,10 @@ public:
 
     void FireMissile(const Vector3& landPos);//ミサイルを1発追加する
 
+    //登場演出(KingmechAppear)
+    bool StartAppearMovie()override;
+    bool IsAppearMoviePlaying()const override;
+
     //トドメのムービー
     void StartFinisher();
     void StartFinisherCut(const Vector3& normal, const Vector3& center, const Vector3& front);//縦に真っ二つにする
@@ -103,5 +107,6 @@ private:
     friend class KingmechGatlingSupply;
     friend class KingmechGatling;
     friend class KingmechFinisher;
+    friend class KingmechAppear;
 };
 

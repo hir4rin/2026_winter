@@ -337,6 +337,9 @@ public:
 	virtual bool IsTargetable()const { return true; }
 	//ボスか(ボスのHPバーを出す)
 	virtual bool IsBoss()const { return false; }
+	//登場演出を始める(無いならfalse)//PhaseManager の BossAppear で呼ぶ
+	virtual bool StartAppearMovie() { return false; }
+	virtual bool IsAppearMoviePlaying()const { return false; }
 	//ボスのHPバーに出す名前
 	virtual const char* GetBossName()const { return ""; }
 	//連撃の2撃目以降で、プレイヤーの方を向き直すか(EnemyAttack::Enter)//falseなら向きはそのまま

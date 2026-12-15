@@ -282,6 +282,7 @@ const char* CameraManager::GetCameraTypeName(int type)
 	case CameraStateBase::Type::LockOnCamera: return "LockOnCamera";
 	case CameraStateBase::Type::Stage1FazeCamera: return "Stage1FazeCamera";
 	case CameraStateBase::Type::BossAppearCamera: return "BossAppearCamera";
+	case CameraStateBase::Type::BossAppearRiseCamera: return "BossAppearRiseCamera";
 	case CameraStateBase::Type::Stage2FazeCamera: return "Stage2FazeCamera";
 	case CameraStateBase::Type::FinishingSecondCamera: return "FinishingSecondCamera";
 	case CameraStateBase::Type::AssasinCamera: return "AssasinCamera";

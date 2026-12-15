@@ -155,6 +155,7 @@
     <ClCompile Include="Camera\Camera.cpp" />
     <ClCompile Include="Camera\CameraManager.cpp" />
     <ClCompile Include="Camera\CameraState\BossAppearCamera.cpp" />
+    <ClCompile Include="Camera\CameraState\BossAppearRiseCamera.cpp" />
     <ClCompile Include="Camera\CameraState\CameraStateBase.cpp" />
     <ClCompile Include="Camera\CameraState\FinishingSecondCamera.cpp" />
     <ClCompile Include="Camera\CameraState\LockOnCameraState.cpp" />
@@ -252,6 +253,7 @@
     <ClCompile Include="Character\Enemy\Kingmech\Part\KingmechGatling.cpp" />
     <ClCompile Include="Character\Enemy\Kingmech\Part\KingmechMissile.cpp" />
     <ClCompile Include="Character\Enemy\Kingmech\State\BossPartThrow.cpp" />
+    <ClCompile Include="Character\Enemy\Kingmech\State\KingmechAppear.cpp" />
     <ClCompile Include="Character\Enemy\Kingmech\State\KingmechGatlingSupply.cpp" />
     <ClCompile Include="Character\Enemy\Kingmech\State\KingmechMissileTurn.cpp" />
     <ClCompile Include="Character\Player\State\Attack\PlayerStateWeaponUse.cpp" />
@@ -373,6 +375,7 @@
     <ClCompile Include="UI\Effect\LowHpInkUI.cpp" />
     <ClCompile Include="UI\Effect\DamageEdgeUI.cpp" />
     <ClCompile Include="UI\Effect\LookNextFxUI.cpp" />
+    <ClCompile Include="UI\Effect\RoarFxUI.cpp" />
     <ClCompile Include="UI\HUD\PlayerHUD.cpp" />
     <ClCompile Include="UI\HUD\SkillButtonUI.cpp" />
     <ClCompile Include="UI\HUD\BossHpUI.cpp" />
@@ -398,6 +401,7 @@
     <ClInclude Include="Camera\Camera.h" />
     <ClInclude Include="Camera\CameraManager.h" />
     <ClInclude Include="Camera\CameraState\BossAppearCamera.h" />
+    <ClInclude Include="Camera\CameraState\BossAppearRiseCamera.h" />
     <ClInclude Include="Camera\CameraState\CameraStateBase.h" />
     <ClInclude Include="Camera\CameraState\FinishingSecondCamera.h" />
     <ClInclude Include="Camera\CameraState\LockOnCameraState.h" />
@@ -501,6 +505,7 @@
     <ClInclude Include="Character\Enemy\Kingmech\Part\KingmechGatling.h" />
     <ClInclude Include="Character\Enemy\Kingmech\Part\KingmechMissile.h" />
     <ClInclude Include="Character\Enemy\Kingmech\State\BossPartThrow.h" />
+    <ClInclude Include="Character\Enemy\Kingmech\State\KingmechAppear.h" />
     <ClInclude Include="Character\Enemy\Kingmech\State\KingmechGatlingSupply.h" />
     <ClInclude Include="Character\Enemy\Kingmech\State\KingmechMissileTurn.h" />
     <ClInclude Include="Character\Player\State\Attack\PlayerStateWeaponUse.h" />
@@ -630,6 +635,7 @@
     <ClInclude Include="UI\Effect\LowHpInkUI.h" />
     <ClInclude Include="UI\Effect\DamageEdgeUI.h" />
     <ClInclude Include="UI\Effect\LookNextFxUI.h" />
+    <ClInclude Include="UI\Effect\RoarFxUI.h" />
     <ClInclude Include="UI\HUD\PlayerHUD.h" />
     <ClInclude Include="UI\HUD\SkillButtonUI.h" />
     <ClInclude Include="UI\HUD\BossHpUI.h" />
@@ -665,6 +671,7 @@
     <None Include="Render\Shader\TitleLogoPS.hlsl" />
     <None Include="Render\Shader\LowHpInkPS.hlsl" />
     <None Include="Render\Shader\LookNextFxPS.hlsl" />
+    <None Include="Render\Shader\RoarFxPS.hlsl" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -89,6 +89,7 @@ public:
 		UltChargeCamera = 31,
 		LookingNextCamera = 32,
 		GuardBreakCamera = 33,//ガードブレイクで奪った武器を使う間(雑魚)
+		BossAppearRiseCamera = 34,//ボスの登場演出 起き上がりを見上げる
 
 		
 

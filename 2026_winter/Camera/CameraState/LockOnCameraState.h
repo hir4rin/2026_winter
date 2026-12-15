@@ -32,6 +32,11 @@ private:
 	//今のカメラ位置に近いほうへ回るように、回転方向(m_rotateSign)を決める
 	void DecideRotateSign(Vector3 playerPos, Vector3 enemyPos);
 
+	//プレイヤーの移動でカメラを引きずる(スプリングアーム)
+	void DragCameraByPlayerMove(const Vector3& focusPos);
+	//m_angleHを目標の角度へ寄せる
+	void ChaseGoalAngle();
+
 private:
 	static constexpr float kBlendDuration = 25.0f;//ブレンドにかけるフレーム数
 	static constexpr float kBlendEasingPower = 0.3f;//ブレンドのイージング指数
@@ -41,6 +46,9 @@ private:
 	Vector3 m_targetLerpStart;//注視点lerpの開始位置
 	float m_rotateSign = 1.0f;//カメラを回転させる向き(+1 or -1)//対象切り替え時に決める
 	float m_targetLerpElapsed = 0.0f;//注視点lerpの経過フレーム
+
+	float m_goalAngleH = 0.0f;//目標の水平角度(m_angleHはこれを追いかける)
+	Vector3 m_prevFocusPos;//前フレームのプレイヤーの注視位置(引きずり用)
 
 	int m_raticleHandle = -1;//ロックオンレティクルの画像ハンドル
 };

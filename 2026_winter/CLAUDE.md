@@ -3724,3 +3724,39 @@
   - `PauseUI::SetItemValues(項目ごとの文字)` / `StartItemValueChange(dir)`: 項目の右に値を出し、選んでいる間は＜＞(TrainingMenuUI と同じ見た目・揺れ・入る動き)。空の項目は出さない。`DrawListPanel` の後に `DrawItemValues`。
   - 項目名が長いと値と重なるので、名前は「ウィンドウ」、値は「1280」(「ウィンドウサイズ」＋「1280×720」は重なった)。
 - 一時コードでポーズ(ウィンドウを選んだところ)とサウンド設定を撮って、重なりが無いのを確かめた(一時コードは消した)。Debug・Release のビルドは通った。**実際に ←→ でフルスクリーンに切り替える操作はまだ試していない**(切り替えの処理は前の `Application::SetFullScreen` のまま)。
+
+### 2026-12-15 Kingmech の登場演出(目が光る → 起き上がる → 吠える)
+- 流れ(実フレーム、約6.5秒): 0 うずくまる(`Idle1_Toilet`、ブレンドなし)・ステージの曲を消す・目のアップのカメラ → 40 目が光る(`EyeGlow` を両目に・小さく揺れる・仮の SE `FinisherCharge`) → 70 起き上がる(`TransitionIdle1ToIdle3`)・見上げるカメラへカット → 130 吠える(`Roar`)・ボスの曲・大きく揺れる → 195 目を消して `EnemyIdle`・`PlayerCamera` に戻す。値は `KingmechAppear.cpp` 先頭。
+- `Character/Enemy/Kingmech/State/KingmechAppear.h/.cpp`(ボスのステート、vcxproj/filters に登録)。演出中は `SetIsEventPlaying(true)`(入力・HUD・ボスのHPバーを止める)。目のエフェクトは head の骨から見た位置(-16.4, -21, ±9)に毎フレーム動かす(`SetPosPlayingEffekseer3DEffect`)。途中で抜けても Exit で目を止めてイベントを戻す。
+- **カメラは1クラス1カット**(今のカメラの作りに合わせた。切り替えはボスのステートがカットでする):
+  - `BossAppearCamera`(Type 6、前からあった空のクラスを作り直した): うずくまったボスの目のアップ。ボスの足元から 前330〜380(少しずつ寄る)・高さ105、注視点は前60・横45・高さ100、画角40°、ニア10。
+  - `BossAppearRiseCamera`(Type 34、新規): 前900・横250・高さ60 から見上げる。注視点の高さは起き上がりに合わせて 80→260、画角55°。
+  - 「前」は Enter のときのボス→プレイヤーの向き。どちらも Exit でニアを100に戻して角度を計算し直す。
+  - 注視点を head の骨から取る形も試したが、目が画面の下にずれた(取る時の姿勢がずれているらしい)ので、足元からの決まった位置にした。
+- `EnemyBase::StartAppearMovie()` / `IsAppearMoviePlaying()`(仮想、標準は false)。Kingmech が上書き。
+- `PhaseManager`: `BossAppear` のイベントで、出したボス(`IsBoss`・生きている)の `StartAppearMovie` が true なら、演出が終わるまでフェーズを進めず、終わってから `ApplyBossSettings`(視野角・攻撃の上昇。曲は吠えた所で流しているので何もしない)。登場演出の無いボスは今まで通り。リスポーン(`StartFromPhase`)では演出しない。
+- 目のエフェクト `data/Effect/Kingmech/EyeGlow.efk`(1/20、20倍で再生。元データは `../EffectTools/BossAppear/BossEyeGlow.efkefc`。**光のノードは寿命が無限なのでゲームで止める**)。`AsyncData::KingmechEyeGlowEffect`、Kingmech と一緒に読む。目の位置は `../tools/BossAppear/headshot`(顔のアップを撮って骨と目の位置を描く)で決めた。
+- 確認: Debug・Release(x64)のビルドは通った。一時コードでステージ1のボスの手前へ飛んでエリアに入り、演出の流れ(目のアップ → 目が光る → 見上げて起き上がる → 吠える → 通常のカメラで戦闘開始)を画面で確認した(一時コードは消した)。**音は聞いていない**(SE は仮)。実際に歩いてエリアに入る確認・カメラが壁に埋まらないか(ステージとの当たり判定はしない)はまだ。
+- (追記)目の光を黄色にした(Glow 255,200,30 / Core 255,250,200 / Bloom 255,180,20 / Flare 255,225,80。`EyeGlow.efk` を書き出し直した)。大きさはゲームの倍率で上げた(`kEyeEffectScale` 20→30)。
+- (追記)最後に戦闘のカメラへ戻るのをゆっくりにした: `BossAppearRiseCamera::GetOverrideBlendSetting`(Lerp・70F・EaseInOut 2.0、視野角も同じ)。前は PlayerFollowCamera の標準(20F)だった。
+  - **上書きのブレンドで入ると PlayerFollowCamera は前のカメラの角度を受け取らない**(後ろを向いて終わった)ので、`KingmechAppear::Finish` で PlayerFollowCamera を自分で作り、`SetCameraAngle`(プレイヤー→ボスの向き、縦 π/10)してから `ChangeState` する。
+  - 一時コードで撮って、プレイヤーの後ろからボスを見る形へゆっくり引くのを確認した(一時コードは消した)。
+- (追記)起き上がり(`TransitionIdle1ToIdle3`、60F)を **0.4倍**にした(アニメCSV の3列目)。150F かかるので、吠える 130→220・戦闘開始 195→285、見上げるカメラの注視点を上げる長さ `kTiltFrame` 60→150。演出は全部で約4.8秒。一時コードで撮って、起き上がりきってから吠えるのを確認した。**アニメの速さを変えたら、この3つも合わせること**。
+- (追記)**吠える演出を作り直した**(光の輪・筋の Effekseer は「全然違う」と言われたので消した。`BossRoar.efk` / `RoarStreak.png` / `AsyncData::KingmechRoarEffect` は無い)。
+  - **画面効果 `UI/Effect/RoarFxUI`**(`Render/Shader/RoarFxPS.hlsl`、定数は b11。**b14 以上はコンパイルできない**(スロットは0〜13))。`BattleManager::RequestRoarFx(頭の位置)` で始まる。`UIManager::InGameInit` で LookNextFxUI の次に登録。
+    頭(画面の位置に毎フレーム直す)から 空気の波4つ(9Fおき、画面がゆがむ)＋外へ引っ張られる放射ブラー(吠えた瞬間が強く、8Fで3割に引く・震える)＋色ずれ＋ふちを暗く。全体 70F(最後の20Fで弱める)。値は .cpp 先頭。
+  - 吠えた瞬間にカメラの揺れを強く(12・60F)し、FOVパンチ +8°(30F)。
+- (追記)**土煙 `data/Effect/Kingmech/BossDust.efk`**(1/20。元データ `../EffectTools/BossAppear/BossDust.efkefc`)。`AsyncData::KingmechDustEffect`。
+  - 中身: RingDir/Puff(地面を外へ広がる煙の輪 36個)・CenterSmoke(足元から立ちのぼる煙)・Debris(飛び散って落ちる破片 `GP_Debris`)。色は茶色っぽい灰色。
+  - 起き上がり始め(kRiseFrame)に足元へ 20倍、吠えた瞬間に 14倍。
+- 一時コードで撮って確認した(起き上がりで足元が煙に包まれる・吠えた瞬間に画面が外へ引っ張られて波打つ)。最初の放射ブラー 0.11 はボスが見えなくなったので 0.06＋瞬間だけ強くした。
+
+### 2026-12-16 ロックオンカメラにスプリングアーム
+- `LockOnCameraState::FixCameraPos`: 今まで計算していた「敵の反対側から30°ずらした角度」は `m_goalAngleH`(目標)に入れ、`m_angleH`(今)を毎フレーム動かしてから位置を作る。
+  1. `DragCameraByPlayerMove`: PlayerFollowCamera と同じ引きずり(注視位置 `GetCameraFocusPos` の水平の移動量。前フレームは `m_prevFocusPos`、`Enter` で初期化)
+  2. `ChaseGoalAngle`: 目標との差を -180〜180° にそろえて `kAngleChaseRate` だけ寄せる
+  3. 位置は `m_angleH` から(`(-sin, 0, -cos) × kToPlayerLength` ＋ 高さ `kCameraPosOffsetY` ＋ 注視位置)。前は目標の向き(`RotPtoC`)のままで張り付いていた
+- 定数は .cpp 先頭: `kDragRate` 0.4 / `kAngleChaseRate` 0.08 / `kDragMaxMove` 200。
+- プレイヤーの移動の向き(`PlayerState.cpp` の `GetCameraAngleH`)は今の `m_angleH` のままでよい(画面の向きと合う)。
+- 対象を切り替えたときの位置の lerp(30F)は残してある。
+- Debug・Release(x64)ともビルドは通った。**ゲームでの確認はまだ**(遅れ具合・切り返したときの回り方)。

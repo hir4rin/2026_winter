@@ -19,6 +19,7 @@
 #include "Character/Enemy/Kingmech/State/KingmechMissileTurn.h"
 #include "Character/Enemy/Kingmech/State/KingmechGatlingSupply.h"
 #include "Character/Enemy/Kingmech/State/KingmechFinisher.h"
+#include "Character/Enemy/Kingmech/State/KingmechAppear.h"
 #include "Render/EffectManager.h"
 #include "EffekseerForDXLib.h"
 
@@ -382,6 +383,19 @@ void BossEnemyKingmech::ApplyPos()
 		return;
 	}
 	EnemyBase::ApplyPos();
+}
+
+bool BossEnemyKingmech::StartAppearMovie()
+{
+	ChangeState(std::make_shared<KingmechAppear>(GetWeakPtr()));
+	return true;
+}
+
+bool BossEnemyKingmech::IsAppearMoviePlaying() const
+{
+	auto appear = std::dynamic_pointer_cast<KingmechAppear>(m_currentState);
+	if (!appear)return false;
+	return appear->IsPlaying();
 }
 
 void BossEnemyKingmech::StartFinisher()

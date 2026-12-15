@@ -1,5 +1,6 @@
 ﻿#include "PhaseManager.h"
 #include "Character/Enemy/EnemyManager.h"
+#include "Character/Enemy/EnemyBase.h"
 #include "Character/Player/Player.h"
 #include "DataLoader/DataManager.h"
 #include "Collision/BoxShape.h"
@@ -76,6 +77,8 @@ void PhaseManager::ResolveAreaIndex()
 void PhaseManager::Update()
 {
 	if (m_currentPhase <= 0)return;
+	//ボスの登場演出の間は進めない
+	if (UpdateBossAppearMovie())return;
 	m_phaseFrame++;
 
 	//次のフェーズへ進条件を満たしたかを調べ、満たしたら次のを出すようにする
@@ -126,6 +129,32 @@ void PhaseManager::ApplyBossSettings(float fovBlendFrame)
 	System::GetInstance().GetSoundManager().ChangeBgm("Boss", fovBlendFrame > 0.0f ? kBossBgmFadeFrame : 0);
 }
 
+bool PhaseManager::StartBossAppearMovie()
+{
+	auto enemyMgr = m_enemyManager.lock();
+	if (!enemyMgr)return false;
+	for (const auto& enemy : enemyMgr->GetEnemies())
+	{
+		if (!enemy->IsBoss() || enemy->GetIsLifeZero())continue;
+		if (!enemy->StartAppearMovie())continue;
+		m_appearBoss = enemy;
+		m_isBossAppearMovie = true;
+		return true;
+	}
+	return false;
+}
+
+bool PhaseManager::UpdateBossAppearMovie()
+{
+	if (!m_isBossAppearMovie)return false;
+	auto boss = m_appearBoss.lock();
+	if (boss && boss->IsAppearMoviePlaying())return true;
+
+	m_isBossAppearMovie = false;
+	ApplyBossSettings(kBossFovBlendFrame);
+	return false;
+}
+
 void PhaseManager::ChangePhase(int next, PhaseEvent event, const std::string& eventParam, int eventDelay)
 {
 	m_currentPhase = next;
@@ -151,6 +180,8 @@ void PhaseManager::ChangePhase(int next, PhaseEvent event, const std::string& ev
 	switch (event)
 	{
 	case PhaseEvent::BossAppear:
+		//登場演出があるボスは、終わってから視野角などを入れる
+		if (StartBossAppearMovie())break;
 		ApplyBossSettings(kBossFovBlendFrame);
 		break;
 	case PhaseEvent::GameClear:

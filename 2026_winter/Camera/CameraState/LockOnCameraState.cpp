@@ -36,6 +36,10 @@ namespace
 
 	constexpr float kWallMargin = 20.0f;//カメラを壁の手前に押し戻す時の余白
 	constexpr float kBossReticleExtraOffsetY = 100.0f;//ボスをロックオンしている時、レティクルをさらに上げる量
+
+	constexpr float kDragRate = 0.4f;//引きずりの強さ(1.0でカメラがその場に残る)
+	constexpr float kAngleChaseRate = 0.08f;//目標の角度へ寄せる割合
+	constexpr float kDragMaxMove = 200.0f;//1フレームでこれより動いたらワープ扱いで引きずらない
 }
 
 LockOnCameraState::LockOnCameraState(std::weak_ptr<CameraManager> owner) : CameraStateBase(owner)
@@ -52,6 +56,14 @@ void LockOnCameraState::Enter(CameraData data)
 {
 	m_angleH = data.angleH;
 	m_angleV = data.angleV;
+
+	//引きずりの基準を今の位置にしておく
+	auto player = m_owner.lock()->GetContext()->m_player.lock();
+	if (player)
+	{
+		m_prevFocusPos = player->GetCameraFocusPos();
+	}
+
 	ResetBlend(data.pos, data.target);
 	Update();
 }
@@ -232,12 +244,19 @@ void LockOnCameraState::FixCameraPos()
 	// float cross = BaseVec.Cross2DXZ(Vector3::FromDxLibVector(RotPtoC));
 	//m_angleH = atan2f(cross, dot);
 	//m_angleH += DX_PI_F;
-	m_angleH = atan2f(RotPtoC.x, RotPtoC.z) + DX_PI_F;
+	//計算した角度は目標にする
+	m_goalAngleH = atan2f(RotPtoC.x, RotPtoC.z) + DX_PI_F;
 
+	Vector3 focusPos = player->GetCameraFocusPos();
+	//プレイヤーの移動で引きずる
+	DragCameraByPlayerMove(focusPos);
+	//目標の角度へ寄せる
+	ChaseGoalAngle();
 
-	auto pos = VAdd(RotPtoC, player->GetCameraFocusPos().ToDxLibVector());//プレイヤーの座標に足す
-
-	m_goalPos = Vector3::FromDxLibVector(pos);
+	//m_angleHから位置を作る
+	Vector3 armVec = Vector3(-sinf(m_angleH), 0.0f, -cosf(m_angleH)) * kToPlayerLength;
+	armVec.y = kCameraPosOffsetY;
+	m_goalPos = focusPos + armVec;
 
 	//カメラとオブジェクトの押し戻し判定(プレイヤー→カメラの線分とステージポリゴンの当たり判定)
 	//Stage.hが存在しないため一旦コメントアウト
@@ -254,6 +273,39 @@ void LockOnCameraState::FixCameraPos()
 	//		m_goalPos = hitPos - dir * kWallMargin;
 	//	}
 	//}
+}
+
+void LockOnCameraState::DragCameraByPlayerMove(const Vector3& focusPos)
+{
+	//注視位置が1フレームで動いた量(水平だけ)
+	Vector3 move = focusPos - m_prevFocusPos;
+	move.y = 0.0f;
+	m_prevFocusPos = focusPos;
+
+	//ワープなどで大きく動いたときは引きずらない
+	if (move.Magnitude() > kDragMaxMove) return;
+
+	//前フレームのカメラの水平位置(プレイヤーから見た位置)
+	Vector3 prevArmPos = Vector3(-sinf(m_angleH), 0.0f, -cosf(m_angleH)) * kToPlayerLength;
+
+	//カメラがその場に残ったときの、プレイヤーから見た位置
+	Vector3 toCam = prevArmPos - move;
+
+	//その向きから角度を逆算する
+	float dragAngleH = atan2f(-toCam.x, -toCam.z);
+
+	//-180から180にそろえてから、kDragRateの割合だけ回す
+	float diff = dragAngleH - m_angleH;
+	diff = atan2f(sinf(diff), cosf(diff));
+	m_angleH += diff * kDragRate;
+}
+
+void LockOnCameraState::ChaseGoalAngle()
+{
+	//-180から180にそろえてから寄せる
+	float diff = m_goalAngleH - m_angleH;
+	diff = atan2f(sinf(diff), cosf(diff));
+	m_angleH += diff * kAngleChaseRate;
 }
 
 void LockOnCameraState::CameraSetting()

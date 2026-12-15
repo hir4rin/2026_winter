@@ -55,3 +55,11 @@ bool BattleManager::TakeScreenBloodRequest()
 	return isRequested;
 }
 
+bool BattleManager::TakeRoarFxRequest(Vector3& headPos)
+{
+	if (!m_isRoarFxRequested)return false;
+	m_isRoarFxRequested = false;
+	headPos = m_roarFxPos;
+	return true;
+}
+

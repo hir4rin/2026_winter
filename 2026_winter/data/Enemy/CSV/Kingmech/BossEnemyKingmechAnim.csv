@@ -88,7 +88,7 @@ KnockLoop,KnockLoop,1
 KnockStart,KnockStart,1
 Roar,Roar,1
 Run_Mech,Run,1
-TransitionIdle1ToIdle3,TransitionIdle1ToIdle3,1
+TransitionIdle1ToIdle3,TransitionIdle1ToIdle3,0.4
 Walk_B,Walk_B,1
 Walk_B_Shoot,Walk_B_Shoot,1
 Walk_F,Walk_F,1

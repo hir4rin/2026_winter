@@ -8,6 +8,7 @@
 #include "Stage/Phase/PhaseAreaData.h"
 
 class EnemyManager;
+class EnemyBase;
 class Player;
 
 //フェーズ進行の管理
@@ -59,6 +60,10 @@ private:
 	void StartFromPhase(int phase, int killCount);
 	//ボス戦の視野角・攻撃の上昇
 	void ApplyBossSettings(float fovBlendFrame);
+	//ボスの登場演出を始める(無ければfalse)
+	bool StartBossAppearMovie();
+	//演出中ならtrue//終わったらボス戦の設定を入れる
+	bool UpdateBossAppearMovie();
 
 	//次のフェーズ
 	void ChangePhase(int next, PhaseEvent event,const std::string& eventParam = "",int eventDelay = 0);
@@ -84,4 +89,7 @@ private:
 	int m_tutorialDelay = 0;//フェーズが始まってから開くまでのフレーム
 
 	bool m_isEndingRequested = false;
+
+	std::weak_ptr<EnemyBase> m_appearBoss;//登場演出中のボス
+	bool m_isBossAppearMovie = false;
 };

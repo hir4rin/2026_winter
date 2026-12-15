@@ -135,6 +135,8 @@ namespace
 	const std::string kKingmechGroundPunchEffectPath = "data/Effect/Kingmech/GroundPunch.efk";
 	const std::string kKingmechDashTrailEffectPath = "data/Effect/Kingmech/DashTrail.efk";
 	const std::string kKingmechDashImpactEffectPath = "data/Effect/Kingmech/DashImpact.efk";
+	const std::string kKingmechEyeGlowEffectPath = "data/Effect/Kingmech/EyeGlow.efk";//登場演出の目の光
+	const std::string kKingmechDustEffectPath = "data/Effect/Kingmech/BossDust.efk";//登場演出の土煙
 	const std::string kEnemyBazookaMissileEffectPath = "data/Effect/Bazooka/BazookaMissile.efk";
 }
 
@@ -370,6 +372,8 @@ void System::LoadEnemy(EnemyType type)
 		LoadStageEffect(AsyncData::KingmechGroundPunchEffect, kKingmechGroundPunchEffectPath);
 		LoadStageEffect(AsyncData::KingmechDashTrailEffect, kKingmechDashTrailEffectPath);
 		LoadStageEffect(AsyncData::KingmechDashImpactEffect, kKingmechDashImpactEffectPath);
+		LoadStageEffect(AsyncData::KingmechEyeGlowEffect, kKingmechEyeGlowEffectPath);
+		LoadStageEffect(AsyncData::KingmechDustEffect, kKingmechDustEffectPath);
 		break;
 	default:
 		break;
@@ -435,6 +439,8 @@ void System::Terminate()
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::KingmechGroundPunchEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::KingmechDashTrailEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::KingmechDashImpactEffect]);
+	DeleteEffekseerEffect(m_asyncHandles[AsyncData::KingmechEyeGlowEffect]);
+	DeleteEffekseerEffect(m_asyncHandles[AsyncData::KingmechDustEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::EnemyBazookaMissileEffect]);
 	//mascot
 	MV1DeleteModel(m_asyncHandles[AsyncData::MascotModel]);

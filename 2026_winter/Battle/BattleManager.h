@@ -76,6 +76,9 @@ public:
 	void RequestScreenBlood() { m_isScreenBloodRequested = true; }
 	//来ていればtrue(受け取ったら消える)
 	bool TakeScreenBloodRequest();
+	//ボスが吠えたときの画面効果(RoarFxUIが受け取る)
+	void RequestRoarFx(const Vector3& headPos) { m_isRoarFxRequested = true; m_roarFxPos = headPos; }
+	bool TakeRoarFxRequest(Vector3& headPos);
 private:
 	std::shared_ptr<AttackTokenManager> m_attackTokenMgr;//敵の攻撃権
 	std::shared_ptr<BloodDecalManager> m_bloodDecalMgr;//床の血の跡
@@ -96,6 +99,8 @@ private:
 	FinisherScreen m_finisherScreen;
 	EndingScreen m_endingScreen;
 	bool m_isScreenBloodRequested = false;//画面の血
+	bool m_isRoarFxRequested = false;//吠えたときの画面効果
+	Vector3 m_roarFxPos;
 
 };
 
