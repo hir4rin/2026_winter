@@ -583,6 +583,7 @@ void PlayerStateAttackBase::UpdateSwingSe(const ComboNode& node)
 	while (m_nextSwingSe < static_cast<int>(node.swingSes.size()) && frame >= node.swingSes[m_nextSwingSe].frame)
 	{
 		System::GetInstance().GetSoundManager().PlaySE(node.swingSes[m_nextSwingSe].name);
+		System::GetInstance().GetSoundManager().PlayAttackVoice();//間隔と確率は中で見る
 		++m_nextSwingSe;
 	}
 }

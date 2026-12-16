@@ -332,6 +332,7 @@ void PlayerStatePartBrokenKill::PatternAUpdate()
 		{
 			partBrokenTarget->PlayFloorBlood(BloodAmount::Large);
 			System::GetInstance().GetBattleMgr()->RequestScreenBlood();
+			System::GetInstance().GetSoundManager().PlayExecuteVoice();
 			m_state = PartBrokenKill::End;
 			System::GetInstance().SetTimeScale(1.0f);
 			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenACameraEnd);
@@ -406,6 +407,7 @@ void PlayerStatePartBrokenKill::PatternBUpdate()
 		{
 			partBrokenTarget->PlayFloorBlood(BloodAmount::Large);
 			System::GetInstance().GetBattleMgr()->RequestScreenBlood();
+			System::GetInstance().GetSoundManager().PlayExecuteVoice();
 			m_state = PartBrokenKill::End;
 			//System::GetInstance().SetTimeScale(1.0f);
 			//cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PlayerCaemra);

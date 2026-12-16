@@ -66,6 +66,7 @@ void PlayerStateUlt::Enter()
 	//溜めの間に伸ばすので、最初は通常の刀の長さ
 	player->m_weapon->SetUltBladeRate(0.0f);
 	System::GetInstance().GetSoundManager().PlaySE("UltChargeAbsorb");//溜める(一番大きい所が本体の一撃に来る)
+	System::GetInstance().GetSoundManager().PlaySE("VoiceUltStart");//「ぜんぶ　きる」
 
 	//周りの血を刀の根元へ吸い込む
 	{

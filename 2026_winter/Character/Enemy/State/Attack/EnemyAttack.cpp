@@ -4,6 +4,7 @@
 #include "Collision/AttackCol.h"
 #include "Collision/SphereShape.h"
 #include "Collision/CollisionManager.h"
+#include "Main/System.h"
 #include <format>
 #include <algorithm>
 
@@ -105,6 +106,12 @@ void EnemyAttack::Update()
 
 
 	AttackMove();
+
+	if (!m_isSePlayed && !node.seName.empty() && node.seFrame >= 0.0f && owner->m_anim.GetNowAnimFrame() >= node.seFrame)
+	{
+		System::GetInstance().GetSoundManager().PlaySE(node.seName);
+		m_isSePlayed = true;
+	}
 
 	//attackFinishFrameが負(空欄)ならアニメの終わりまで
 	const bool isFinish = (node.attackFinishFrame < 0.0f)

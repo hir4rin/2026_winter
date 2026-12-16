@@ -48,6 +48,7 @@ namespace
     constexpr float kFallWindSEVolumeRate = 0.8f;//登場・エンディングの風
     constexpr float kFallRushSEVolumeRate = 0.7f;//落下中
     constexpr float kFinisherSEVolumeRate = 1.0f;//Kingmech のトドメ
+    constexpr float kBossSEVolumeRate = 1.0f;//Kingmech の技など
     constexpr float kResultSEVolumeRate = 1.2f;
     constexpr float kRankSEVolumeRate = 1.5f;
 
@@ -61,6 +62,14 @@ namespace
     //ボイス系は他のSEより少し音量を小さくする
     constexpr float kZakoVoice1VolumeRate = 1.0f;
     constexpr float kZakoVoice2VolumeRate = 1.0f;
+
+    constexpr float kPlayerVoiceVolumeRate = 2.0f;
+    constexpr int kExecuteVoiceNum = 5;//暗殺・確殺のボイス(Execute0〜4.wav)
+    constexpr int kExecuteVoiceRate = 50;//流す確率(%)
+    constexpr int kAttackVoiceNum = 2;//攻撃のボイス(Attack0〜1.wav)
+    constexpr float kAttackVoiceVolumeRate = 2.0f;//攻撃・被弾のボイスはほかのボイスより大きく
+    constexpr int kAttackVoiceRate = 40;//流す確率(%)
+    constexpr int kVoiceCoolFrame = 27;//ボイスを鳴らしてから次の攻撃ボイスまであけるフレーム
 
     //ボスのボイス
     constexpr float kBossHadouVoiceVolumeRate = 1.5f;
@@ -198,6 +207,59 @@ void SoundManager::Init()
 		m_sounds[se.name] = LoadSoundMem(path.c_str(), kSEBufferNum);//無ければ-1(鳴らさないだけ)
 		m_seRates[se.name] = se.rate;
 	}
+
+	//SEの読み込み(ボス Kingmech)。候補は tools/AudiostockSearch/boss_se.html
+	const SeEntry bossSes[] = {
+		{ "BossBoot", "BossBoot.wav", kBossSEVolumeRate },//登場 目が光る
+		{ "BossRoar", "BossRoar.wav", kBossSEVolumeRate },//登場の咆哮・技6
+		{ "BossSwing", "BossSwing.wav", kBossSEVolumeRate },//技0 横なぎ(攻撃CSV)
+		{ "BossStomp", "BossStomp.wav", kBossSEVolumeRate },//技2 踏みつけ(攻撃CSV)
+		{ "BossPunch", "BossPunch.wav", kBossSEVolumeRate },//技3 地面パンチ(攻撃CSV)
+		{ "BossDash", "BossDash.wav", kBossSEVolumeRate },//技4 走り出しの噴射
+		{ "BossDashHit", "BossDashHit.wav", kBossSEVolumeRate },//技4 ぶつかる(攻撃CSV)
+		{ "BossMissileLaunch", "BossMissileLaunch.wav", kBossSEVolumeRate },//ミサイルを撃つ
+		{ "BossMissileWarn", "BossMissileWarn.wav", kBossSEVolumeRate },//予告の円
+		{ "BossMissileFall", "BossMissileFall.wav", kBossSEVolumeRate },//落ちてくる
+		{ "BossExplode", "BossExplode.wav", kBossSEVolumeRate },//ミサイルの着弾
+		{ "BossGatlingExplode", "BossGatlingExplode.wav", kBossSEVolumeRate },//投げ返したガトリングの爆発
+		{ "BossGatlingSupply", "BossGatlingSupply.wav", kBossSEVolumeRate },//ガトリングが付く
+	};
+	for (const auto& se : bossSes)
+	{
+		const std::string path = std::string("data/Sound/SE/Boss/") + se.file;
+		m_sounds[se.name] = LoadSoundMem(path.c_str(), kSEBufferNum);//無ければ-1(鳴らさないだけ)
+		m_seRates[se.name] = se.rate;
+	}
+	//プレイヤーのボイス
+	m_sounds["VoiceMissionContinue"] = LoadSoundMem("data/Sound/SE/Voice/MissionContinue.wav", 1);
+	m_seRates["VoiceMissionContinue"] = kPlayerVoiceVolumeRate;
+	m_sounds["VoiceMissionStart"] = LoadSoundMem("data/Sound/SE/Voice/MissionStart.wav", 1);//チャプター0の始まり
+	m_seRates["VoiceMissionStart"] = kPlayerVoiceVolumeRate;
+	m_sounds["VoiceUltStart"] = LoadSoundMem("data/Sound/SE/Voice/UltStart.wav", 1);//真血殺(「ぜんぶ　きる」)
+	m_seRates["VoiceUltStart"] = kPlayerVoiceVolumeRate;
+	//暗殺・確殺(うつくしい / きれいだ / さくら、ちる / 終わりだ / ちれ)
+	for (int i = 0; i < kExecuteVoiceNum; ++i)
+	{
+		const std::string name = "VoiceExecute" + std::to_string(i);
+		m_sounds[name] = LoadSoundMem(("data/Sound/SE/Voice/Execute" + std::to_string(i) + ".wav").c_str(), 1);
+		m_seRates[name] = kPlayerVoiceVolumeRate;
+	}
+	//攻撃(ふっ / はっ)
+	for (int i = 0; i < kAttackVoiceNum; ++i)
+	{
+		const std::string name = "VoiceAttack" + std::to_string(i);
+		m_sounds[name] = LoadSoundMem(("data/Sound/SE/Voice/Attack" + std::to_string(i) + ".wav").c_str(), 1);
+		m_seRates[name] = kAttackVoiceVolumeRate;
+	}
+	//被弾
+	m_sounds["VoiceDamage"] = LoadSoundMem("data/Sound/SE/Voice/Damage.wav", 1);
+	m_seRates["VoiceDamage"] = kAttackVoiceVolumeRate;
+	//ウミの無線(列車のエンディング)
+	m_sounds["VoiceUmiAmbush"] = LoadSoundMem("data/Sound/SE/Voice/UmiAmbush.wav", 1);
+	m_seRates["VoiceUmiAmbush"] = kPlayerVoiceVolumeRate;
+	m_sounds["VoiceUmiBeat"] = LoadSoundMem("data/Sound/SE/Voice/UmiBeat.wav", 1);
+	m_seRates["VoiceUmiBeat"] = kPlayerVoiceVolumeRate;
+
 	//焚き火・風は長いので1つだけ
 	m_sounds["TitleFire"] = LoadSoundMem("data/Sound/SE/UI/TitleFire.wav", 1);
 	m_seRates["TitleFire"] = kTitleFireSEVolumeRate;
@@ -270,6 +332,27 @@ void SoundManager::PlaySE(const std::string& name)
 
 
  
+}
+
+void SoundManager::PlayExecuteVoice()
+{
+	if (GetRand(99) >= kExecuteVoiceRate)return;
+	PlaySE("VoiceExecute" + std::to_string(GetRand(kExecuteVoiceNum - 1)));
+	m_voiceCoolFrame = kVoiceCoolFrame;
+}
+
+void SoundManager::PlayAttackVoice()
+{
+	if (m_voiceCoolFrame > 0)return;
+	if (GetRand(99) >= kAttackVoiceRate)return;
+	PlaySE("VoiceAttack" + std::to_string(GetRand(kAttackVoiceNum - 1)));
+	m_voiceCoolFrame = kVoiceCoolFrame;
+}
+
+void SoundManager::PlayDamageVoice()
+{
+	PlaySE("VoiceDamage");
+	m_voiceCoolFrame = kVoiceCoolFrame;
 }
 
 bool SoundManager::HasSE(const std::string& name)const
@@ -377,6 +460,8 @@ void SoundManager::FadeOutSE(const std::string& name, int frames)
 
 void SoundManager::Update()
 {
+	if (m_voiceCoolFrame > 0)--m_voiceCoolFrame;
+
 	//フェードアウト中のSEの音量を毎フレーム下げていく
 	for (auto it = m_seFades.begin(); it != m_seFades.end();)
 	{
@@ -407,6 +492,18 @@ void SoundManager::SetSELevel(int level)
 {
     m_seLevel = std::clamp(level, 0, kVolumeLevelMax);
     m_masterVolume2 = CalcMasterVolume(kDefaultSEVolume, m_seLevel);
+    ApplyPlayingSeVolume();
+}
+
+void SoundManager::SetVoiceLevel(int level)
+{
+    m_voiceLevel = std::clamp(level, 0, kVolumeLevelMax);
+    m_voiceVolume = CalcMasterVolume(kDefaultSEVolume, m_voiceLevel);
+    ApplyPlayingSeVolume();
+}
+
+void SoundManager::ApplyPlayingSeVolume()
+{
     //鳴っているSE(ループの足音など)にもすぐ反映
     for (const auto& [name, rate] : m_seRates)
     {
@@ -448,5 +545,6 @@ int SoundManager::CalcSeVolume(const std::string& name) const
 	{
 		rate = it->second;
 	}
-	return (std::min)(static_cast<int>(m_masterVolume2 * rate), kVolumeMax);
+	const int master = name.rfind("Voice", 0) == 0 ? m_voiceVolume : m_masterVolume2;
+	return (std::min)(static_cast<int>(master * rate), kVolumeMax);
 }

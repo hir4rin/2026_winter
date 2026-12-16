@@ -88,7 +88,7 @@ struct EnemyAttackNode
 
 	//SE
 	std::string seName;//SEの名前//空ならなし
-	float seFrameRate = -1.0f;//SEを鳴らす進行度//負の値なら鳴らさない
+	float seFrame = -1.0f;//SEを鳴らす攻撃のアニメのフレーム//負の値なら鳴らさない
 
 	int nextAttack = -1;//連撃するときの次のindex//負の値なら連撃しない
 };
@@ -133,7 +133,7 @@ struct EnemyAttackNodeType
 		AttackEndTimeFrame,
 		CoolTime,
 		SeName,
-		SeFrameRate,
+		SeFrame,
 		NextAttack,
 		Size,//列数
 	};

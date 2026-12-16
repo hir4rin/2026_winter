@@ -30,6 +30,7 @@ namespace
 	const std::string kStatusType = "BossEnemyKingmech";//EnemyStatus.csvのtype
 
 	constexpr float kModelScale = 3.45f;//モデルの大きさ//Tポーズで高さ約200なので約690
+	constexpr float kModelOffsetY = -20.0f;//浮いて見えるので見た目だけ下げる
 
 
 	constexpr float kToTargetPower = 3.0f;//プレイヤーの正面に行くようにknockBackする力
@@ -84,6 +85,7 @@ BossEnemyKingmech::BossEnemyKingmech(std::weak_ptr<Player> player, Vector3 start
 	m_modelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::KingmechModel));
 	m_waistFrame = MV1SearchFrame(m_modelHandle, "pelvis");//腰のボーン
 	m_modelScale = kModelScale;
+	m_modelOffsetY = kModelOffsetY;
 
 	//モデルの初期位置を設定する
 	Matrix4x4 rotY = Matrix4x4::MakeRotationY(0);
@@ -277,6 +279,7 @@ void BossEnemyKingmech::UpdateAttackEffect()
 		if (m_currentAttackIndex == kDashAttackIndex)
 		{
 			m_dashTrailHandle = effect.Play(AsyncData::KingmechDashTrailEffect, m_rb.m_pos, rotY, kAttackEffectScale);
+			System::GetInstance().GetSoundManager().PlaySE("BossDash");
 		}
 	}
 

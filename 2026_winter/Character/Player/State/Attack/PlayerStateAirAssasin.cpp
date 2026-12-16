@@ -135,6 +135,7 @@ void PlayerStateAirAssasin::Update()
 		{
 			assasinTarget->PlayFloorBlood(BloodAmount::Large);
 			System::GetInstance().GetBattleMgr()->RequestScreenBlood();
+			System::GetInstance().GetSoundManager().PlayExecuteVoice();
 			System::GetInstance().GetSoundManager().PlaySE("HitBlood");//血が噴き出す
 
 

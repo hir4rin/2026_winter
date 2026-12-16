@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ポートフォリオ 背景の案</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Inter:wght@700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#26262a;color:#ddd;font-family:'Noto Sans JP',sans-serif}
+#bar{position:sticky;top:0;z-index:10;background:#18181b;padding:10px 16px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #333}
+#bar .grp{display:flex;gap:4px;flex-wrap:wrap;align-items:center}
+#bar .lbl{font-size:12px;color:#888;width:52px}
+#bar button{background:#2c2c31;color:#ddd;border:1px solid #444;border-radius:4px;padding:3px 8px;font-size:13px;cursor:pointer;font-family:inherit}
+#bar button.on{background:#e8e8e8;color:#111;border-color:#e8e8e8}
+#bar button .sw{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#desc{padding:10px 18px 0;font-size:14px;color:#bbb}
+#desc b{color:#fff;font-size:16px;margin-right:10px}
+#view{padding:14px 18px 40px;display:grid;gap:18px}
+.cell .cap{font-size:13px;color:#aaa;margin-bottom:6px}
+.cell .cap b{color:#fff}
+.frame{position:relative;overflow:hidden;border-radius:4px;box-shadow:0 4px 18px rgba(0,0,0,.5);cursor:pointer}
+.slide{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;color:var(--ink);font-family:'Noto Sans JP',sans-serif}
+.bg{position:absolute;inset:0}
+.bg svg{position:absolute;left:0;top:0}
+.ct{position:absolute;inset:0}
+.ct .a{position:absolute}
+.ph{background:var(--ph);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--sub);font-size:24px}
+.card{background:var(--card);border:1px solid var(--line)}
+.h2{display:flex;align-items:center;gap:22px;font-size:54px;font-weight:900}
+.h2::before{content:'';width:14px;height:64px;background:var(--a)}
+.acc{color:var(--a)}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div class="grp"><span class="lbl">背景</span><span id="bbtn"></span></div>
+  <div class="grp"><span class="lbl">色</span><span id="cbtn"></span><span class="lbl" style="margin-left:18px">ページ</span><span id="sbtn"></span><span class="lbl" style="margin-left:18px">大きさ</span><span id="zbtn"></span><span class="lbl" style="margin-left:18px">中身</span><span id="obtn"></span></div>
+</div>
+<div id="desc"></div>
+<div id="view"></div>
+<script>
+const W=1920,H=1080;
+const COL=[['red','赤','#d23c3c'],['blue','青','#2f6fe0'],['teal','緑','#13998a'],['orange','橙','#ee7a28'],['purple','紫','#7550de'],['navy','紺','#1f3a6e'],['mono','黒','#2b2b2b']];
+let st={b:'all',c:'blue',s:'body',z:'m',o:'on'};
+
+// 色を混ぜる
+function hx(h){h=h.replace('#','');return [0,2,4].map(i=>parseInt(h.substr(i,2),16));}
+function mix(a,b,t){const A=hx(a),B=hx(b);return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('');}
+function rnd(seed){let s=seed;return()=>{s=(s*16807)%2147483647;return (s-1)/2147483646;};}
+const svg=(inner,extra='')=>`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" ${extra}>${inner}</svg>`;
+
+/* 背景: dark=文字を白にするか, f(a,page)=背景のHTML */
+const B=[
+{id:'01',name:'無地＋細い帯',dark:false,desc:'白に近い無地。上の端に色の細い帯だけ。いちばん読みやすい基本形。',
+ f:(a)=>`<div class="bg" style="background:#f8f8f6"></div><div class="bg" style="height:14px;background:${a}"></div><div class="bg" style="top:auto;height:6px;bottom:0;background:${mix(a,'#ffffff',.6)}"></div>`},
+{id:'02',name:'方眼',dark:false,desc:'薄い方眼紙。技術の資料らしく、整って見える。',
+ f:(a)=>`<div class="bg" style="background-color:#fbfbfa;background-image:linear-gradient(${mix(a,'#ffffff',.85)} 1.5px,transparent 1.5px),linear-gradient(90deg,${mix(a,'#ffffff',.85)} 1.5px,transparent 1.5px),linear-gradient(${mix(a,'#ffffff',.93)} 1px,transparent 1px),linear-gradient(90deg,${mix(a,'#ffffff',.93)} 1px,transparent 1px);background-size:120px 120px,120px 120px,24px 24px,24px 24px"></div>`},
+{id:'03',name:'ドット',dark:false,desc:'小さな点を規則正しく並べる。方眼よりやわらかい。',
+ f:(a)=>`<div class="bg" style="background-color:#fafafa;background-image:radial-gradient(${mix(a,'#ffffff',.65)} 2.6px,transparent 3px);background-size:40px 40px"></div>`},
+{id:'04',name:'斜めのストライプ',dark:false,desc:'ごく薄い斜線。動きが少し出る。',
+ f:(a)=>`<div class="bg" style="background:repeating-linear-gradient(-45deg,#fafafa 0 26px,${mix(a,'#ffffff',.93)} 26px 52px)"></div>`},
+{id:'05',name:'角から大きな円',dark:false,desc:'右上と左下から大きな円がのぞく。明るく今どき。',
+ f:(a)=>`<div class="bg" style="background:#fbfbfb"></div>`+svg(`<circle cx="1840" cy="80" r="420" fill="${mix(a,'#ffffff',.88)}"/><circle cx="1920" cy="-40" r="260" fill="${mix(a,'#ffffff',.75)}"/><circle cx="60" cy="1080" r="300" fill="${mix(a,'#ffffff',.9)}"/><circle cx="60" cy="1080" r="300" fill="none" stroke="${mix(a,'#ffffff',.7)}" stroke-width="3" transform="translate(70,-60)"/>`)},
+{id:'06',name:'斜めの色面',dark:false,desc:'右側を斜めに切った色の面。勢いが出る。',
+ f:(a,p)=>`<div class="bg" style="background:#fafafa"></div>`+svg(p==='cover'||p==='div'
+   ?`<polygon points="1180,0 1920,0 1920,1080 860,1080" fill="${mix(a,'#ffffff',.82)}"/><polygon points="1500,0 1920,0 1920,1080 1260,1080" fill="${mix(a,'#ffffff',.6)}"/>`
+   :`<polygon points="1640,0 1920,0 1920,1080 1500,1080" fill="${mix(a,'#ffffff',.9)}"/><polygon points="1800,0 1920,0 1920,1080 1720,1080" fill="${mix(a,'#ffffff',.75)}"/>`)},
+{id:'07',name:'パステルのグラデーション',dark:false,desc:'淡い色がふんわり混ざる(メッシュグラデーション)。やさしい印象。',
+ f:(a)=>`<div class="bg" style="background:radial-gradient(900px 700px at 0% 0%,${mix(a,'#ffffff',.75)},transparent 70%),radial-gradient(900px 800px at 100% 100%,${mix(mix(a,'#ff9ad5',.5),'#ffffff',.72)},transparent 70%),radial-gradient(800px 600px at 100% 0%,${mix(mix(a,'#9be7ff',.5),'#ffffff',.8)},transparent 70%),#fbfbfd"></div>`},
+{id:'08',name:'暗いグラデーション＋光',dark:true,desc:'暗い地に、色の光がぼんやり差す。スクショが映える。',
+ f:(a)=>`<div class="bg" style="background:radial-gradient(1000px 700px at 85% 0%,${mix(a,'#0e1016',.55)},transparent 70%),radial-gradient(800px 600px at 0% 100%,${mix(a,'#0e1016',.75)},transparent 70%),linear-gradient(160deg,#151821,#0b0d12)"></div>`},
+{id:'09',name:'下に波',dark:false,desc:'下の端に重なる波。やわらかく、動きがある。',
+ f:(a)=>{const w=(y,amp,ph,c)=>{let d=`M0 ${y}`;for(let x=0;x<=W;x+=40)d+=` L${x} ${(y+Math.sin(x/260+ph)*amp).toFixed(1)}`;return `<path d="${d} L${W} ${H} L0 ${H}Z" fill="${c}"/>`;};
+  return `<div class="bg" style="background:#fbfbfb"></div>`+svg(w(960,30,0,mix(a,'#ffffff',.85))+w(1000,24,2,mix(a,'#ffffff',.7))+w(1040,16,4,mix(a,'#ffffff',.5)));}},
+{id:'10',name:'等高線',dark:false,desc:'地図の等高線のような線。落ち着いていて情報の邪魔をしない。',
+ f:(a)=>{let g='';const cs=[[1650,180],[250,950]];cs.forEach(([cx,cy],k)=>{for(let i=1;i<=14;i++){const r=i*46;let d='';for(let t=0;t<=64;t++){const th=t/64*Math.PI*2;const rr=r*(1+.12*Math.sin(th*3+i*.4+k)+.06*Math.sin(th*5+i));d+=(t?'L':'M')+(cx+Math.cos(th)*rr*1.3).toFixed(1)+' '+(cy+Math.sin(th)*rr).toFixed(1);}g+=`<path d="${d}Z" fill="none" stroke="${mix(a,'#ffffff',.72)}" stroke-width="2"/>`;}});
+  return `<div class="bg" style="background:#fbfbfa"></div>`+svg(g);}},
+{id:'11',name:'六角形',dark:false,desc:'六角形のハニカム模様を右に寄せて薄く。メカっぽさが少し出る。',
+ f:(a)=>{let g='';const r=44,dx=r*Math.sqrt(3),dy=r*1.5;for(let row=-1;row<17;row++)for(let col=-1;col<26;col++){const x=col*dx+(row%2?dx/2:0),y=row*dy;const k=Math.max(0,(x-900)/1000);if(k<=0)continue;let d='';for(let i=0;i<6;i++){const th=Math.PI/180*(60*i-30);d+=(i?'L':'M')+(x+r*Math.cos(th)).toFixed(1)+' '+(y+r*Math.sin(th)).toFixed(1);}g+=`<path d="${d}Z" fill="${mix(a,'#ffffff',.97-k*.1)}" stroke="${mix(a,'#ffffff',.8)}" stroke-width="2" opacity="${Math.min(1,k*1.4).toFixed(2)}"/>`;}
+  return `<div class="bg" style="background:#fbfbfb"></div>`+svg(g);}},
+{id:'12',name:'ローポリ',dark:false,desc:'三角形を敷きつめた面。右に行くほど色がつく。',
+ f:(a)=>{const R=rnd(7);let g='';const s=120,pts=[];for(let j=0;j<=11;j++){pts[j]=[];for(let i=0;i<=18;i++)pts[j][i]=[(i-1)*s+(R()-.5)*70,(j-1)*s+(R()-.5)*70];}
+  for(let j=0;j<11;j++)for(let i=0;i<18;i++){const p=pts[j][i],q=pts[j][i+1],r=pts[j+1][i],t=pts[j+1][i+1];[[p,q,t],[p,t,r]].forEach(tri=>{const cx=(tri[0][0]+tri[1][0]+tri[2][0])/3;const k=Math.max(0,(cx-700)/1220);const fc=mix(a,'#ffffff',1-k*.35-R()*.06);g+=`<polygon points="${tri.map(v=>v.join(',')).join(' ')}" fill="${fc}" stroke="${fc}" stroke-width="1.5"/>`;});}
+  return svg(g);}},
+{id:'13',name:'紙の質感',dark:false,desc:'少しざらっとした紙。ぬくもりが出て、印刷物のように見える。',
+ f:(a)=>`<div class="bg" style="background:${mix('#f3efe7',a,.03)}"></div>`+svg(`<filter id="pn"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="4"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .25  0 0 0 0 .2  0 0 0 .16 0"/></filter><rect width="${W}" height="${H}" filter="url(#pn)"/>`)},
+{id:'14',name:'左の帯',dark:false,desc:'左の端に太い色の帯。章ごとに帯の色を変えるのもあり。',
+ f:(a,p)=>`<div class="bg" style="background:#fafafa"></div><div class="bg" style="width:${p==='cover'||p==='div'?120:56}px;background:${a}"></div><div class="bg" style="left:${p==='cover'||p==='div'?120:56}px;width:10px;background:${mix(a,'#ffffff',.6)}"></div>`},
+{id:'15',name:'ヘッダーとフッター',dark:false,desc:'上下に帯。下に名前とページ番号を入れる、資料らしい形。',
+ f:(a,p)=>`<div class="bg" style="background:#fafafa"></div><div class="bg" style="height:10px;background:${a}"></div><div class="bg" style="top:auto;bottom:0;height:56px;background:${mix(a,'#1a1a1a',.25)};color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 128px;font-size:22px;font-family:Inter"><span>[氏名] — PORTFOLIO</span><span>${{cover:'01',div:'02',body:'05',tech:'10'}[p]}</span></div>`},
+{id:'16',name:'四隅の線',dark:false,desc:'四隅にL字の線を置いた額縁。すっきりしていて上品。',
+ f:(a)=>{const c=mix(a,'#ffffff',.25),l=110,m=40;const L=(x,y,sx,sy)=>`<path d="M${x} ${y+sy*l} L${x} ${y} L${x+sx*l} ${y}" fill="none" stroke="${c}" stroke-width="5"/>`;
+  return `<div class="bg" style="background:#fafafa"></div>`+svg(L(m,m,1,1)+L(W-m,m,-1,1)+L(m,H-m,1,-1)+L(W-m,H-m,-1,-1)+`<rect x="${m+20}" y="${m+20}" width="${W-2*m-40}" height="${H-2*m-40}" fill="none" stroke="${mix(a,'#ffffff',.85)}" stroke-width="1.5"/>`);}},
+{id:'17',name:'回路の線',dark:false,desc:'基板の配線のような線を端に。プログラマーらしさが出る。',
+ f:(a)=>{const R=rnd(11);let g='';const c=mix(a,'#ffffff',.7);for(let n=0;n<30;n++){const right=n%3!==0,dir=right?-1:1;let x=right?W+10:-10,y=60+R()*(H-120);let d=`M${x} ${y.toFixed(0)}`;const steps=2+Math.floor(R()*3);for(let k=0;k<steps;k++){x+=dir*(40+R()*(right?160:110));d+=` L${x.toFixed(0)} ${y.toFixed(0)}`;if(k<steps-1){const dy=(R()<.5?-1:1)*(30+R()*90);x+=dir*Math.abs(dy);y+=dy;d+=` L${x.toFixed(0)} ${y.toFixed(0)}`;}}
+  g+=`<path d="${d}" fill="none" stroke="${c}" stroke-width="3"/><circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="8" fill="#fafafa" stroke="${c}" stroke-width="3"/>`;}
+  return `<div class="bg" style="background:#fafafa"></div>`+svg(g);}},
+{id:'18',name:'網点のグラデーション',dark:false,desc:'右下に向かって大きくなる点(ハーフトーン)。マンガやポップな雰囲気。',
+ f:(a)=>{let g='';for(let y=0;y<=H;y+=30)for(let x=0;x<=W;x+=30){const k=Math.max(0,((x-900)/1020+(y-300)/780)/2);if(k<=0)continue;g+=`<circle cx="${x+(y/30%2?15:0)}" cy="${y}" r="${(k*13).toFixed(1)}"/>`;}
+  return `<div class="bg" style="background:#fbfbfb"></div>`+svg(`<g fill="${mix(a,'#ffffff',.78)}">${g}</g>`);}},
+{id:'19',name:'同心円',dark:false,desc:'右に中心がある同心円の線。視線が中に集まる。',
+ f:(a)=>{let g='';for(let i=1;i<24;i++)g+=`<circle cx="1820" cy="980" r="${i*70}" fill="none" stroke="${mix(a,'#ffffff',.7+i*.008)}" stroke-width="${i%4?1.5:3}"/>`;
+  return `<div class="bg" style="background:#fbfbfb"></div>`+svg(g);}},
+{id:'20',name:'光の筋(暗)',dark:true,desc:'暗い地に斜めの光の線。スピード感があってかっこいい。',
+ f:(a)=>{const R=rnd(3);let g='';for(let i=0;i<34;i++){const x=R()*2600-400,len=200+R()*700,w=1+R()*3;g+=`<line x1="${x}" y1="${R()*H}" x2="${x+len*.5}" y2="${0}" stroke="url(#lg)" stroke-width="${w.toFixed(1)}" opacity="${(.35+R()*.65).toFixed(2)}" transform="translate(0,${(R()*H).toFixed(0)})"/>`;}
+  return `<div class="bg" style="background:linear-gradient(160deg,#12141b,#08090d)"></div>`+svg(`<defs><linearGradient id="lg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${a}" stop-opacity="0"/><stop offset="1" stop-color="${mix(a,'#ffffff',.3)}"/></linearGradient></defs>${g}`);}},
+{id:'21',name:'ボケの光(暗)',dark:true,desc:'暗い地にぼけた光の玉。やわらかくて華やか。',
+ f:(a)=>{const R=rnd(21);let g='';for(let i=0;i<22;i++){const r=30+R()*140;g+=`<circle cx="${(R()*W).toFixed(0)}" cy="${(R()*H).toFixed(0)}" r="${r.toFixed(0)}" fill="${mix(a,'#ffffff',R()*.5)}" opacity="${(.06+R()*.14).toFixed(2)}"/>`;}
+  return `<div class="bg" style="background:radial-gradient(1200px 800px at 70% 30%,${mix(a,'#0b0c10',.8)},#0b0c10)"></div>`+svg(`<filter id="bk"><feGaussianBlur stdDeviation="8"/></filter><g filter="url(#bk)">${g}</g>`);}},
+{id:'22',name:'上下2色',dark:false,desc:'上を色、下を白に分ける。見出しの所が帯のようになる。',
+ f:(a,p)=>`<div class="bg" style="background:#fafafa"></div><div class="bg" style="height:${p==='cover'?1080:p==='div'?1080:200}px;width:${p==='cover'?760:1920}px;${p==='cover'?'left:auto;right:0;':''}background:${mix(a,'#ffffff',.84)}"></div>`},
+{id:'23',name:'星空(暗)',dark:true,desc:'暗い紺に小さな光の点。静かで深みがある。',
+ f:(a)=>{const R=rnd(5);let g='';for(let i=0;i<260;i++)g+=`<circle cx="${(R()*W).toFixed(0)}" cy="${(R()*H).toFixed(0)}" r="${(R()*R()*3+.6).toFixed(1)}" fill="#fff" opacity="${(.15+R()*.6).toFixed(2)}"/>`;
+  return `<div class="bg" style="background:radial-gradient(1400px 900px at 80% 110%,${mix(a,'#0a0e1a',.6)},#0a0e1a 70%)"></div>`+svg(g);}},
+{id:'24',name:'二重の枠',dark:false,desc:'外側に色の枠、内側に細い線。賞状や本の表紙のようにきちんと見える。',
+ f:(a)=>`<div class="bg" style="background:${mix(a,'#ffffff',.2)}"></div><div class="bg" style="inset:22px;background:#fbfbfa"></div><div class="bg" style="inset:38px;border:2px solid ${mix(a,'#ffffff',.5)}"></div>`},
+{id:'25',name:'単色の暗いグラデーション',dark:true,desc:'選んだ色を暗くしたグラデーションだけ。シンプルで重厚。',
+ f:(a)=>`<div class="bg" style="background:linear-gradient(135deg,${mix(a,'#000000',.55)},${mix(a,'#000000',.85)})"></div>`},
+{id:'26',name:'大きな文字の透かし',dark:false,desc:'ページの見出しの英字を大きく薄く敷く。中身は変えずに雰囲気が出る。',
+ f:(a,p)=>`<div class="bg" style="background:#fafafa"></div><div class="bg" style="font-family:Inter;font-weight:900;font-size:340px;line-height:1;color:${mix(a,'#ffffff',.87)};top:auto;bottom:-40px;left:auto;right:-10px;text-align:right;white-space:nowrap">${{cover:'PROFILE',div:'WORKS',body:'OVERVIEW',tech:'TECH'}[p]}</div>`},
+];
+
+/* 中身(今のテンプレートの配置をそのまま) */
+const PG=[['cover','表紙(プロフィール)'],['div','中扉'],['body','本文(ゲーム概要)'],['tech','技術']];
+const CT={
+cover:()=>`
+ <div class="a" style="left:128px;top:150px;width:1000px">
+  <div style="font-family:Inter;font-weight:700;font-size:24px;letter-spacing:.2em;color:var(--sub)">PORTFOLIO 2026</div>
+  <div style="font-size:70px;font-weight:900;line-height:1.25;margin-top:20px">[〇〇を〇〇する<br>プログラマー]</div>
+  <div style="display:grid;grid-template-columns:150px 1fr;gap:12px 8px;margin-top:40px;font-size:27px">
+   ${['名前','学校','メール','GitHub','YouTube'].map(k=>`<b class="acc">${k}</b><span>：[${k}]</span>`).join('')}</div>
+  <div class="card" style="margin-top:34px;padding:22px 30px;font-size:25px"><b class="acc">スキル</b>
+   <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px 20px;margin-top:10px">${['C++','C#・Unity','HLSL','Photoshop','Illustrator','PremierePro','GitHub','[その他]'].map(s=>`<span>◆ ${s}</span>`).join('')}</div></div>
+ </div>
+ <div class="a ph" style="left:1260px;top:150px;width:540px;height:740px;border-radius:20px;border:8px solid var(--ink)">[自分の写真]</div>`,
+div:()=>`
+ <div class="a" style="left:180px;top:330px">
+  <div style="font-family:Inter;font-weight:900;font-size:200px;line-height:.9" class="acc">01</div>
+  <div style="font-size:110px;font-weight:900;margin-top:30px">就活作品</div>
+  <div style="font-size:32px;color:var(--sub);margin-top:16px">[作品名] の紹介</div></div>`,
+body:()=>`
+ <div class="a h2" style="left:128px;top:90px">ゲーム概要</div>
+ <div class="a ph" style="right:128px;top:84px;width:220px;height:84px">[作品ロゴ]</div>
+ <div class="a card" style="left:128px;top:230px;width:620px;height:740px;padding:34px;font-size:28px;line-height:1.6;display:flex;flex-direction:column;gap:24px">
+  <p><span class="acc">■ </span>目標は<b class="acc">[ゲームの目的]</b>こと</p><p><span class="acc">■ </span><b class="acc">[操作①]</b>と<b class="acc">[②]</b>を駆使して[〇〇]しよう！！</p><p><span class="acc">■ </span><b class="acc">[見せ場のアクション]</b>で[気持ちいい要素]を狙おう！！</p>
+  <div class="ph" style="width:260px;height:200px;margin-top:auto">[キャラ画像]</div></div>
+ ${[0,1,2,3].map(i=>`<div class="a" style="left:${800+(i%2)*510}px;top:${230+Math.floor(i/2)*370}px"><div style="font-size:24px;margin-bottom:8px">▼[場面${i+1}]</div><div class="ph" style="width:480px;height:280px">[スクショ]</div></div>`).join('')}`,
+tech:()=>`
+ <div class="a h2" style="left:128px;top:90px">技術的に1番頑張ったこと</div>
+ <div class="a card" style="left:0;right:0;margin:0 auto;width:1300px;top:230px;padding:24px;text-align:center;font-size:56px;font-weight:900;border-left:12px solid var(--a)">[〇〇]の<span class="acc">[キーワード]</span>を良くすること</div>
+ <div class="a" style="left:128px;top:420px;font-size:32px;font-weight:700;color:var(--sub)">そのためにやった技術的挑戦</div>
+ ${[0,1,2].map(i=>`<div class="a" style="left:${128+i*565}px;top:490px"><div class="acc" style="font-size:36px;font-weight:900;margin-bottom:12px">${'①②③'[i]}[技術名]</div><div class="ph" style="width:530px;height:330px">[スクショ・図]</div></div>`).join('')}`,
+};
+
+function vars(b){
+ return b.dark?'--ink:#f2f2f4;--sub:#a8adb9;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.16);--ph:rgba(255,255,255,.07);'
+  :'--ink:#1e2026;--sub:#6c707a;--card:rgba(255,255,255,.78);--line:rgba(0,0,0,.12);--ph:rgba(0,0,0,.05);';
+}
+function slide(b,p){
+ const a0=COL.find(c=>c[0]===st.c)[2];
+ const a=b.dark&&st.c==='mono'?'#d8d8d8':b.dark&&st.c==='navy'?'#5b84d6':a0;
+ return `<div class="slide" style="${vars(b)}--a:${b.dark?mix(a,'#ffffff',.25):a}"><div class="bg">${b.f(a0===a?a:a,p)}</div>${st.o==='on'?`<div class="ct">${CT[p]()}</div>`:''}</div>`;
+}
+const Z={s:[4,3],m:[3,2],l:[2,1]};
+function render(){
+ bbtn.innerHTML=`<button data-b="all" class="${st.b==='all'?'on':''}">全部</button>`+B.map(b=>`<button data-b="${b.id}" class="${st.b===b.id?'on':''}">${b.id} ${b.name}</button>`).join('');
+ cbtn.innerHTML=COL.map(c=>`<button data-c="${c[0]}" class="${st.c===c[0]?'on':''}"><i class="sw" style="background:${c[2]}"></i>${c[1]}</button>`).join('');
+ sbtn.innerHTML=[['all','4枚']].concat(PG).map(([k,n])=>`<button data-s="${k}" class="${st.s===k?'on':''}">${n.replace(/\(.*\)/,'')}</button>`).join('');
+ zbtn.innerHTML=[['s','小'],['m','中'],['l','大']].map(([k,n])=>`<button data-z="${k}" class="${st.z===k?'on':''}">${n}</button>`).join('');
+ obtn.innerHTML=[['on','あり'],['off','背景だけ']].map(([k,n])=>`<button data-o="${k}" class="${st.o===k?'on':''}">${n}</button>`).join('');
+ const b=B.find(x=>x.id===st.b);
+ const cells=[];
+ if(b){(st.s==='all'?PG:PG.filter(x=>x[0]===st.s)).forEach(([k,n])=>cells.push({b,k,cap:n}));
+  desc.innerHTML=`<b>${b.id}　${b.name}</b>${b.desc}`;}
+ else{const k=st.s==='all'?'body':st.s;B.forEach(x=>cells.push({b:x,k,cap:`<b>${x.id}</b> ${x.name}${x.dark?'　<span style="color:#888">(暗)</span>':''}`}));
+  desc.innerHTML=`<b>全部の背景</b>${PG.find(x=>x[0]===k)[1]}のページで並べています。クリックでその背景の4枚を開きます。`;}
+ const cols=b?(st.s==='all'?Z[st.z][1]:1):Z[st.z][0];
+ view.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+ view.innerHTML=cells.map(c=>`<div class="cell"><div class="cap">${c.cap}</div><div class="frame" data-open="${c.b.id}">${slide(c.b,c.k)}</div></div>`).join('');
+ fit();
+ history.replaceState(null,'','#'+[st.b,st.c,st.s,st.z,st.o].join(','));
+}
+function fit(){document.querySelectorAll('.frame').forEach(f=>{const sc=f.clientWidth/W;f.style.height=H*sc+'px';f.firstElementChild.style.transform=`scale(${sc})`;});}
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button');
+ if(t){for(const k of ['b','c','s','z','o'])if(t.dataset[k])st[k]=t.dataset[k];render();return;}
+ const f=e.target.closest('.frame');
+ if(f&&st.b==='all'){st.b=f.dataset.open;st.s='all';render();scrollTo(0,0);}
+});
+document.addEventListener('keydown',e=>{const i=B.findIndex(x=>x.id===st.b);if(i<0)return;
+ if(e.key==='ArrowRight'){st.b=B[(i+1)%B.length].id;render();}if(e.key==='ArrowLeft'){st.b=B[(i-1+B.length)%B.length].id;render();}});
+addEventListener('resize',fit);
+const h=decodeURIComponent(location.hash.slice(1)).split(',');['b','c','s','z','o'].forEach((k,i)=>{if(h[i])st[k]=h[i];});
+render();
+</script>
+</body>
+</html>

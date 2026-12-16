@@ -39,6 +39,7 @@ namespace
 	//音(BGMは演出が終わってから)
 	constexpr int kWindFadeFrame = 60;//着地したら風を消していく
 	constexpr float kLeapWhooshDelay = 4.0f;//踏み切りから跳び上がる風切りまで
+	constexpr float kVoiceDelay = 20.0f;//着地から「任務を続行する」まで
 }
 
 PlayerStateStartMovie::PlayerStateStartMovie(std::weak_ptr<Player> player, const PlayerStartMovieFrame& frame) :
@@ -128,6 +129,12 @@ void PlayerStateStartMovie::Update()
 	}
 
 	UpdateFallTrail(*player);
+
+	if (!m_isVoicePlayed && m_frameCount >= m_frame.LandFrame() + kVoiceDelay)
+	{
+		System::GetInstance().GetSoundManager().PlaySE("VoiceMissionContinue");
+		m_isVoicePlayed = true;
+	}
 
 	if (m_frameCount >= m_frame.TotalFrame())
 	{

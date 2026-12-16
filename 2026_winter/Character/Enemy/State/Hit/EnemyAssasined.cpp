@@ -82,6 +82,7 @@ void EnemyAssasined::Update()
 			owner->PlayHeadBreakBlood(AsyncData::BloodAssassinEffect);
 			owner->PlayFloorBlood(BloodAmount::Large);
 			System::GetInstance().GetBattleMgr()->RequestScreenBlood();
+			System::GetInstance().GetSoundManager().PlayExecuteVoice();
 		}
 		break;
 	case AssasinState::Execute:

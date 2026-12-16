@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>攻撃のボイスの候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>攻撃のボイスの候補(ふっ・はっ・はぁっ)</h1>
+  <div class="hint">12/16 に audiostock のボイスから探した、女性の攻撃の掛け声。高さは試聴の音を測った中央の値(今のプレイヤーのボイスは約240→190Hz。掛け声はふつう話す声より高くなる)。<b>耳では選んでいない</b>。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"fu", name:"ふっ(弱攻撃・息)", aim:"X の連続攻撃で3〜4割の確率で鳴らす短い息。今のプレイヤーのボイスは声の高さが約240→190Hzの落ち着いた声なので、高さ(試聴の音を測った中央の値)が低い物ほど合いやすい。",
+   list:[
+   [260463,"「ふっ」格闘ゲームなどのシステムボイスに","0:00","雪月花。高さ約195Hz・一番低い。同じ人の ふっ・はっ が3つずつある(260463〜260472)",1],
+   [1047715,"【バトル掛け声】ふっ！【女性・低め】","0:00","ぬっぴぃ。約320Hz。同じシリーズに はっ・はぁああ・被弾の声もそろっている",1],
+   [260468,"「ふっ」格闘ゲームなどのシステムボイスに","0:00","雪月花。約305Hz",1],
+   [260471,"「ふっ」格闘ゲームなどのシステムボイスに","0:00","雪月花。約400Hz(強め)",0],
+   [1500872,"ふ！（気合い、バトル、女の子）","0:00","komiya hairu。約345Hz",0],
+   [10253,"ふっ","0:00","須藤水波。約390Hz",0],
+   [13197,"ふっ！(Type-C)","0:00","ステレオポッシ。約475Hz",0],
+   [95234,"ふっ！【攻撃、掛け声】","0:00","夢前 黎。約510Hz・高め",0],
+   [184490,"ふっ(ジャンプ、回避)","0:00","菅 紗佑里。約580Hz・高め。回避の声に",0],
+ ]},
+ { id:"ha", name:"はっ(弱攻撃の最後・強攻撃)", aim:"連続攻撃の最後と Y で必ず鳴らす掛け声。",
+   list:[
+   [260469,"「はっ」格闘ゲームなどのシステムボイスに","0:00","雪月花。約310Hz。ふっ と同じ人でそろえられる",1],
+   [870763,"はっ！（気合い・女性）","0:00","komiya hairu。約285Hz・息が多め",1],
+   [1047716,"【バトル掛け声】はっ！【女性・低め】","0:00","ぬっぴぃ。約395Hz",1],
+   [260466,"「はっ」格闘ゲームなどのシステムボイスに","0:00","雪月花。息だけに近い(高さが測れなかった)",0],
+   [260472,"「はっ」格闘ゲームなどのシステムボイスに","0:00","雪月花。約410Hz(強め)",0],
+   [13214,"はっ！(Type-E)","0:00","ステレオポッシ。約315Hz",0],
+   [172314,"和風掛け声_女性_はっ！_Dry","0:00","STUDIO KNIGHTS。約450Hz・和風",0],
+   [8136,"「はっ」","0:00","祇園キタ。約445Hz",0],
+   [95237,"はっ！【攻撃、掛け声】","0:00","夢前 黎。約525Hz・高め",0],
+ ]},
+ { id:"haa", name:"はぁっ(溜め攻撃・スキル・大技)", aim:"力を込めた長めの掛け声。",
+   list:[
+   [1047717,"【バトル掛け声】はぁああ！【女性・低め】","0:01","ぬっぴぃ。約295Hz",1],
+   [870764,"はぁ！（気合い２・女性）","0:00","komiya hairu。約365Hz",1],
+   [1047718,"【バトル掛け声】ええぇい！【女性・低め】","0:01","ぬっぴぃ",0],
+   [95236,"はあああっ！【攻撃、掛け声】","0:00","夢前 黎。高め",0],
+   [461386,"ふっ、はっ、くらいな！【戦闘:女】","0:02","紫月 むら。1つのファイルに3つ入り(切り分けて使う)",0],
+ ]},
+ { id:"dmg", name:"おまけ: 被弾(同じ人でそろえるなら)", aim:"攻撃の声と同じ人の被弾の声。ぬっぴぃの低めのシリーズは被弾もそろっている。",
+   list:[
+   [1047734,"【バトル掛け声】くっ…！【女性・低め】","0:00","ぬっぴぃ",0],
+   [1047736,"【バトル掛け声】くはっ！【女性・低め】","0:00","ぬっぴぃ",0],
+   [1047735,"【バトル掛け声】ううぅっ！【女性・低め】","0:00","ぬっぴぃ",0],
+   [870765,"くはっ！（ダメージ２・女性）","0:00","komiya hairu",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("voice_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("voice_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

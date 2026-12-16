@@ -111,6 +111,7 @@ void KingmechGatling::FinishSupply()
 	const MATRIX mat = CalcSupplyMatrix();
 	const Vector3 pos(mat.m[3][0], mat.m[3][1], mat.m[3][2]);
 	EffectManager::GetInstance().Play(AsyncData::KingmechMissileExplodeEffect, pos, 0.0f, kSupplyEffectScale);
+	System::GetInstance().GetSoundManager().PlaySE("BossGatlingSupply");
 
 	//本体のメッシュに切り替える
 	MV1SetMeshVisible(boss->m_modelHandle, m_bossMeshIndex, TRUE);

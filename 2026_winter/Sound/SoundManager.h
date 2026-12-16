@@ -28,6 +28,12 @@ public:
 	void Update();
 
 	void PlaySE(const std::string& name);
+	//暗殺・確殺のボイス(半分の確率で、5つからランダム)
+	void PlayExecuteVoice();
+	//攻撃のボイス(前のボイスから間隔をあけて、確率で)
+	void PlayAttackVoice();
+	//被弾のボイス
+	void PlayDamageVoice();
 	bool HasSE(const std::string& name)const;//読めている音か
 	void PlayBgm(const std::string& name);//同じ曲が鳴っていれば何もしない
 	void ChangeBgm(const std::string& name, int fadeFrames);//今の曲をフェードアウトしながら切り替える
@@ -42,8 +48,10 @@ public:
 	static constexpr int kVolumeLevelDefault = 7;
 	void SetBgmLevel(int level);
 	void SetSELevel(int level);
+	void SetVoiceLevel(int level);
 	int GetBgmLevel()const { return m_bgmLevel; }
 	int GetSELevel()const { return m_seLevel; }
+	int GetVoiceLevel()const { return m_voiceLevel; }
 
 	//ミュート(全音量を0にする)の切り替え。F3キーに割り当てる想定
 	void ToggleMute();
@@ -75,6 +83,9 @@ private:
 	int m_masterVolume2 = kDefaultSEVolume;//255が最大
 	int m_bgmLevel = kVolumeLevelDefault;//BGMの段階
 	int m_seLevel = kVolumeLevelDefault;//SEの段階
+	int m_voiceVolume = kDefaultSEVolume;//ボイスのマスター音量(名前が Voice で始まる音)
+	int m_voiceLevel = kVolumeLevelDefault;//ボイスの段階
+	void ApplyPlayingSeVolume();//鳴っているSEに今の音量を反映
 	//見た目用
 	int m_currentBgm = -1;
 	std::string m_currentBgmName;
@@ -83,6 +94,8 @@ private:
 	
 	//フェードアウト中のSEの一覧
 	std::vector<SeFade> m_seFades;
+
+	int m_voiceCoolFrame = 0;//0になるまで攻撃ボイスを鳴らさない
 };
 
 

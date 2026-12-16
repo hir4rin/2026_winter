@@ -14,11 +14,12 @@ namespace
 	constexpr int kRepeatInterval = 6;
 
 	const char* const kBarSlot = "　　　　　　";//値の枠の幅(全角の空白6個分)
-	const char* const kItemNames[] = { "BGM", "SE", "戻る" };
+	const char* const kItemNames[] = { "BGM", "SE", "ボイス", "戻る" };
 	const char* const kHelps[] =
 	{
 		"音楽の大きさ。7 が標準。",
 		"効果音の大きさ。7 が標準。",
+		"声の大きさ。7 が標準。",
 		"ポーズに戻る。",
 	};
 }
@@ -82,6 +83,15 @@ void SoundOptionScene::ChangeValue(int d)
 		m_ui.StartValueChange(m_cursor, d);
 		break;
 	}
+	case MenuItem::Voice:
+	{
+		const int now = sound.GetVoiceLevel();
+		sound.SetVoiceLevel(now + d);
+		if (sound.GetVoiceLevel() == now)return;
+		m_ui.StartValueChange(m_cursor, d);
+		sound.PlaySE("VoiceAttack0");//変えた大きさで聞かせる
+		break;
+	}
 	default:
 		break;
 	}
@@ -100,6 +110,7 @@ void SoundOptionScene::ApplyToUI()
 		};
 	setLevel(values[static_cast<int>(MenuItem::Bgm)], sound.GetBgmLevel());
 	setLevel(values[static_cast<int>(MenuItem::Se)], sound.GetSELevel());
+	setLevel(values[static_cast<int>(MenuItem::Voice)], sound.GetVoiceLevel());
 
 	m_ui.SetValueSlot(kBarSlot);//バーは枠の幅で描くので広くとる
 	m_ui.SetValues(values);

@@ -256,6 +256,7 @@ void KingmechFinisher::ChangePhase(Phase next)
 	{
 	case Phase::Stance:
 		System::GetInstance().GetSoundManager().PlaySE("FinisherCharge");
+		System::GetInstance().GetSoundManager().PlaySE("VoiceUltStart");//「ぜんぶ　きる」(真血殺と同じ)
 		//カメラ①: プレイヤーの後ろから膝をついたボスを見る//急降下までこの位置のまま
 		playerState->PlayAnim(playerState->GetAnimNameOf(kStanceAnim), true, 1.0f, -1.0f, 0.0f);
 		playerState->SetUltSword(true);

@@ -29,6 +29,7 @@ private:
 	{
 		Bgm,//BGMの音量
 		Se,//SEの音量
+		Voice,//ボイスの音量
 		Back,//戻る
 		Num
 	};

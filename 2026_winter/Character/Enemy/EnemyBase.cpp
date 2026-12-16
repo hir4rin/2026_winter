@@ -1123,9 +1123,9 @@ void EnemyBase::InitializeAttackList(const std::vector<std::vector<std::string>>
 		node.attackEndTimeFrame = std::stof(tokens[EnemyAttackNodeType::AttackEndTimeFrame]);
 		node.coolTime = std::stof(tokens[EnemyAttackNodeType::CoolTime]);
 
-		//SE//名前が空ならなし、鳴らす進行度は空欄なら-1(鳴らさない)
+		//SE//名前が空ならなし、鳴らすフレームは空欄なら-1(鳴らさない)
 		node.seName = tokens[EnemyAttackNodeType::SeName];
-		node.seFrameRate = tokens[EnemyAttackNodeType::SeFrameRate].empty() ? -1.0f : std::stof(tokens[EnemyAttackNodeType::SeFrameRate]);
+		node.seFrame = tokens[EnemyAttackNodeType::SeFrame].empty() ? -1.0f : std::stof(tokens[EnemyAttackNodeType::SeFrame]);
 
 		//連撃//-1なら連撃しない
 		node.nextAttack = std::stoi(tokens[EnemyAttackNodeType::NextAttack]);
@@ -1272,6 +1272,7 @@ void EnemyBase::DieByStolenWeapon()
 			.isChangeCamera = false,
 		};
 		player->StartSkillKessatsu(setting, m_rb.m_pos + kStolenChestOffset);
+		System::GetInstance().GetSoundManager().PlaySE("KessatsuHit");//ほかの血殺と同じ音
 	}
 
 	m_hp = 0;

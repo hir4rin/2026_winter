@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kingmech(ボス)の SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kingmech(ボス)の SE の候補</h1>
+  <div class="hint">12/16 に audiostock のタイトルで選んだ候補。<b>耳では選んでいない</b>。トドメの音は <code>finisher_se.html</code>(決定済み)。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。選んだら audiostock から落として、番号を伝えてください(ゲームに入れるのは Claude)。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"boot", name:"① 登場: 目が光る(起動)", aim:"KingmechAppear で目が光る瞬間(今は仮でトドメの溜めの音)。重い機械が目を覚ます音。",
+   list:[
+   [1505965,"巨大マシン・ロボットの迫力の起動音","0:04","",1],
+   [1505967,"巨大マシン・ロボットの迫力の起動音","0:06","長め",0],
+   [1216262,"ブオーン　重いメカ、マシンの起動音","0:03","",1],
+   [1398811,"巨大ロボット　軋み　キュイーン","0:03","起き上がる所に",0],
+   [1680426,"巨大ロボ召喚　グイーンズバン","0:07","",0],
+ ]},
+ { id:"roar", name:"② 咆哮(登場で吠える・技6の Roar)", aim:"登場の最後と、攻撃の6番(Roar のアニメ)で使う。メカの雄叫び。",
+   list:[
+   [1077321,"ヴァオー　ヒト型メカ兵器の雄叫び","0:02","",1],
+   [1288773,"メカ系のクリーチャーの咆哮2","0:02","1288767〜1288780 の7本",1],
+   [1288780,"メカ系のクリーチャーの咆哮7","0:02","",0],
+   [1094381,"怪獣の鳴き声・恐竜・咆哮・叫び・力強い","0:03","生き物寄り",0],
+   [1377708,"ガオーン(堂々とした怪獣の遠吠え)","0:08","長い",0],
+ ]},
+ { id:"step", name:"③ 足音(歩く・走る)", aim:"重い機械の足音。1歩ずつ鳴らすので1歩の音(ワンショット)がよい。",
+   list:[
+   [1036104,"効果音｜巨大ロボットの足音 A","0:02","",1],
+   [115442,"巨大ロボットの足音","0:02","",1],
+   [52777,"ロボットの足音（ズシン）","0:01","短い",0],
+   [1257584,"巨大な足音・衝撃 「ドスン」ワンショット","0:01","",1],
+   [1750924,"ズガシャン！アニメ風巨大ロボットの足音","0:00","",0],
+   [953537,"巨大ロボットの足音＿その４","0:02","",0],
+ ]},
+ { id:"swing", name:"④ 横なぎ(技0)の振り", aim:"大きな腕を横に振る風圧(エフェクトは 44.5F)。重い風切り＋機械の駆動。",
+   list:[
+   [1644087,"ブオン！重くうなる風切り音","0:01","同じ名前が 1644096〜1644103",1],
+   [995622,"重い風切り音・素振り・通過B#5","0:01","#1〜#10・B#1〜B#5",1],
+   [995614,"重い風切り音・素振り・通過#8","0:02","",0],
+   [1717628,"[ガシューン]メカ・ロボ・駆動","0:02","振り始めに重ねる",0],
+ ]},
+ { id:"stomp", name:"⑤ 踏みつけ(技2)", aim:"足で地面を踏み鳴らす。地響き。",
+   list:[
+   [1094353,"怪獣の大きな足音・ドスン・ズドーン 1","0:02","",1],
+   [1298585,"怪獣の大きな足音・ドスン・ズドーン 2","0:03","",0],
+   [721733,"巨大なロボットの足音：重い衝撃","0:06","",1],
+   [1010839,"効果音｜巨大ロボットの衝撃音 A","0:04","",0],
+   [668050,"重い衝撃の影響クリーチャーの踏みつけ","0:03","シリーズ 668042〜668050",0],
+ ]},
+ { id:"punch", name:"⑥ 地面パンチ(技3)", aim:"左手で地面を叩く(29F)。地面が割れる衝撃。",
+   list:[
+   [13244,"ズドーン！パンチや大砲などの重い打撃音","0:02","",1],
+   [1476027,"戦闘　叩き落し　ダガーン","0:01","",1],
+   [1752538,"ヒュゥゥズドォン！巨大隕石が地面を抉る音","0:06","長め・派手",0],
+   [1040898,"地割れの様な音、地震などの表現の時のSE","0:06","重ねる用",0],
+   [52523,"地震魔法（地割れ発生）","0:04","",0],
+ ]},
+ { id:"dash", name:"⑦ ダッシュアタック(技4)", aim:"走り出しにブースターを噴かして突っ込む → 22F でぶつかる。噴射＋ぶつかる音。",
+   list:[
+   [104545,"巨大ロボットのブースター噴射","0:13","長い。頭だけ使う",1],
+   [322221,"スーパーロボ加速時のスラスター音","0:03","",1],
+   [1728408,"長い噴出【持続】高速噴射　シュバーン","0:08","",0],
+   [78433,"ドゴッ(タックル、体当たり、ダメージ)","0:00","ぶつかる所",1],
+   [1606987,"ロボット　合体アクション　チュゴーイン","0:02","",0],
+ ]},
+ { id:"mlaunch", name:"⑧ ミサイルの発射", aim:"ミサイルのターンで1発撃つたび(30F おき)。",
+   list:[
+   [955311,"ミサイル発射音A０１","0:02","A01〜A07(955311〜955327)",1],
+   [955319,"ミサイル発射音A０３","0:02","",0],
+   [40784,"アニメにありそうなミサイルの発射音","0:05","",0],
+   [1601937,"発射　小型ロケット　ズボッキュンキュン","0:02","",0],
+ ]},
+ { id:"mwarn", name:"⑨ ミサイルの予告の円", aim:"足元に赤い円が出る(着弾まで 45F)。短い警告音。",
+   list:[
+   [1464827,"ﾋﾟﾋﾟﾋﾟ(注意・警告する音)","0:01","",1],
+   [147596,"ピピピ(警告音、ゲーム魔法、発見)","0:02","",1],
+   [119884,"コックピットなどの細かい電子音_04","0:01","01〜09",0],
+ ]},
+ { id:"mfall", name:"⑩ ミサイルが落ちてくる", aim:"着弾の 15F 前から真下に落ちる。ヒューン。",
+   list:[
+   [42262,"ヒューン〜ドンのヒューン","0:02","",1],
+   [114180,"衝撃　ヒューン　ピューン　ドン　落下","0:04","落下＋着弾",0],
+   [146160,"ヒューンシュワシュワ (飛行する音)","0:02","",0],
+ ]},
+ { id:"mexp", name:"⑪ ミサイルの着弾の爆発", aim:"ミサイル1発の着弾。数が多いので短めがよい。",
+   list:[
+   [60305,"ボーン(着弾音、爆発、単発)","0:02","",1],
+   [65824,"ドカーン（爆発音、被弾）","0:02","",1],
+   [744240,"短い重い爆発バースト","0:04","ガトリングの爆発に",1],
+   [1557601,"ミサイルが着弾した衝撃音","0:10","長い",0],
+   [60306,"ボボボボーン(着弾、爆発、複数)","0:03","",0],
+ ]},
+ { id:"gsupply", name:"⑫ ガトリングの補給(落ちてきて付く)", aim:"上から落ちてきて右腕にガシャンと付く。",
+   list:[
+   [73249,"【機械/ロボット系013】ガシャン","0:02","",1],
+   [60620,"【機械/ロボット系012】ウィーンガチャ","0:01","",0],
+   [1477944,"ズドン　ドキュン　発射　合体　ドッキング","0:01","",1],
+   [1526685,"ロボット　変形合体　ガキュルルモザチュー","0:03","",0],
+ ]},
+ { id:"gexp", name:"⑬ 投げ返したガトリングの爆発(ガードブレイクの後)", aim:"奪ったガトリングを投げてボスに当たった瞬間。一番大きいご褒美の爆発。金属が弾ける・破片が飛ぶ・重い。ミサイルの着弾(⑪)より派手に。",
+   list:[
+   [744240,"短い重い爆発バースト","0:04","",1],
+   [322547,"爆発　ドカーン　ドーン　衝撃　機械的","0:07","322547〜322562 のシリーズ",1],
+   [61658,"アニメにありそうな爆発音+破片が飛び散る","0:04","",1],
+   [1212731,"金属的な響きを持つ、爆発・破壊音","0:06","",1],
+   [895069,"金属系の爆発音","0:06","",0],
+   [56962,"爆発音、その後金属が飛び散る","0:13","長い。頭だけ使う",0],
+   [591940,"重い衝撃爆発爆発と爆弾","0:03","",0],
+   [644936,"重いマルチ爆発","0:08","連続",0],
+   [744060,"重い固体爆発","0:11","",0],
+   [913097,"爆発破片による大爆発","0:10","",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("boss_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("boss_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

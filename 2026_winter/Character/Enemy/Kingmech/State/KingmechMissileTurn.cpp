@@ -137,4 +137,5 @@ void KingmechMissileTurn::FireAtPlayer()
 	Vector3 landPos = player->GetRigidBody().GetPos();
 	landPos.y = owner->m_arenaCenter.y;
 	owner->FireMissile(landPos);
+	System::GetInstance().GetSoundManager().PlaySE("BossMissileLaunch");
 }

@@ -3760,3 +3760,41 @@
 - プレイヤーの移動の向き(`PlayerState.cpp` の `GetCameraAngleH`)は今の `m_angleH` のままでよい(画面の向きと合う)。
 - 対象を切り替えたときの位置の lerp(30F)は残してある。
 - Debug・Release(x64)ともビルドは通った。**ゲームでの確認はまだ**(遅れ具合・切り返したときの回り方)。
+
+### 2026-12-16 攻撃・被弾のボイス
+- 音: `data/Sound/SE/Voice/Attack0.wav`(audiostock 1047715「ふっ」)・`Attack1.wav`(788191「はっ」)・`Damage.wav`(1047735「ううぅっ」)。ダウンロードの mp3 を ffmpeg で 44.1kHz モノラル・前後の無音を切る・ピーク -1dB にした。
+- `SoundManager::PlayAttackVoice()`: 振りの SE を鳴らした所(`PlayerStateAttackBase::UpdateSwingSe`。コンボ・溜め攻撃)で呼ぶ。`m_voiceCoolFrame` が0なら `kAttackVoiceRate`(40%)で2つからランダムに鳴らす。ボイス(攻撃・被弾・暗殺/確殺)を鳴らすと `kVoiceCoolFrame`(27F)にし、`SoundManager::Update` で毎フレーム1ずつ減らす(実フレーム)。値は SoundManager.cpp 先頭。
+- `PlayDamageVoice()`: `Player::OnDamage` で HP を減らした直後(無敵時間中は鳴らない)。
+- Debug(x64)でビルドは通った。**ゲームで聞く確認はまだ**(確率・間隔・音量)。
+- (追記)攻撃・被弾のボイスを大きくした: wav を +6dB してリミッターで頭を -1dB に抑えた(平均で +2〜4.6dB)、音量の倍率を `kAttackVoiceVolumeRate`(2.0。ほかのボイスは 1.5)。
+- (追記)**ボイスの音量**: `SoundManager::SetVoiceLevel / GetVoiceLevel`(段階は BGM・SE と同じ 0〜10、7 が標準)。名前が `Voice` で始まる音(プレイヤーのボイス・ウミの無線)は SE ではなくボイスのマスター音量を使う(`CalcSeVolume`)。敵のボイス(ZakoVoice・BossHadouVoice など)は SE のまま。
+  サウンド設定(`SoundOptionScene`)に「ボイス」の行を足した。値を変えると `VoiceAttack0` を鳴らす。音量の段階は保存していない(BGM・SE と同じ)。画面での確認はまだ。
+- (追記)**チャプター0(列車、`StageType::Train`)の始まりに「任務を開始する」**: `data/Sound/SE/Voice/MissionStart.wav`(ダウンロードのアンジーさんの wav をそのまま)、`VoiceMissionStart`。列車は登場演出が無いので、`SceneMain::Init` で `m_startVoiceFrame` = `kStartVoiceFrame`(50F。フェードイン30F＋間)にして、`NormalUpdate` で0になったら鳴らす。リスポーンでは鳴らさない。ゲームで聞く確認はまだ。
+
+### 2026-12-16 ボス Kingmech の SE(つなぎだけ。音はまだ)
+- 候補の試聴ページ: `../tools/AudiostockSearch/boss_se.html`(13場面。タイトルで選んだだけで耳では選んでいない)。
+- `SoundManager` で `data/Sound/SE/Boss/〜.wav` を読む(`bossSes`、倍率 `kBossSEVolumeRate`)。**ファイルが無ければ鳴らないだけ**なので、選んだ音をこの名前で置けば鳴る。
+  | 名前 | 鳴らす所 |
+  |---|---|
+  | BossBoot | `KingmechAppear` 目が光る(無ければ今まで通り仮の FinisherCharge) |
+  | BossRoar | `KingmechAppear` 吠える／技6(攻撃CSV) |
+  | BossSwing / BossStomp / BossPunch / BossDashHit | 技0・2・3・4(攻撃CSV の seName / seFrame) |
+  | BossDash | 技4 の走り出し(土煙と同じ所) |
+  | BossMissileLaunch | `KingmechMissileTurn` 1発撃つたび |
+  | BossMissileWarn / BossMissileFall / BossExplode | `KingmechMissile` 予告の円・落ち始め・着弾 |
+  | BossGatlingExplode | `KingmechGatlingWeapon` 投げ返したガトリングの爆発 |
+  | BossGatlingSupply | `KingmechGatling::FinishSupply` |
+  | BossMetalHit | `BossEnemyKingmech::OnDamage`(当たるたび) |
+- **敵の攻撃CSV の SE を鳴らすようにした**: `EnemyAttack::Update` で攻撃のアニメが `seFrame` を過ぎたら `seName` を1回鳴らす(全部の敵)。列は前は「進行度」(`seFrameRate`)だったが、どこも使っていなかったので**フレーム**(`seFrame`)に変えた(6つの攻撃CSVの説明の行も直した)。Kingmech 以外の CSV は空のまま。
+  Kingmech の値: 0 横なぎ 44F・2 踏みつけ 28F・3 地面パンチ 29F・4 ダッシュ 22F(エフェクト・判定の始まりに合わせた)、6 Roar は 30F(判定 37F の少し前。見て直す)。
+- 足音(候補③)はまだつないでいない(歩きのアニメの足が着くフレームが要る)。
+- Debug(x64)でビルドは通った。
+- (追記)**12本を入れた**(`../tools/SePrep/PrepBossSe.sh` で無音を切ってピーク -1dB。落とした `audiostock_番号.mp3` から作り直せる)。
+  BossBoot 1398811 / BossRoar 1094381 / BossStep 115442(まだ鳴らしていない) / BossSwing 1644087 / BossStomp 1298585(2.8秒で切る) / BossPunch 1476027 / BossDash 322221 / BossMissileLaunch 955311 / BossMissileWarn 119884 / BossMissileFall 42262 / BossExplode 60305 / BossGatlingSupply 60620。
+  BossGatlingExplode 1212731(投げ返したガトリングの爆発、約3.3秒)も入れた。**まだ無い**: BossDashHit(ダッシュでぶつかる)。
+- (追記)ボスを斬った金属の音(BossMetalHit)は**ユーザーの判断でやめた**(読み込み・呼び出しとも消した)。
+- 音量はどれも倍率1.0。ゲームでの聞こえ方はまだ確かめていない。
+- (追記)壁走りから離れるとき(`PlayerStateWallRunKick::Enter`、A で蹴る・壁が切れる)にも `WallKick` の音を鳴らす。
+- (追記)「ぜんぶ　きる」(`VoiceUltStart`)は必殺技の発動(1回目の LT)ではなく、**真血殺(2回目の LT、`PlayerStateUlt::Enter`)で溜めの音と同時に鳴らす**ようにした。発動のときはボイス無し。
+- (追記)Kingmech のトドメ(`KingmechFinisher`)でも、構え(Stance)に入ったとき溜めの音と同時に「ぜんぶ　きる」(`VoiceUltStart`)を鳴らす。
+- (追記)Kingmech が少し浮いて見えるので、見た目だけ20下げた(`BossEnemyKingmech.cpp` 先頭の `kModelOffsetY`)。`CharacterBase::m_modelOffsetY`(標準0)を `UpdateAngleAndPos` の位置に足す。足元の位置・当たり判定・影は変わらない。

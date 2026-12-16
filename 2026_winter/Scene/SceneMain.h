@@ -77,6 +77,7 @@ private:
 	StageType m_stageType;//遊ぶステージ(StageSelectSceneで選んだもの)
 	std::optional<RespawnInfo> m_respawn;//リスポーンで作り直したときの引き継ぎ
 	const char* m_startMovieBgm = nullptr;//登場演出が終わったら流す曲(流したら nullptr)
+	int m_startVoiceFrame = -1;//0になったら「任務を開始する」(-1 なら鳴らさない)
 	std::optional<TrainingManager::Settings> m_trainingSettings;//トレーニングを作り直したときの設定
 	std::shared_ptr<Player> m_player;
 	std::shared_ptr<EnemyManager> m_enemyManager;

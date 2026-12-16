@@ -520,6 +520,7 @@ void Player::OnDamage(Collider& other, AttackData& data)
 		m_hp -= static_cast<int>(data.attackPower);
 		//ダメージが入った瞬間にSEとエフェクトを出す
 		//System::GetInstance().GetSoundManager().PlaySE("PlayerHit");
+		System::GetInstance().GetSoundManager().PlayDamageVoice();
 		EffectManager::GetInstance().Play(AsyncData::PlayerDamageEffect, m_rb.m_pos + Vector3(0.0f, kDamageEffectHeight, 0.0f), 0.0f, kDamageEffectScale);
 		if (auto cameraManager = m_cameraManager.lock())
 		{

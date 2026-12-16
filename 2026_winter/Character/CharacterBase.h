@@ -133,6 +133,7 @@ protected:
 	float m_targetTiltAngle = 0.0f;//目標の傾き
 	float m_headAngle = 0.0f;//今の頭の向き(体の正面からの角度)
 	float m_modelScale = 1.0f;//モデルの大きさ//ボスを大きくする用
+	float m_modelOffsetY = 0.0f;//見た目だけ上下にずらす(足元の位置・当たり判定は変えない)
 
 
 	Vector3 m_targetVec = {};//移動したい方向のベクトル

@@ -21,6 +21,7 @@ KingmechMissile::KingmechMissile(std::weak_ptr<CharacterBase> owner, const Vecto
 	m_landPos(landPos)
 {
 	m_warningEffect = EffectManager::GetInstance().Play(AsyncData::KingmechMissileWarningEffect, m_landPos, 0.0f, kEffectScale);
+	System::GetInstance().GetSoundManager().PlaySE("BossMissileWarn");
 }
 
 KingmechMissile::~KingmechMissile()
@@ -57,12 +58,14 @@ void KingmechMissile::ChangePhase(Phase next)
 	{
 	case Phase::Falling:
 		EffectManager::GetInstance().Play(AsyncData::KingmechMissileFallEffect, m_landPos, 0.0f, kEffectScale);
+		System::GetInstance().GetSoundManager().PlaySE("BossMissileFall");
 		break;
 	case Phase::Explode:
 		//着弾したら予告の円は消す
 		StopEffekseer3DEffect(m_warningEffect);
 		m_warningEffect = -1;
 		EffectManager::GetInstance().Play(AsyncData::KingmechMissileExplodeEffect, m_landPos, 0.0f, kEffectScale);
+		System::GetInstance().GetSoundManager().PlaySE("BossExplode");
 		CreateExplodeCol();
 		break;
 	default:

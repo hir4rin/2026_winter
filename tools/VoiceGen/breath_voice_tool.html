@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>攻撃の息のボイスの合成</title>
+<style>
+  :root { --bg:#151316; --panel:#211d22; --line:#3a3238; --text:#eee6e8; --sub:#a8999e; --accent:#c8323c; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 "Yu Gothic UI","Meiryo",sans-serif; }
+  .wrap { max-width:1100px; margin:0 auto; padding:16px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .note { color:var(--sub); font-size:12px; margin:0 0 12px; }
+  .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px; }
+  button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 14px; font:inherit; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.main { background:var(--accent); border-color:var(--accent); font-weight:bold; font-size:16px; padding:10px 28px; }
+  button.on { border-color:var(--accent); color:#fff; box-shadow:inset 0 0 0 1px var(--accent); }
+  canvas { width:100%; height:120px; background:#0c0b0d; border:1px solid var(--line); border-radius:6px; display:block; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:10px; }
+  .grp { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .grp h2 { font-size:13px; margin:0 0 6px; color:#fff; }
+  .row { display:grid; grid-template-columns:100px 1fr 52px; gap:6px; align-items:center; font-size:12px; color:var(--sub); }
+  .row input { width:100%; }
+  .row span { text-align:right; color:var(--text); }
+  select { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px; font:inherit; }
+  textarea { width:100%; height:70px; background:#0c0b0d; color:var(--text); border:1px solid var(--line); border-radius:6px; font:12px monospace; margin-top:12px; }
+  #export { display:none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>攻撃の息のボイス(ふっ・はっ)の合成</h1>
+  <p class="note">低めでハスキーな大人の女性の声をねらった合成音(声帯のパルス＋息の雑音を口の形の共鳴に通す)。録音ではないので機械っぽさは残る。プリセットを選んで、つまみで変えて、WAV で保存できる。下の欄の設定は MakeVoice.ps1 のプリセットに貼れる。</p>
+  <div class="bar" id="presets"></div>
+  <div class="bar">
+    <button class="main" id="play">▶ 再生</button>
+    <button id="rhythm">連続攻撃っぽく鳴らす</button>
+    <button id="jiggle">少し揺らす</button>
+    <button id="save">WAV を保存</button>
+    <label class="note" style="margin:0">音の高さ <select id="pitch"><option value="0.9">低め</option><option value="1" selected>そのまま</option><option value="1.1">高め</option></select></label>
+  </div>
+  <canvas id="wave" width="1100" height="120"></canvas>
+  <div class="grid" id="params"></div>
+  <textarea id="json" spellcheck="false"></textarea>
+  <pre id="export"></pre>
+</div>
+<script>
+'use strict';
+const SR = 44100;
+
+// 日本語の女性の母音のフォルマント(Hz)と帯域幅
+const VOWELS = {
+  a: { f:[850,1350,2900,3900,4900], b:[90,110,170,250,300] },
+  u: { f:[380,1550,2750,3900,4900], b:[60,100,160,250,300] },
+};
+
+const PARAMS = [
+  ['子音', [
+    ['cons',    '子音の種類', 0, 1, 1, v => v ? 'は(h)' : 'ふ(ɸ)'],
+    ['consMs',  '子音の長さms', 20, 140, 1],
+    ['consGain','子音の強さ', 0, 1.5, 0.01],
+  ]],
+  ['母音', [
+    ['vowel',   '母音', 0, 1, 1, v => v ? 'あ' : 'う'],
+    ['vowelMs', '母音の長さms', 10, 300, 1],
+    ['voiceAmt','声の量', 0, 1, 0.01],
+    ['fScale',  '声道の長さ', 0.85, 1.1, 0.005],
+  ]],
+  ['声の高さ', [
+    ['f0Start', '始まりHz', 120, 400, 1],
+    ['f0Peak',  '山Hz', 120, 450, 1],
+    ['f0End',   '終わりHz', 100, 400, 1],
+    ['jitter',  '揺れ(jitter)', 0, 0.06, 0.001],
+  ]],
+  ['声質', [
+    ['breath',  'かすれ(息)', 0, 1, 0.01],
+    ['effort',  '力み', 0, 1, 0.01],
+    ['rough',   'ざらつき', 0, 0.5, 0.01],
+    ['creak',   '終わりのきしみ', 0, 1, 0.01],
+    ['warmth',  '低音の厚み', 0, 2, 0.01],
+    ['presence','声の通り(2〜4k)', 0, 2, 0.01],
+    ['bwScale', '響きのゆるさ', 0.6, 3, 0.01],
+  ]],
+  ['仕上げ', [
+    ['cutMs',   '止め(っ)ms', 3, 40, 1],
+    ['room',    '響き', 0, 0.4, 0.01],
+    ['seed',    '乱数', 1, 99, 1],
+  ]],
+];
+
+const PRESETS = {
+  'ふっ1': {cons:0,consMs:55,consGain:0.7,vowel:0,vowelMs:55,voiceAmt:0.8,fScale:0.95,f0Start:225,f0Peak:228,f0End:190,jitter:0.006,breath:0.3,effort:0.25,rough:0.03,creak:0.1,warmth:1.0,presence:1.0,bwScale:1.6,cutMs:14,room:0.05,seed:3},
+  'ふっ2': {cons:0,consMs:45,consGain:0.8,vowel:0,vowelMs:40,voiceAmt:0.6,fScale:0.95,f0Start:215,f0Peak:217,f0End:185,jitter:0.006,breath:0.35,effort:0.2,rough:0.03,creak:0.05,warmth:1.0,presence:0.9,bwScale:1.7,cutMs:12,room:0.05,seed:7},
+  'ふっ3': {cons:0,consMs:40,consGain:0.6,vowel:0,vowelMs:70,voiceAmt:0.9,fScale:0.95,f0Start:238,f0Peak:242,f0End:195,jitter:0.005,breath:0.25,effort:0.35,rough:0.03,creak:0.1,warmth:0.9,presence:1.1,bwScale:1.5,cutMs:14,room:0.05,seed:11},
+  'はっ1': {cons:1,consMs:50,consGain:0.5,vowel:1,vowelMs:90,voiceAmt:1,fScale:0.95,f0Start:235,f0Peak:240,f0End:195,jitter:0.006,breath:0.25,effort:0.3,rough:0.03,creak:0.1,warmth:1.1,presence:1.0,bwScale:1.8,cutMs:16,room:0.05,seed:5},
+  'はっ2': {cons:1,consMs:40,consGain:0.45,vowel:1,vowelMs:75,voiceAmt:1,fScale:0.95,f0Start:242,f0Peak:248,f0End:205,jitter:0.005,breath:0.22,effort:0.38,rough:0.03,creak:0.08,warmth:1.0,presence:1.1,bwScale:1.7,cutMs:14,room:0.05,seed:9},
+  'はっ3': {cons:1,consMs:60,consGain:0.55,vowel:1,vowelMs:100,voiceAmt:0.95,fScale:0.94,f0Start:220,f0Peak:222,f0End:185,jitter:0.007,breath:0.3,effort:0.25,rough:0.04,creak:0.15,warmth:1.2,presence:0.9,bwScale:1.9,cutMs:18,room:0.05,seed:13},
+  'はぁっ': {cons:1,consMs:50,consGain:0.5,vowel:1,vowelMs:190,voiceAmt:1,fScale:0.95,f0Start:245,f0Peak:250,f0End:190,jitter:0.006,breath:0.22,effort:0.45,rough:0.04,creak:0.12,warmth:1.0,presence:1.2,bwScale:1.6,cutMs:20,room:0.08,seed:17},
+};
+
+let cur = Object.assign({}, PRESETS['はっ1']);
+let curName = 'はっ1';
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+
+// Klatt の2次の共鳴器(直流の利得1)
+class Reso {
+  constructor() { this.y1 = 0; this.y2 = 0; }
+  run(x, f, bw) {
+    const r = Math.exp(-Math.PI * bw / SR);
+    const B = 2 * r * Math.cos(2 * Math.PI * f / SR), C = -r * r, A = 1 - B - C;
+    const y = A * x + B * this.y1 + C * this.y2;
+    this.y2 = this.y1; this.y1 = y; return y;
+  }
+}
+
+function render(p, pitchMul = 1) {
+  const R = rng(p.seed * 7919);
+  const nz = () => R() * 2 - 1;
+  const consN = Math.round(p.consMs * SR / 1000);
+  const vowN = Math.round(p.vowelMs * SR / 1000);
+  const cutN = Math.round(p.cutMs * SR / 1000);
+  const creakN = Math.round(p.creak * 0.05 * SR);
+  const tail = Math.round((0.05 + p.room * 0.8) * SR);
+  const N = consN + vowN + cutN + creakN + tail;
+  const out = new Float32Array(N);
+  const V = p.vowel ? VOWELS.a : VOWELS.u;
+  const fs = V.f.map((f, i) => f * p.fScale * (i === 0 ? 1 + p.effort * 0.12 * p.vowel : 1));
+  const bws = V.b.map(b => b * (p.bwScale ?? 1));
+  const presR = new Reso(), airR = new Reso(); let warm = 0;
+  const cas = [0,1,2,3,4].map(() => new Reso());
+  const fr1 = new Reso(), fr2 = new Reso(), fr3 = new Reso();
+  const voiceOn = Math.max(0, consN - Math.round(0.015 * SR));
+  const vowEnd = consN + vowN;
+
+  // 声帯のパルス(Rosenberg)。力むほど閉じるのが速く明るい音になる
+  const oq = lerp(0.7, 0.42, p.effort) + p.breath * 0.1;
+  const tn = lerp(0.38, 0.18, p.effort);
+  let ph = 0, prevG = 0, amp = 1, per = 0, f0 = p.f0Start;
+  let lp = 0;
+
+  for (let i = 0; i < N; i++) {
+    // 声の大きさ
+    let vEnv = 0;
+    if (i >= voiceOn && i < vowEnd + cutN) {
+      const a = smooth((i - voiceOn) / (0.02 * SR));
+      const d = 1 - 0.25 * (i - consN) / Math.max(1, vowN);
+      const c = i < vowEnd ? 1 : Math.pow(1 - (i - vowEnd) / cutN, 2);
+      vEnv = a * Math.min(1, d) * c;
+    }
+    // 声の高さ: 上がってから下がる
+    const vt = (i - consN) / Math.max(1, vowN);
+    if (vt < 0.25) f0 = lerp(p.f0Start, p.f0Peak, smooth(Math.max(0, vt) / 0.25));
+    else f0 = lerp(p.f0Peak, p.f0End, smooth((vt - 0.25) / 0.75));
+    let curF0 = f0 * pitchMul;
+    // 終わりのきしみ(低く不規則なパルス)
+    const inCreak = i >= vowEnd && i < vowEnd + cutN + creakN;
+    if (inCreak) curF0 = 70 + 30 * R();
+
+    ph += curF0 * (1 + per) / SR;
+    if (ph >= 1) {
+      ph -= 1;
+      per = (R() * 2 - 1) * p.jitter;
+      amp = 1 - p.rough * (R() < 0.5 ? 1 : 0) - (R() * 0.1 * p.rough);
+    }
+    let g = 0;
+    const tp = oq * 0.65, tc = oq * tn;
+    if (ph < tp) g = 0.5 * (1 - Math.cos(Math.PI * ph / tp));
+    else if (ph < tp + tc) g = Math.cos(Math.PI / 2 * (ph - tp) / tc);
+    const dg = (g - prevG) * 30; prevG = g;
+
+    let creakAmp = 0;
+    if (inCreak) {
+      const k = (i - vowEnd) / Math.max(1, cutN + creakN);
+      creakAmp = p.creak * 0.6 * (1 - k) * smooth(k * 6);
+    }
+    const voiced = dg * amp * (vEnv * p.voiceAmt + creakAmp);
+
+    // 息の雑音: 子音の間は強く、母音ではかすれとして残る
+    let hEnv = 0;
+    if (i < consN) hEnv = smooth(i / (0.012 * SR)) * p.consGain;
+    else if (i < vowEnd + cutN) {
+      const k = (i - consN) / Math.max(1, vowN * 0.4);
+      hEnv = lerp(p.consGain, 0, smooth(Math.min(1, k)));
+    }
+    const asp = p.breath * vEnv * (0.35 + 0.65 * g) * 0.9;
+    const hNoise = nz() * ((p.cons ? hEnv : hEnv * 0.25) + asp);
+
+    // 声道(フォルマントの縦つなぎ)
+    let x = voiced + hNoise * (i < consN ? 0.9 : 0.6);
+    const wide = i < consN ? 1.6 : 1;
+    for (let k = 0; k < 5; k++) x = cas[k].run(x, fs[k], bws[k] * wide);
+
+    // ふ(ɸ)の唇の摩擦: 広く平たい雑音
+    let fr = 0;
+    if (!p.cons) {
+      const n = nz() * hEnv;
+      fr = fr1.run(n, 900, 1200) * 0.6 + fr2.run(n, 2400, 2200) * 0.3 + fr3.run(n, 5000, 4000) * 0.08;
+    }
+    const src = voiced + hNoise * 0.3;
+    const pres = presR.run(src, 3300 * p.fScale, 1800) + airR.run(src, 5500, 3500) * 0.6;
+    let y = x + fr * 0.3 + pres * (p.presence ?? 0) * 0.7;
+    warm += (y - warm) * (2 * Math.PI * 320 / SR);
+    y += warm * (p.warmth ?? 0) * 1.5;
+    // 低音を切る
+    lp += (y - lp) * (2 * Math.PI * 80 / SR);
+    out[i] = y - lp;
+  }
+
+  // 小さな部屋の響き(櫛形フィルタ)
+  if (p.room > 0) {
+    const dry = out.slice();
+    const delays = [1557, 1617, 1491, 1422].map(d => Math.round(d * 0.6));
+    for (const d of delays) {
+      const buf = new Float32Array(N); const fb = 0.6;
+      for (let i = 0; i < N; i++) { const v = dry[i] + (i >= d ? buf[i - d] * fb : 0); buf[i] = v; out[i] += v * p.room * 0.25; }
+    }
+  }
+  // ピーク -1dB にそろえて、無音の後ろを切る
+  let peak = 0; for (const v of out) peak = Math.max(peak, Math.abs(v));
+  const gain = peak > 0 ? 0.891 / peak : 1;
+  let last = 0;
+  for (let i = 0; i < N; i++) { out[i] *= gain; if (Math.abs(out[i]) > 0.002) last = i; }
+  const len = Math.min(N, last + Math.round(0.01 * SR));
+  const res = out.slice(0, len);
+  const fo = Math.round(0.005 * SR);
+  for (let i = 0; i < fo && i < len; i++) res[len - 1 - i] *= i / fo;
+  return res;
+}
+
+function toWav(data) {
+  const buf = new ArrayBuffer(44 + data.length * 2), v = new DataView(buf);
+  const s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  s(0, 'RIFF'); v.setUint32(4, 36 + data.length * 2, true); s(8, 'WAVE'); s(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, SR, true); v.setUint32(28, SR * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  s(36, 'data'); v.setUint32(40, data.length * 2, true);
+  for (let i = 0; i < data.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, data[i])) * 32767, true);
+  return new Uint8Array(buf);
+}
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+
+// 書き出し用: #export で全プリセットを base64 の WAV で出す
+if (location.hash === '#export') {
+  const lines = [];
+  const FILE = {'ふっ1':'fu_01','ふっ2':'fu_02','ふっ3':'fu_03','はっ1':'ha_01','はっ2':'ha_02','はっ3':'ha_03','はぁっ':'haa_01'};
+  for (const [name, p] of Object.entries(PRESETS)) lines.push((FILE[name] || 'v' + lines.length) + ':' + b64(toWav(render(p))));
+  document.getElementById('export').textContent = 'BEGIN\n' + lines.join('\n') + '\nEND';
+}
+
+let ctx = null;
+function play(data, when = 0) {
+  ctx = ctx || new AudioContext({ sampleRate: SR });
+  const b = ctx.createBuffer(1, data.length, SR); b.copyToChannel(data, 0);
+  const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(ctx.currentTime + when);
+}
+function draw(data) {
+  const c = document.getElementById('wave'), g = c.getContext('2d');
+  g.clearRect(0, 0, c.width, c.height);
+  g.strokeStyle = '#c8323c'; g.beginPath();
+  const step = Math.max(1, Math.floor(data.length / c.width));
+  for (let x = 0; x < c.width && x * step < data.length; x++) {
+    let mn = 1, mx = -1;
+    for (let j = 0; j < step; j++) { const v = data[x * step + j] || 0; mn = Math.min(mn, v); mx = Math.max(mx, v); }
+    g.moveTo(x, (1 - mx) * c.height / 2); g.lineTo(x, (1 - mn) * c.height / 2);
+  }
+  g.stroke();
+  g.fillStyle = '#a8999e'; g.font = '12px sans-serif'; g.fillText((data.length / SR * 1000).toFixed(0) + ' ms', 8, 16);
+}
+const pitchMul = () => parseFloat(document.getElementById('pitch').value);
+function refresh(doPlay) {
+  const d = render(cur, pitchMul()); draw(d);
+  document.getElementById('json').value = JSON.stringify(cur);
+  if (doPlay) play(d);
+}
+function buildUI() {
+  const pr = document.getElementById('presets');
+  for (const name of Object.keys(PRESETS)) {
+    const b = document.createElement('button'); b.textContent = name;
+    if (name === curName) b.classList.add('on');
+    b.onclick = () => { curName = name; cur = Object.assign({}, PRESETS[name]); [...pr.children].forEach(x => x.classList.toggle('on', x === b)); syncUI(); refresh(true); };
+    pr.appendChild(b);
+  }
+  const box = document.getElementById('params');
+  for (const [title, rows] of PARAMS) {
+    const g = document.createElement('div'); g.className = 'grp'; g.innerHTML = '<h2>' + title + '</h2>';
+    for (const [key, label, min, max, step, fmt] of rows) {
+      const r = document.createElement('div'); r.className = 'row';
+      r.innerHTML = `<label>${label}</label><input type="range" min="${min}" max="${max}" step="${step}" data-k="${key}"><span></span>`;
+      const inp = r.querySelector('input'), sp = r.querySelector('span');
+      inp.oninput = () => { cur[key] = parseFloat(inp.value); sp.textContent = fmt ? fmt(cur[key]) : cur[key]; refresh(false); };
+      inp.onchange = () => refresh(true);
+      inp._show = () => { inp.value = cur[key]; sp.textContent = fmt ? fmt(cur[key]) : cur[key]; };
+      g.appendChild(r);
+    }
+    box.appendChild(g);
+  }
+  document.getElementById('play').onclick = () => refresh(true);
+  document.getElementById('pitch').onchange = () => refresh(true);
+  document.getElementById('jiggle').onclick = () => {
+    const R = Math.random;
+    cur.seed = 1 + Math.floor(R() * 99);
+    for (const k of ['f0Start', 'f0Peak', 'f0End']) cur[k] = Math.round(cur[k] * (0.95 + R() * 0.1));
+    for (const k of ['consMs', 'vowelMs']) cur[k] = Math.round(cur[k] * (0.85 + R() * 0.3));
+    syncUI(); refresh(true);
+  };
+  document.getElementById('rhythm').onclick = () => {
+    const names = ['ふっ1', 'はっ1', 'ふっ3', 'はっ2', 'はぁっ'];
+    names.forEach((n, i) => play(render(PRESETS[n], pitchMul()), i * 0.32 + (i === 4 ? 0.15 : 0)));
+  };
+  document.getElementById('save').onclick = () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([toWav(render(cur, pitchMul()))], { type: 'audio/wav' }));
+    a.download = 'voice_' + curName + '.wav'; a.click();
+  };
+  document.getElementById('json').onchange = e => { try { cur = JSON.parse(e.target.value); syncUI(); refresh(true); } catch (_) {} };
+}
+function syncUI() { document.querySelectorAll('#params input').forEach(i => i._show()); }
+if (location.hash !== '#export') { buildUI(); syncUI(); refresh(false); }
+</script>
+</body>
+</html>

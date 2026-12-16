@@ -28,6 +28,8 @@ void PlayerStateWallRunKick::Enter()
 	auto player = m_owner.lock();
 	if (!player) return;
 
+	System::GetInstance().GetSoundManager().PlaySE("WallKick");
+
 	//今の速度方向(壁走りの進行方向)//水平成分だけを使う
 	Vector3 velDir = player->m_rb.m_vel;
 	velDir.y = 0.0f;

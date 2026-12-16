@@ -46,6 +46,7 @@
 namespace
 {
 	constexpr int kBgmFadeFrame = 30;//前のシーンのBGMからの切り替え
+	constexpr int kStartVoiceFrame = 50;//チャプター0が始まってから「任務を開始する」まで(フェードイン30F＋間)
 	//グリッドの範囲と間隔
 	constexpr float kGridRange = 500.0f;
 	constexpr float kGridSpan = 100.0f;
@@ -196,6 +197,8 @@ void SceneMain::Init()
 	{
 		System::GetInstance().GetSoundManager().ChangeBgm(stageInfo.bgm, kBgmFadeFrame);
 	}
+	//チャプター0(列車)の始まりは画面が明けてから「任務を開始する」
+	if (m_stageType == StageType::Train && !m_respawn) m_startVoiceFrame = kStartVoiceFrame;
 	m_phaseManager = std::make_shared<PhaseManager>();
 	if (!spawnData.empty())
 	{
@@ -290,6 +293,10 @@ void SceneMain::NormalUpdate()
 	{
 		System::GetInstance().GetSoundManager().PlayBgm(m_startMovieBgm);
 		m_startMovieBgm = nullptr;
+	}
+	if (m_startVoiceFrame >= 0 && m_startVoiceFrame-- == 0)
+	{
+		System::GetInstance().GetSoundManager().PlaySE("VoiceMissionStart");
 	}
 
 	//ステージ編集中にImGuiの文字入力をしているときは、キー入力をゲーム側で使わない

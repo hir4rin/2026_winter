@@ -115,6 +115,7 @@ void KingmechGatlingWeapon::UpdateUsed()
 	if (toTarget.Magnitude() <= kExplodeDistance || m_frame >= kThrowMaxFrame)
 	{
 		EffectManager::GetInstance().Play(AsyncData::KingmechGatlingExplodeEffect, m_pos, 0.0f, kExplodeEffectScale);
+		System::GetInstance().GetSoundManager().PlaySE("BossGatlingExplode");
 		ChangePhase(Phase::Finished);
 		owner->OnStolenWeaponHit();
 		return;

@@ -70,7 +70,7 @@ void CharacterBase::UpdateAngleAndPos()
 	Matrix4x4 rotY = Matrix4x4::MakeRotationY(m_rotAngleY);
 	//モデルのローカルの前後軸(Z)まわりに傾ける//足元(原点)が回転の中心
 	Matrix4x4 tilt = Matrix4x4::MakeRotationZ(m_tiltAngle);
-	MATRIX transmat = MGetTranslate(m_rb.m_pos.ToDxLibVector());
+	MATRIX transmat = MGetTranslate(VAdd(m_rb.m_pos.ToDxLibVector(), VGet(0.0f, m_modelOffsetY, 0.0f)));
 	Matrix4x4 trans = Matrix4x4::FromDxLibMatrix(transmat);
 
 	Matrix4x4 scale = Matrix4x4::FromDxLibMatrix(MGetScale(VGet(m_modelScale, m_modelScale, m_modelScale)));

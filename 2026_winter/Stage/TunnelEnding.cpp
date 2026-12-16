@@ -109,7 +109,7 @@ namespace
 	constexpr int kCenterHitFrame = kCenterStartFrame + kMissileHitFrame;//最後の大きい爆発
 	constexpr int kHideFrame = kCenterHitFrame + 4;//炎に包まれたらプレイヤーを隠す
 	constexpr int kWideCutFrame = kCenterHitFrame + 22;//引きに切り替えて、煙の上がる列車を映す(やられたか…の間)
-	constexpr int kBeatRadioFrame = kCenterHitFrame + 40;//無線「応答して！」
+	constexpr int kBeatRadioFrame = kCenterHitFrame + 60;//無線「応答して！」
 	constexpr int kLeapFrame = kCenterHitFrame + 95;//一呼吸おいて、煙の中から飛び出す
 	//引きのカメラ(列車の外の、屋根より少し高い所から)
 	constexpr float kWideOut = 1500.0f;//跳ぶ向きへ
@@ -373,6 +373,7 @@ void TunnelEnding::StartAmbush()
 	FindJumpEdge();
 	m_radioIndex = kRadioAmbush;
 	m_radioFrame = 0;
+	System::GetInstance().GetSoundManager().PlaySE("VoiceUmiAmbush");
 
 	const Vector3 foot = player->GetRigidBody().GetPos();
 	const Vector3 forward = Vector3(0.0f, 0.0f, stage->GetTrainForwardZ());
@@ -422,6 +423,7 @@ void TunnelEnding::UpdateAmbush()
 	{
 		m_radioIndex = kRadioBeat;
 		m_radioFrame = 0;
+		System::GetInstance().GetSoundManager().PlaySE("VoiceUmiBeat");
 	}
 	//一呼吸おいて、爆風の中から飛び出す
 	if (m_frame >= kLeapFrame)

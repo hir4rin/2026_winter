@@ -96,7 +96,7 @@ void KingmechAppear::Update()
 		auto& effect = EffectManager::GetInstance();
 		m_eyeHandles[0] = effect.Play(AsyncData::KingmechEyeGlowEffect, GetEyePos(1.0f), 0.0f, kEyeEffectScale);
 		m_eyeHandles[1] = effect.Play(AsyncData::KingmechEyeGlowEffect, GetEyePos(-1.0f), 0.0f, kEyeEffectScale);
-		sound.PlaySE("FinisherCharge");//仮
+		sound.PlaySE(sound.HasSE("BossBoot") ? "BossBoot" : "FinisherCharge");//起動の音が無ければ仮の音
 		if (auto player = owner->m_player.lock())
 		{
 			if (auto camera = player->GetCameraManager().lock())camera->StartCameraShake(kEyeShakePower, kEyeShakeTime);
@@ -117,6 +117,7 @@ void KingmechAppear::Update()
 		ChangeAnim(kRoarAnim, false);
 		EffectManager::GetInstance().Play(AsyncData::KingmechDustEffect, owner->m_rb.m_pos, 0.0f, kRoarDustScale);
 		System::GetInstance().GetBattleMgr()->RequestRoarFx(GetEyePos(0.0f));
+		sound.PlaySE("BossRoar");
 		sound.ChangeBgm("Boss", 0);
 		if (auto player = owner->m_player.lock())
 		{
