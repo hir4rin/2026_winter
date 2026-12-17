@@ -46,6 +46,10 @@ private:
 	int m_lastSkill = 0;
 	bool m_canHeal = false;//回復できる(HPが減っている)
 	int m_lastHp = 0;
+	int m_healCount = 0;
+	int m_maxHealCount = 0;
+	int m_lastHealCount = 0;
+	float m_healGainFlash = 0.0f;//回復が増えた瞬間の光(1→0)
 	float m_healFlash = 0.0f;//回復した瞬間の光(1→0)
 	int m_frame = 0;
 

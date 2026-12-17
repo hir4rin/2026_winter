@@ -266,6 +266,11 @@ public:
 	//トレーニングの無限用//倒れた後は戻さない
 	void MaxSkillGauge() { m_comboInfo.SkillGauge = kMaxGaugeValue; }
 	void RestoreHp() { if (m_hp > 0) m_hp = GetMaxHp(); }
+	//回復の残り
+	int GetHealCount()const { return m_healCount; }
+	int GetMaxHealCount()const { return kMaxHealCount; }
+	void AddHealCount(int value);
+	void OnCheckpointActivated();//チェックポイントに触れた//スキルゲージと回復を増やす
 
 
 	//カメラが注視するプレイヤーの座標//打ち上げ(スキル0)が当たってからスキル1が終わるまでは、Yだけ打ち上げた敵の高さになる
@@ -469,6 +474,8 @@ private:
 	float m_bloodWingDelay = 0.0f;//翼を出すまでの残りフレーム//演出で血を吸い込み終わってから翼を出す
 	int m_bloodWingFrame = -1;//翼の付け根にする背中(肩甲骨の高さ)のボーン//通常のモデル用
 	int m_healEffectHandle = -1;//回復のエフェクトのハンドル//再生していなければ-1
+	static constexpr int kMaxHealCount = 3;//回復を持てる数
+	int m_healCount = kMaxHealCount;//回復の残り
 	std::shared_ptr<PlayerWeapon> m_weapon;//武器
 
 	int m_whiteHandle;

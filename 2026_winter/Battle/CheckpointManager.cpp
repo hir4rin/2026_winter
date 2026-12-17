@@ -131,6 +131,9 @@ void CheckpointManager::Activate(int index, bool isPlayEffect)
 		const CheckpointData& cp = m_checkpoints[index];
 		EffectManager::GetInstance().Play(AsyncData::CheckpointActivateEffect, cp.position,
 			cp.rotYDeg * DX_PI_F / 180.0f, kEffectScale);
+
+		//触れたご褒美//始まりの起動済みでは増やさない
+		if (auto p = m_player.lock())p->OnCheckpointActivated();
 	}
 }
 

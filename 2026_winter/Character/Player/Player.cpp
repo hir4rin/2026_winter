@@ -70,6 +70,8 @@ namespace
 
 	constexpr float kHealRate = 0.4f;//1回の回復量(最大HPに対する割合)
 	constexpr float kHealEffectScale = 20.0f;//回復のエフェクトのスケール//1/20で作っている
+	constexpr int kCheckpointSkillRate = 50;//チェックポイントで増えるスキルゲージ(%)
+	constexpr int kCheckpointHealCount = 2;//チェックポイントで増える回復の数
 
 	constexpr float kRotationLerpFactor = 0.1f;//モデルの向きを目標角度に近づける割合(ほぼlerp)
 
@@ -1330,11 +1332,12 @@ void Player::SetEventWing(bool isShow)
 
 void Player::Heal()
 {
-	//死んでいる・満タンなら使わない
+	//死んでいる・満タン・残りが無いなら使わない
 	int maxHp = GetMaxHp();
-	if (m_hp <= 0 || m_hp >= maxHp)return;
+	if (m_hp <= 0 || m_hp >= maxHp || m_healCount <= 0)return;
 
-	m_hp = (std::min)(maxHp, m_hp + static_cast<int>(maxHp * kHealRate));
+	m_healCount--;
+	m_hp =(std::min)(maxHp, m_hp + static_cast<int>(maxHp * kHealRate));
 
 	//前のエフェクトが残っていたら消して出し直す
 	if (m_healEffectHandle != -1)StopEffekseer3DEffect(m_healEffectHandle);
@@ -1342,6 +1345,17 @@ void Player::Heal()
 	SetScalePlayingEffekseer3DEffect(m_healEffectHandle, kHealEffectScale, kHealEffectScale, kHealEffectScale);
 	HealEffectUpdate();
 	System::GetInstance().GetSoundManager().PlaySE("Heal");
+}
+
+void Player::AddHealCount(int value)
+{
+	m_healCount = (std::clamp)(m_healCount + value, 0, kMaxHealCount);
+}
+
+void Player::OnCheckpointActivated()
+{
+	AddSkillGauge(kMaxGaugeValue * kCheckpointSkillRate / 100);
+	AddHealCount(kCheckpointHealCount);
 }
 
 void Player::HealEffectUpdate()

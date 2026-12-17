@@ -89,6 +89,10 @@ namespace
 	constexpr int kHealOffAlpha = 90;//使えないとき(満タン)のRBの濃さ
 	const char* const kLabelRB = "癒";
 	constexpr float kLabelRBSide = 34.0f;//RBの板の中心から右へ
+	constexpr float kHealPipY = 17.0f;//残りの菱形(「癒」の下)
+	constexpr float kHealPipGap = 9.0f;
+	constexpr float kHealPipHalf = 3.5f;
+	const COLOR_U8 kHealPipOffColor = GetColorU8(60, 66, 74, 255);
 	//ボタンを押した瞬間にその板が光る(X・Y・A・B・LB・RB の順)
 	const char* const kPressNames[] = { "X", "Y", "A", "B", "LB", "RB" };
 	constexpr float kPressDecay = 1.0f / 15.0f;
@@ -161,6 +165,7 @@ void SkillButtonUI::Init()
 	m_lastSkill = player->GetSkillGauge();
 	m_rate = (std::min)(1.0f, static_cast<float>(m_lastSkill) / player->GetSkillCost());
 	m_lastHp = player->GetHp();
+	m_lastHealCount = player->GetHealCount();
 }
 
 void SkillButtonUI::Update()
@@ -186,9 +191,14 @@ void SkillButtonUI::Update()
 	m_lastSkill = skill;
 	m_readyFlash = (std::max)(0.0f, m_readyFlash - kReadyFlashDecay);
 
-	//回復: HPが減っていれば使える。RBでHPが増えたら光る
+	//回復: HPが減っていて残りがあれば使える。RBでHPが増えたら光る
 	const int hp = player->GetHp();
-	m_canHeal = hp > 0 && hp < player->GetMaxHp();
+	m_healCount = player->GetHealCount();
+	m_maxHealCount = player->GetMaxHealCount();
+	m_canHeal = hp > 0 && hp < player->GetMaxHp() && m_healCount > 0;
+	if (m_healCount > m_lastHealCount) m_healGainFlash = 1.0f;
+	else m_healGainFlash = (std::max)(0.0f, m_healGainFlash - kReadyFlashDecay);
+	m_lastHealCount = m_healCount;
 	if (Input::GetInstance().IsTriggered("RB") && hp > m_lastHp) m_healFlash = 1.0f;
 	else m_healFlash = (std::max)(0.0f, m_healFlash - kReadyFlashDecay);
 	m_lastHp = hp;
@@ -505,6 +515,26 @@ void SkillButtonUI::DrawRbPlate() const
 	const COLOR_U8 labelColor = m_canHeal ? kHealColor : kShortColor;
 	const float half = kLabelSize * s * 0.5f;
 	DrawStringFToHandle(Game::ScaleX(x + kLabelRBSide) - half, Game::ScaleY(y) - half, kLabelRB, GetColor(labelColor.r, labelColor.g, labelColor.b), m_labelFont, GetColor(0, 0, 0));
+
+	//残りの数を菱形で(増えた瞬間は光る)
+	const float pipY = Game::ScaleY(y + kHealPipY);
+	const float pipH = kHealPipHalf * s;
+	for (int i = 0; i < m_maxHealCount; i++)
+	{
+		const float px = Game::ScaleX(x + kLabelRBSide + (i - (m_maxHealCount - 1) * 0.5f) * kHealPipGap);
+		const bool isOn = i < m_healCount;
+		if (isOn && m_healGainFlash > 0.0f)
+		{
+			SetDrawBright(kHealColor.r, kHealColor.g, kHealColor.b);
+			SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(255 * m_healGainFlash));
+			DrawRotaGraphF(px, pipY, kLbPlateGlowScale * 0.35f * s, 0.0, m_glowHandle, TRUE);
+			SetDrawBright(255, 255, 255);
+		}
+		const COLOR_U8 c = isOn ? kHealColor : kHealPipOffColor;
+		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 255);
+		DrawQuadrangleAA(px, pipY - pipH, px + pipH, pipY, px, pipY + pipH, px - pipH, pipY, GetColor(c.r, c.g, c.b), TRUE);
+		DrawQuadrangleAA(px, pipY - pipH, px + pipH, pipY, px, pipY + pipH, px - pipH, pipY, GetColor(0, 0, 0), FALSE, 1.0f * s);
+	}
 	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
 }
 
