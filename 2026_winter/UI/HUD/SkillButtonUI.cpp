@@ -82,8 +82,15 @@ namespace
 	constexpr int kLbPlateIconAlpha = 115;//普段の濃さ
 	constexpr float kLbPlateGlowScale = 0.5f;
 	constexpr int kLbPlateGlowAlpha = 150;
-	//ボタンを押した瞬間にその板が光る(X・Y・A・B・LB の順)
-	const char* const kPressNames[] = { "X", "Y", "A", "B", "LB" };
+	//十字の右上のRBの板(回復。使えるときは翡翠の縁と光)
+	const char* const kButtonRBPath = "data/UI/button/RB.png";
+	const COLOR_U8 kHealColor = GetColorU8(120, 230, 170, 255);
+	constexpr int kHealGlowAlpha = 110;
+	constexpr int kHealOffAlpha = 90;//使えないとき(満タン)のRBの濃さ
+	const char* const kLabelRB = "癒";
+	constexpr float kLabelRBSide = 34.0f;//RBの板の中心から右へ
+	//ボタンを押した瞬間にその板が光る(X・Y・A・B・LB・RB の順)
+	const char* const kPressNames[] = { "X", "Y", "A", "B", "LB", "RB" };
 	constexpr float kPressDecay = 1.0f / 15.0f;
 	constexpr float kPressPop = 0.15f;//ボタンが跳ねる大きさ
 	constexpr int kPressGlowAlpha = 230;
@@ -124,6 +131,7 @@ SkillButtonUI::~SkillButtonUI()
 	DeleteGraph(m_buttonAHandle);
 	DeleteGraph(m_buttonBHandle);
 	DeleteGraph(m_buttonLBHandle);
+	DeleteGraph(m_buttonRBHandle);
 	DeleteFontToHandle(m_labelFont);
 }
 
@@ -141,6 +149,7 @@ void SkillButtonUI::Init()
 	m_buttonAHandle = LoadGraph(kButtonAPath);
 	m_buttonBHandle = LoadGraph(kButtonBPath);
 	m_buttonLBHandle = LoadGraph(kButtonLBPath);
+	m_buttonRBHandle = LoadGraph(kButtonRBPath);
 	SetUsePremulAlphaConvertLoad(FALSE);
 	m_labelFont = UIFont::Create(static_cast<int>(kLabelSize * Game::GetScale()), kLabelThick, DX_FONTTYPE_ANTIALIASING_EDGE_4X4, 2);
 
@@ -151,6 +160,7 @@ void SkillButtonUI::Init()
 	if (!player) return;
 	m_lastSkill = player->GetSkillGauge();
 	m_rate = (std::min)(1.0f, static_cast<float>(m_lastSkill) / player->GetSkillCost());
+	m_lastHp = player->GetHp();
 }
 
 void SkillButtonUI::Update()
@@ -175,6 +185,13 @@ void SkillButtonUI::Update()
 	}
 	m_lastSkill = skill;
 	m_readyFlash = (std::max)(0.0f, m_readyFlash - kReadyFlashDecay);
+
+	//回復: HPが減っていれば使える。RBでHPが増えたら光る
+	const int hp = player->GetHp();
+	m_canHeal = hp > 0 && hp < player->GetMaxHp();
+	if (Input::GetInstance().IsTriggered("RB") && hp > m_lastHp) m_healFlash = 1.0f;
+	else m_healFlash = (std::max)(0.0f, m_healFlash - kReadyFlashDecay);
+	m_lastHp = hp;
 
 	//LBを押している間(墨がにじむ動きの進み)
 	if (Input::GetInstance().IsPressed("LB")) m_lbRate = (std::min)(1.0f, m_lbRate + kInkInSpeed);
@@ -206,6 +223,7 @@ void SkillButtonUI::Draw()
 	DrawDividers();
 	DrawKamon(1.0f - t);
 	DrawLbPlate(t);
+	DrawRbPlate();
 
 	//押した所の板が光る
 	DrawPressFlash(xX, yX, kPlateHalf, m_press[kPressX], kWeakColor);
@@ -213,6 +231,7 @@ void SkillButtonUI::Draw()
 	DrawPressFlash(kCenterX, kCenterY + kSpace, kPlateHalf, m_press[kPressA], kLabelColor);
 	DrawPressFlash(kCenterX + kSpace, kCenterY, kPlateHalf, m_press[kPressB], kLabelColor);
 	DrawPressFlash(kCenterX - kLbPlateOffset, kCenterY - kLbPlateOffset, kLbPlateHalf, m_press[kPressLB], kLbPlateOnColor);
+	DrawPressFlash(kCenterX + kLbPlateOffset, kCenterY - kLbPlateOffset, kLbPlateHalf, m_canHeal || m_healFlash > 0.0f ? m_press[kPressRB] : 0.0f, kHealColor);
 
 	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
 	//A・B(LB中は暗く。押すと跳ねる)
@@ -441,6 +460,52 @@ void SkillButtonUI::DrawLbPlate(float t) const
 	//LBの印(普段は薄く)
 	const int iconAlpha = static_cast<int>(kLbPlateIconAlpha + (255 - kLbPlateIconAlpha) * t);
 	DrawButton(kCenterX - kLbPlateOffset, kCenterY - kLbPlateOffset, m_buttonLBHandle, kLbPlateIconScale * Pop(kPressLB), iconAlpha);
+}
+
+void SkillButtonUI::DrawRbPlate() const
+{
+	const float s = Game::GetScale();
+	const float x = kCenterX + kLbPlateOffset;
+	const float y = kCenterY - kLbPlateOffset;
+	const float cx = Game::ScaleX(x);
+	const float cy = Game::ScaleY(y);
+	const float h = kLbPlateHalf * s;
+
+	//使えるときは後ろに翡翠の光(ゆっくり脈打つ)
+	if (m_canHeal)
+	{
+		const float pulse = (std::sin(m_frame * kGlowPulseSpeed * 0.5f) + 1.0f) * 0.5f;
+		SetDrawBright(kHealColor.r, kHealColor.g, kHealColor.b);
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(kHealGlowAlpha * (0.6f + 0.4f * pulse)));
+		DrawRotaGraphF(cx, cy, kLbPlateGlowScale * s, 0.0, m_glowHandle, TRUE);
+	}
+	//回復した瞬間に広がる光
+	if (m_healFlash > 0.0f)
+	{
+		const float spread = 1.0f + kReadyFlashScale * (1.0f - m_healFlash);
+		SetDrawBright(kHealColor.r, kHealColor.g, kHealColor.b);
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(255 * m_healFlash));
+		DrawRotaGraphF(cx, cy, kLbPlateGlowScale * 1.6f * spread * s, 0.0, m_glowHandle, TRUE);
+	}
+	SetDrawBright(255, 255, 255);
+
+	//板と縁(使えるときは翡翠)
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, kLbPlateColor.a);
+	DrawQuadrangleAA(cx, cy - h, cx + h, cy, cx, cy + h, cx - h, cy, GetColor(kLbPlateColor.r, kLbPlateColor.g, kLbPlateColor.b), TRUE);
+	const COLOR_U8 line = m_canHeal ? kHealColor : kPlateLineColor;
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, line.a);
+	DrawQuadrangleAA(cx, cy - h, cx + h, cy, cx, cy + h, cx - h, cy, GetColor(line.r, line.g, line.b), FALSE, (m_canHeal ? kLbPlateOnLineW : kLbPlateLineW) * s);
+
+	//RBの印(満タンのときは薄く)
+	DrawButton(x, y, m_buttonRBHandle, kLbPlateIconScale * Pop(kPressRB), m_canHeal ? 255 : kHealOffAlpha);
+
+	//右に「癒」
+	const int labelAlpha = m_canHeal ? 255 : kHealOffAlpha;
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, labelAlpha);
+	const COLOR_U8 labelColor = m_canHeal ? kHealColor : kShortColor;
+	const float half = kLabelSize * s * 0.5f;
+	DrawStringFToHandle(Game::ScaleX(x + kLabelRBSide) - half, Game::ScaleY(y) - half, kLabelRB, GetColor(labelColor.r, labelColor.g, labelColor.b), m_labelFont, GetColor(0, 0, 0));
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
 }
 
 void SkillButtonUI::DrawPressFlash(float x, float y, float half, float flash, COLOR_U8 color) const

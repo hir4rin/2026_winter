@@ -3798,3 +3798,10 @@
 - (追記)「ぜんぶ　きる」(`VoiceUltStart`)は必殺技の発動(1回目の LT)ではなく、**真血殺(2回目の LT、`PlayerStateUlt::Enter`)で溜めの音と同時に鳴らす**ようにした。発動のときはボイス無し。
 - (追記)Kingmech のトドメ(`KingmechFinisher`)でも、構え(Stance)に入ったとき溜めの音と同時に「ぜんぶ　きる」(`VoiceUltStart`)を鳴らす。
 - (追記)Kingmech が少し浮いて見えるので、見た目だけ20下げた(`BossEnemyKingmech.cpp` 先頭の `kModelOffsetY`)。`CharacterBase::m_modelOffsetY`(標準0)を `UpdateAngleAndPos` の位置に足す。足元の位置・当たり判定・影は変わらない。
+
+### 2026-12-17 左下のUIに回復(RB)を足した
+- `SkillButtonUI`(左下の十字)の右上に RB の菱形の板。LB の板と左右対称(真ん中から右上へ `kLbPlateOffset`)で、大きさ・板の色も同じ。右に「癒」の字。
+- HPが減っている(HP>0 かつ満タンでない)と縁が翡翠(`kHealColor` 120,230,170)になり、後ろの光がゆっくり脈打つ。満タンのときは RB と字を薄く(`kHealOffAlpha`)、縁はふだんの色。
+- RB を押して HP が増えたフレームに光が広がる(`m_healFlash`、スキルがたまった光と同じ長さ)。押した瞬間の板の光・RB が跳ねる動きは、使えるときだけ。
+- 回数は今も無制限なので、個数は出していない(アイテムの個数を作るときに板の横に数を足す)。
+- Debug(x64)でビルドは通った。**画面での確認はまだ**(`-bench` の引数が今の Application.cpp に無く、ステージに入って撮れなかった)。
