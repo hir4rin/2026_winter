@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>ポートフォリオ 配色・背景の案</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#dfe2e6;color:#1e2530;font:14px/1.5 "Yu Gothic UI","Yu Gothic",sans-serif}
+#bar{position:sticky;top:0;z-index:9;background:#fff;border-bottom:1px solid #c5cad1;padding:10px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+#bar label{display:flex;gap:6px;align-items:center}
+button,select{font:inherit;padding:5px 10px;border:1px solid #aab1bb;border-radius:4px;background:#fff;color:inherit;cursor:pointer}
+button.on{background:#1e2530;color:#fff;border-color:#1e2530}
+#view{display:grid;gap:18px;padding:16px;grid-template-columns:repeat(var(--cols),1fr)}
+.card>b{display:block;margin-bottom:4px;font-size:15px}
+.card.pick{cursor:pointer}
+.fit{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;box-shadow:0 1px 5px #0004}
+.sl{position:absolute;left:0;top:0;width:960px;height:540px;transform-origin:0 0;overflow:hidden;font-family:"Yu Gothic","游ゴシック",sans-serif;font-weight:500}
+.sl>*{position:absolute}
+.tx{display:flex;flex-direction:column;padding:3.6px 7.2px;white-space:pre-wrap}
+.tx p{margin:0}
+.shot #bar{display:none}.shot #view{gap:12px;padding:12px}
+</style></head><body>
+<div id="bar">
+<button id="bAll">全案を見比べる</button><button id="bOne">1案を全ページ</button>
+<label id="lPage">ページ <select id="page"></select></label>
+<label id="lPre">案 <select id="pre"></select></label>
+<label>配色 <select id="pal"></select></label>
+<label>背景の形 <select id="form"></select></label>
+<span id="note"></span>
+</div><div id="view"></div>
+<script>/*DATA*/</script>
+<script>
+// head=帯・扉 acc=差し色 bg=地 ink=文字 box=画像の枠 em=強調の文字
+const PAL={
+navy:{n:'紺×水色',head:'#1F3A5F',acc:'#4A90C2',bg:'#FAFBFC',ink:'#1E2530',box:'#DCE6F0',em:'#1F6FB2'},
+orange:{n:'紺×橙',head:'#1E2A44',acc:'#F08A24',bg:'#FBFBFA',ink:'#1E2230',box:'#E4E7EE',em:'#C85A0C'},
+crimson:{n:'墨×深紅',head:'#24262C',acc:'#B3202C',bg:'#FAFAFA',ink:'#202226',box:'#E6E6E8',em:'#B3202C'},
+green:{n:'深緑×若草',head:'#1F4D3F',acc:'#7DB46C',bg:'#FAFBF8',ink:'#1D2A25',box:'#DDE9DF',em:'#2C7A4B'},
+teal:{n:'青緑×ミント',head:'#0F5560',acc:'#35B5AC',bg:'#F9FCFC',ink:'#182B2E',box:'#D8ECEC',em:'#0B7F7A'},
+amber:{n:'橙×薄橙',head:'#C85A0C',acc:'#F7B27A',bg:'#FFFCF9',ink:'#2A231E',box:'#FBE6D5',em:'#B94E06'},
+wine:{n:'えんじ×金',head:'#6B1F2E',acc:'#C79A4B',bg:'#FCFAF6',ink:'#2B2021',box:'#EFE4DA',em:'#8E2038'},
+purple:{n:'紫×藤',head:'#3F2A6B',acc:'#9A7FD1',bg:'#FBFAFD',ink:'#241F30',box:'#E6E0F2',em:'#6A3FB5'},
+slate:{n:'グレー×青',head:'#3A424E',acc:'#3B82F6',bg:'#F5F6F8',ink:'#20252C',box:'#DDE1E7',em:'#1D5FD0'},
+yellow:{n:'黒×黄',head:'#1B1B1B',acc:'#FFC91F',bg:'#FFFFFF',ink:'#1B1B1B',box:'#EBEBE8',em:'#A66A00'},
+sky:{n:'明るい青×空色',head:'#2470B3',acc:'#8CC8EE',bg:'#F8FCFF',ink:'#1B2733',box:'#DAECF8',em:'#1C66A8'},
+kraft:{n:'生成り×茶',head:'#4A3B2E',acc:'#B98B5E',bg:'#F8F3EA',ink:'#33291F',box:'#E9DDCA',em:'#96501E'},
+night:{n:'暗い紺×青',head:'#0A1120',acc:'#3B82F6',bg:'#141D30',ink:'#E9EEF6',box:'#26334D',em:'#7DB4FF',dark:1},
+ember:{n:'暗い墨×赤',head:'#0F1013',acc:'#C8303A',bg:'#1E2024',ink:'#F0EFED',box:'#34363C',em:'#FF7B80',dark:1},
+mint:{n:'暗い墨×緑',head:'#0C1011',acc:'#2FBF87',bg:'#161B1D',ink:'#E8F0ED',box:'#2A3335',em:'#5FE0AE',dark:1}};
+const FORM={diag:'斜めの帯(元と同じ)',flat:'まっすぐの帯',line:'帯なし・縦棒と線',side:'左の縦帯',grid:'斜めの帯＋方眼',dot:'斜めの帯＋ドット',corner:'斜めの帯＋角の面',grad:'斜めの帯＋淡いグラデ',stripe:'斜めの帯＋斜線'};
+const PRE=[['navy','diag'],['orange','diag'],['crimson','diag'],['green','diag'],['teal','dot'],['amber','flat'],['wine','diag'],['purple','grad'],['slate','grid'],['yellow','diag'],['sky','grad'],['kraft','line'],['navy','line'],['crimson','line'],['orange','side'],['teal','corner'],['slate','stripe'],['night','grid'],['ember','diag'],['mint','grid']];
+const PN=['プロフィール','自己PR','扉 最終制作作品','作品情報','ゲーム概要','面白さ①','面白さ②','ゲームタイトル','扉 技術紹介','技術紹介①','技術紹介②','作品総括','その他制作物','その他作品①','今後の目標'];
+const $=id=>document.getElementById(id);
+const URLS={};
+for(const k in DATA.img){const [h,b]=DATA.img[k].split(',');const s=atob(b),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);URLS[k]=URL.createObjectURL(new Blob([a],{type:h.slice(5,-7)}));}
+const lum=h=>{const c=[1,3,5].map(i=>{let v=parseInt(h.substr(i,2),16)/255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const on=h=>lum(h)>.3?'#1B1D22':'#FFFFFF';
+const el=(p,c,s)=>{const d=document.createElement('div');if(c)d.className=c;d.style.cssText=s;p.appendChild(d);return d};
+const arr=v=>v==null?[]:Array.isArray(v)?v:[v];
+function bgFx(s,P,f,cover){
+ const c=cover?'#FFFFFF':(P.dark?'#FFFFFF':P.head),a=cover?'12':(P.dark?'0D':'12');
+ const full='left:0;top:0;width:960px;height:540px;';
+ if(f==='grid')el(s,'',full+`background:linear-gradient(${c+a} 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,${c+a} 1px,transparent 1px) 0 0/24px 24px`);
+ if(f==='dot')el(s,'',full+`background:radial-gradient(${c}26 1.6px,transparent 2px) 0 0/22px 22px`);
+ if(f==='stripe')el(s,'',full+`background:repeating-linear-gradient(135deg,${c}0B 0 10px,transparent 10px 26px)`);
+ if(f==='corner'){el(s,'',full+`background:${P.acc}2E;clip-path:polygon(100% 45%,100% 100%,62% 100%)`);el(s,'',full+`background:${P.acc}40;clip-path:polygon(100% 72%,100% 100%,80% 100%)`)}
+ if(f==='grad')el(s,'',full+`background:linear-gradient(160deg,transparent 35%,${P.acc}${cover?'70':'45'})`);
+}
+function slide(i,P,f){
+ const s=document.createElement('div');s.className='sl';
+ const cover=(i===2||i===8),bare=(f==='line'||f==='side');
+ s.style.background=cover?P.head:P.bg;bgFx(s,P,f,cover);
+ if(cover){
+  if(f==='flat')el(s,'',`left:0;top:0;width:60px;height:540px;background:${P.acc}`);
+  else if(bare)el(s,'',`left:150px;top:100px;width:8px;height:76px;background:${P.acc}`);
+  else el(s,'',`left:0;top:0;width:126px;height:310px;background:${P.acc};clip-path:polygon(0 0,100% 0,0 100%)`);
+ }else if(f==='line'){
+  el(s,'',`left:20px;top:17px;width:7px;height:38px;background:${P.dark?P.acc:P.head}`);
+  el(s,'',`left:20px;top:66px;width:920px;height:1.5px;background:${P.acc}`);
+ }else if(f==='side'){
+  el(s,'',`left:0;top:0;width:960px;height:67px;background:${P.box}`);
+  el(s,'',`left:0;top:0;width:14px;height:540px;background:${P.head}`);
+  el(s,'',`left:0;top:0;width:14px;height:67px;background:${P.acc}`);
+ }else{
+  el(s,'',`left:0;top:0;width:960px;height:67px;background:${P.head}`);
+  el(s,'',`left:0;top:0;width:126px;height:67px;background:${P.acc};`+(f==='flat'?'width:118px':'clip-path:polygon(0 0,100% 0,79% 100%,0 100%)'));
+ }
+ for(const o of arr(DATA.slides[i])){
+  const header=!cover&&o.k==='text'&&o.y<40;
+  let x=o.x;if(header&&bare){x=o.x<20?24:o.x<300?24:o.x-110}
+  const pos=`left:${x}px;top:${o.y}px;width:${o.w}px;height:${o.h}px;transform:rotate(${o.r}deg);`;
+  if(o.k==='pic'){const m=document.createElement('img');m.src=URLS[o.img];m.style.cssText=pos+(o.line?`outline:3px solid ${P.dark?P.acc:P.head}`:'');s.appendChild(m);continue}
+  let d;
+  if(o.k==='arrow'){el(s,'',pos+`background:${P.acc};clip-path:polygon(100% 50%,50% 0,50% 25%,0 25%,0 75%,50% 75%,50% 100%);transform:none`);continue}
+  d=el(s,'tx',pos+(o.k==='box'?`background:${P.box};border:1px solid ${P.dark?'#FFFFFF2E':P.head+'40'};`:'')+`justify-content:${o.anchor===3?'center':o.anchor===4?'flex-end':'flex-start'};`+((o.k==='box'||(i===0&&o.n==='TextBox 15')||(i===3&&o.n==='TextBox 6'))?(o.w<90?'padding:0;':''):'white-space:pre;'));
+  arr(o.p).forEach(q=>{
+   const p=document.createElement('p');p.style.textAlign=q.a===2?'center':q.a===3?'right':'left';p.style.lineHeight=1.21*q.l;
+   const rs=arr(q.r);if(!rs.some(r=>r.t))p.innerHTML='&nbsp;';
+   if(!rs.length)p.style.fontSize='18px';
+   rs.forEach((r,ri)=>{
+    const t=document.createElement('span');t.textContent=r.t;t.style.fontSize=r.s+'px';if(r.b)t.style.fontWeight=700;
+    if(!r.t)p.style.fontSize=r.s+'px';else p.style.fontSize='1px';
+    const R=parseInt(r.c.substr(0,2),16),G=parseInt(r.c.substr(2,2),16),B=parseInt(r.c.substr(4,2),16);
+    let c=P.ink;
+    if(o.k==='box')c=on(P.box);
+    else if(cover)c=on(P.head);
+    else if(header){c=bare?P.ink:on(P.head);if(o.x<20&&r.s<24)c=bare?P.em:on(P.acc)}
+    else if(Math.max(R,G,B)-Math.min(R,G,B)>60)c=P.em;
+    t.style.color=c;p.appendChild(t);
+   });d.appendChild(p)});
+ }
+ return s;
+}
+let st={mode:'all',page:3,pre:0,pal:'navy',form:'diag'};
+function card(title,i,P,f,click){
+ const c=document.createElement('div');c.className='card'+(click?' pick':'');const b=document.createElement('b');b.textContent=title;c.appendChild(b);
+ const w=el(c,'fit','');w.appendChild(slide(i,P,f));if(click)c.onclick=click;$('view').appendChild(c);
+}
+function fit(){document.querySelectorAll('.fit').forEach(w=>w.firstChild.style.transform=`scale(${w.clientWidth/960})`)}
+const no=i=>String(i+1).padStart(2,'0');
+function draw(){
+ $('view').innerHTML='';const all=st.mode==='all';
+ $('bAll').className=all?'on':'';$('bOne').className=all?'':'on';$('lPage').style.display=all?'':'none';
+ $('view').style.setProperty('--cols',all?4:3);
+ if(all)PRE.forEach((q,k)=>card(`${no(k)} ${PAL[q[0]].n}／${FORM[q[1]]}`,st.page,PAL[q[0]],q[1],()=>{pick(k);st.mode='one';draw();scrollTo(0,0)}));
+ else PN.forEach((n,i)=>card(`${i+1}. ${n}`,i,PAL[st.pal],st.form));
+ $('page').value=st.page;$('pre').value=st.pre;$('pal').value=st.pal;$('form').value=st.form;
+ $('note').textContent=all?'案を押すと、その案の全ページが出ます':'';
+ fit();if(!shot)history.replaceState(0,'',all?`#all,${st.page+1}`:`#one,${st.pal},${st.form}`);
+}
+function pick(k){st.pre=k;if(k>=0){st.pal=PRE[k][0];st.form=PRE[k][1]}}
+const opt=(id,a)=>a.forEach(([v,t])=>$(id).add(new Option(t,v)));
+opt('page',PN.map((n,i)=>[i,`${i+1}. ${n}`]));
+opt('pre',[[-1,'自分で組み合わせ'],...PRE.map((q,k)=>[k,`${no(k)} ${PAL[q[0]].n}／${FORM[q[1]]}`])]);
+opt('pal',Object.entries(PAL).map(([k,v])=>[k,v.n]));opt('form',Object.entries(FORM));
+$('bAll').onclick=()=>{st.mode='all';draw()};$('bOne').onclick=()=>{st.mode='one';draw()};
+$('page').onchange=e=>{st.page=+e.target.value;draw()};
+$('pre').onchange=e=>{pick(+e.target.value);st.mode='one';draw()};
+const mix=()=>{st.pal=$('pal').value;st.form=$('form').value;st.pre=PRE.findIndex(q=>q[0]===st.pal&&q[1]===st.form);st.mode='one';draw()};
+$('pal').onchange=mix;$('form').onchange=mix;
+const h=decodeURIComponent(location.hash.slice(1)).split(','),shot=h.includes('shot');
+if(shot)document.body.className='shot';
+if(h[0]==='all'&&PN[h[1]-1])st.page=h[1]-1;
+if(h[0]==='one'&&PAL[h[1]]&&FORM[h[2]]){st.mode='one';st.pal=h[1];st.form=h[2];st.pre=PRE.findIndex(q=>q[0]===st.pal&&q[1]===st.form)}
+onresize=fit;draw();
+</script></body></html>

@@ -76,6 +76,8 @@ private:
 
 	StageType m_stageType;//遊ぶステージ(StageSelectSceneで選んだもの)
 	std::optional<RespawnInfo> m_respawn;//リスポーンで作り直したときの引き継ぎ
+	bool m_isStartMovie = false;//登場演出の最中か(この間もポーズは開ける)
+	bool m_isNearCamera = false;//演出中のポーズでニアを近くしているか
 	const char* m_startMovieBgm = nullptr;//登場演出が終わったら流す曲(流したら nullptr)
 	int m_startVoiceFrame = -1;//0になったら「任務を開始する」(-1 なら鳴らさない)
 	std::optional<TrainingManager::Settings> m_trainingSettings;//トレーニングを作り直したときの設定

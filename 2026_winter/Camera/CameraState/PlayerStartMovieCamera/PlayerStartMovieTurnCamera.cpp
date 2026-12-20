@@ -75,6 +75,10 @@ void PlayerStartMovieTurnCamera::FixCameraPos()
 	auto player = cameraManager ? cameraManager->GetContext()->m_player.lock() : nullptr;
 	const Vector3 focus = player ? player->GetCameraFocusPos() : m_frame.origin;
 
+	//途中のポーズでExitが呼ばれると変わるので、毎回入れ直す
+	m_angleH = atan2f(m_frame.front.x, m_frame.front.z);
+	m_angleV = kAngleV;
+
 	//PlayerFollowCamera::FixCameraPosと同じ置き方
 	m_goalTarget = focus + kCameraHeight;
 	const Vector3 toCamera = Vector3(-sinf(m_angleH) * cosf(m_angleV), sinf(m_angleV), -cosf(m_angleH) * cosf(m_angleV));

@@ -89,6 +89,7 @@ private:
 public:
 	//trueの間はユーザーの入力を受け付けない(レコードは影響を受けない)
 	void SetInputBlocked(bool isBlocked) { m_isInputBlocked = isBlocked; }
+	void ReleaseInputBlock();//受け付けに戻す(今押しているボタンは押した瞬間にしない)
 	/// <summary>
 	///  これを毎フレーム呼び出すことで
 	/// 入力情報が更新されます

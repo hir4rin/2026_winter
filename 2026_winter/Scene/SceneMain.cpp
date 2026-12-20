@@ -63,6 +63,7 @@ namespace
 	//カメラ設定
 	constexpr float kCameraViewAngle = DX_PI_F / 3.0f;
 	constexpr float kCameraNear = 100.0f;
+	constexpr float kMoviePauseNear = 10.0f;//演出中のポーズ・フォトモード(カメラが低いので地面が欠けないように)
 	constexpr float kCameraFar = 5000.0f;
 	const VECTOR kLightDir = { -1.0f, -1.0f, 1.0f };
 	//ステージ用ライトの明るさ(0.0~1.0) ※カメラ追従ライト(Camera.cpp)と合算されるので控えめにする
@@ -282,7 +283,10 @@ void SceneMain::NormalUpdate()
 {
 	m_frameCount++;
 
-	Input::GetInstance().SetInputBlocked(m_battleManager->GetIsEventPlaying());
+	if (!m_battleManager->GetIsEventPlaying()) m_isStartMovie = false;
+	//演出中でもフォトモード・ステージ編集の操作は受け付ける
+	const bool isFreeCameraMode = m_battleManager->GetPhotoMode() || m_battleManager->GetStageEditMode();
+	Input::GetInstance().SetInputBlocked(m_battleManager->GetIsEventPlaying() && !isFreeCameraMode);
 	Input::GetInstance().Update();
 
 	auto& input = Input::GetInstance();
@@ -312,15 +316,23 @@ void SceneMain::NormalUpdate()
 	}
 
 	//Startでポーズシーンを積む(トレーニングはViewボタン)
-	const bool isPauseTrigger = input.IsTriggered("Start") || (m_training && input.IsTriggered("="));
+	//登場演出中は入力を止めているので、実入力で見る
+	const bool isPauseTrigger = input.IsTriggered("Start") || (m_training && input.IsTriggered("=")) ||
+		(m_isStartMovie && input.IsRealTriggered("Start"));
 	if (isPauseTrigger && !isImGuiTyping)
 	{
+		if (m_isStartMovie) input.ReleaseInputBlock();//ポーズを操作できるように
 		//フォトモード・ステージ編集中はフリーカメラの位置を保持したままにする
 		if (!battleMgr->GetPhotoMode() && !battleMgr->GetStageEditMode())
 		{
 			//今のカメラの座標・角度をフォトカメラに保存しておく
 			m_cameraManager->GetActiveCamera()->Exit();
 			m_cameraManager->SetPhotoCamera();
+			if (m_isStartMovie)
+			{
+				SetCameraNearFar(kMoviePauseNear, kCameraFar);
+				m_isNearCamera = true;
+			}
 		}
 		PauseUI::Record record;
 		record.stageName = StageData::GetInfo(m_stageType).name;
@@ -370,6 +382,13 @@ void SceneMain::NormalUpdate()
 		}
 		m_cameraManager->ApplyCameraSettings();
 		return;
+	}
+
+	//ポーズから戻ったらニアを戻す
+	if (m_isNearCamera)
+	{
+		SetCameraNearFar(kCameraNear, kCameraFar);
+		m_isNearCamera = false;
 	}
 
 	FrameProfiler::GetInstance().Mark("Upd:Before");
@@ -484,6 +503,7 @@ void SceneMain::StartPlayerStartMovie(PlayerStartMovieFrame::Kind kind)
 	front.y = 0.0f;
 	if (front.Magnitude() > 0.0f) frame.front = front.Normalize();
 
+	m_isStartMovie = true;
 	m_player->StartStartMovie(frame);
 	m_cameraManager->ChangeState(std::make_shared<PlayerStartMovieCutCamera>(m_cameraManager, frame));
 }

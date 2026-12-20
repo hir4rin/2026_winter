@@ -1,0 +1,18 @@
+﻿#名前,キャラ(player/swordman/gunner/bazooka/kingmech か mv1 のパス),アニメ名,時間,向き(0=正面),上下(+で見下ろす),寄り(full/bust),画角,明るさ
+player_stand,player,Ninja_Idle_Standing_SwordDrawn,0,0,3,full,25,1
+player_bust,player,Ninja_Idle_Standing_SwordDrawn,0,25,0,bust,25,1
+player_ready,player,Combo_Attack_01_01,32,10,3,full,30,1
+player_slash,player,Combo_Attack_02_04,38.7,15,3,full,30,1
+player_overhead,player,Combo_Attack_03_04,20.7,15,-3,full,30,1
+player_leap,player,Boss_LeapSlash,8.2,15,-5,full,30,1
+player_land,player,Boss_LeapSlash,32.9,15,3,full,30,1
+player_run,player,Run_Attack_01,0,20,3,full,30,1
+player_dodge,player,Ninja_Acrobatic_Backflip,18,70,0,full,30,1
+swordman_stand,swordman,Idle,0,25,3,full,25,0.9
+swordman_attack,swordman,Combo_Attack_04_01,7,-30,3,full,30,0.9
+gunner_stand,gunner,Rifle Idle,0,25,3,full,25,0.9
+bazooka_stand,bazooka,Rifle Idle,0,25,3,full,25,0.9
+kingmech_stand,kingmech,Idle3,0,25,0,full,30,1.15
+kingmech_attack,kingmech,Attack1,77.8,20,-5,full,35,1.15
+kingmech_roar,kingmech,Roar,21.7,20,-5,full,35,1.15
+kingmech_bust,kingmech,Idle3,0,20,0,bust,25,1.15

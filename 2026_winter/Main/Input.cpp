@@ -271,6 +271,12 @@ void Input::StopRecord()
 	m_isRecording = false;
 }
 
+void Input::ReleaseInputBlock()
+{
+	m_isInputBlocked = false;
+	m_inputData = m_rawInputData;
+}
+
 bool Input::IsRealPressed(const char* name) const
 {
 	return m_rawInputData.at(name);

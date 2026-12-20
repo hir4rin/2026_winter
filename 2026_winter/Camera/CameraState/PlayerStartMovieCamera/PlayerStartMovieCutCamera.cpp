@@ -126,6 +126,7 @@ void PlayerStartMovieCutCamera::CameraSetting()
 
 void PlayerStartMovieCutCamera::ApplyCut()
 {
+	SetCameraNearFar(kCameraNear, kCameraFar);//途中のポーズでExitが呼ばれると戻るので毎回
 	const Cut& cut = m_cuts[m_index];
 	const float t = std::clamp(m_cutFrame / cut.frame, 0.0f, 1.0f);
 	const Vector3 pos = Vector3::EaseLerp(cut.startPos, cut.endPos, t, cut.easing, kEasingPower);
