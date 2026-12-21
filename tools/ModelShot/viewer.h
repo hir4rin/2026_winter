@@ -89,7 +89,8 @@ const std::vector<Viewer::WeaponItem>& Viewer::Weapons()
 {
 	static const std::vector<WeaponItem> list = {
 		{ "katana", "刀" }, { "ultkatana", "必殺技の刀" }, { "sword", "剣兵の剣" },
-		{ "ak74", "銃(AK74)" }, { "rpg7", "RPG7" }, { "gatling", "ガトリング" } };
+		{ "ak74", "銃(AK74)" }, { "rpg7", "RPG7" }, { "gatling", "ガトリング" },
+		{ "swordarm", "剣兵の腕" }, { "gunarm", "銃兵の腕" }, { "swordhead", "敵の頭" } };
 	return list;
 }
 
@@ -149,7 +150,8 @@ void Viewer::SelectCharacter(int index)
 {
 	if (m_actor.model >= 0) MV1DeleteModel(m_actor.model);
 	if (m_actor.weapon >= 0) MV1DeleteModel(m_actor.weapon);
-	m_actor.model = m_actor.weapon = m_actor.hand = m_actor.attach = -1;
+	m_actor.model = m_actor.weapon = m_actor.hand = m_actor.attach = m_actor.armFrame = m_actor.headFrame = -1;
+	m_actor.isCutArm = m_actor.isCutHead = false;
 	m_character = index;
 	m_anim = -1;
 	m_hasWeapon = true;
@@ -173,7 +175,8 @@ void Viewer::SelectCharacter(int index)
 void Viewer::SelectWeapon(const char* type)
 {
 	if (m_actor.model >= 0) MV1DeleteModel(m_actor.model);
-	m_actor.model = m_actor.weapon = m_actor.hand = m_actor.attach = -1;
+	m_actor.model = m_actor.weapon = m_actor.hand = m_actor.attach = m_actor.armFrame = m_actor.headFrame = -1;
+	m_actor.isCutArm = m_actor.isCutHead = false;
 	LoadActor(m_actor, type);
 	m_anim = -1;
 	m_isPlaying = false;
@@ -442,6 +445,13 @@ void Viewer::DrawViewPart()
 		ImGui::SliderFloat("髪の黒さ", &m_actor.hairBlack, 0.0f, 1.0f, "%.2f");
 	}
 	if (m_actor.weapon >= 0) ImGui::Checkbox("武器を持つ", &m_hasWeapon);
+	if (m_actor.armFrame >= 0)
+	{
+		if (m_actor.weapon >= 0) ImGui::SameLine();
+		ImGui::Checkbox("左腕を切る", &m_actor.isCutArm);
+		ImGui::SameLine();
+		ImGui::Checkbox("頭を切る", &m_actor.isCutHead);
+	}
 	ImGui::TextUnformatted("背景(見るだけ):");
 	ImGui::SameLine();
 	ImGui::RadioButton("透明", &m_background, 0);

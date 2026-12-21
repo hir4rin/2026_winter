@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="900" height="450">
+  <!-- 真上から見たカメラ＋見えている範囲＋注視点(スプリングアーム・回り込みの図に) -->
+  <polygon points="160,150 560,20 560,280" fill="#B98B5E" fill-opacity="0.18"/>
+  <line x1="160" y1="150" x2="560" y2="20" stroke="#B98B5E" stroke-width="3"/>
+  <line x1="160" y1="150" x2="560" y2="280" stroke="#B98B5E" stroke-width="3"/>
+  <line x1="160" y1="150" x2="456" y2="150" stroke="#4A3B2E" stroke-width="3" stroke-dasharray="10 8"/>
+  <circle cx="470" cy="150" r="14" fill="none" stroke="#96501E" stroke-width="4"/>
+  <circle cx="470" cy="150" r="6" fill="#96501E"/>
+  <!-- 本体(上から): 胴・上のリール2つ・レンズ -->
+  <rect x="30" y="118" width="96" height="64" rx="10" fill="#4A3B2E"/>
+  <rect x="38" y="104" width="30" height="92" rx="6" fill="#4A3B2E"/>
+  <rect x="78" y="108" width="24" height="84" rx="6" fill="#4A3B2E"/>
+  <rect x="44" y="140" width="56" height="20" rx="4" fill="#B98B5E"/>
+  <polygon points="126,136 160,124 160,176 126,164" fill="#96501E"/>
+</svg>

@@ -10,7 +10,6 @@ namespace
 {
 	const char* const kPhotoPath = "data/UI/StageSelect/stage{}.jpg";//ステージセレクトと同じ画像
 	const char* const kEnsoPath = "data/UI/Loading/enso.png";
-	const char* const kSealPath = "data/UI/Loading/seal.png";
 	const char* const kBandPath = "data/UI/Loading/band.png";
 
 	//次のステージの画面
@@ -63,11 +62,17 @@ namespace
 	constexpr float kEnsoY = 672.0f;
 	constexpr float kEnsoScale = 0.25f;//画像は4倍で作ってある
 	constexpr double kEnsoPercent = 94.0;//筆を一周させない(1.88π)
-	constexpr float kSealX = 1202.0f;
-	constexpr float kSealY = 673.0f;
-	constexpr float kSealScale = 0.25f;
-	constexpr int kSealFrame = 8;
-	constexpr float kSealPop = 0.8f;//押した瞬間の大きさの上乗せ
+	//Aボタンの位置(円相の穴の中心。画像の中心から少し左上)
+	constexpr float kPromptX = kEnsoX - 0.75f;
+	constexpr float kPromptY = kEnsoY - 0.25f;
+
+	//読み終わってから円相の中に出すAボタン(朱印の代わり)
+	const char* const kPromptButtonPath = "data/UI/button/A.png";
+	constexpr float kPromptIconSize = 36.0f;
+	constexpr int kPromptInFrame = 8;
+	constexpr float kPromptPop = 0.6f;//出た瞬間の大きさの上乗せ
+	constexpr float kPromptPulseSpeed = 0.08f;
+	constexpr float kPromptPulseMin = 0.55f;//明滅の暗いとき
 
 	const char* const kTips[] =
 	{
@@ -104,8 +109,8 @@ LoadingUI::~LoadingUI()
 {
 	DeleteGraph(m_photoHandle);
 	DeleteGraph(m_ensoHandle);
-	DeleteGraph(m_sealHandle);
 	DeleteGraph(m_bandHandle);
+	DeleteGraph(m_promptHandle);
 	for (auto& button : m_buttons)
 	{
 		DeleteGraph(button.handle);
@@ -122,8 +127,8 @@ void LoadingUI::Init(StageType type)
 	const int number = static_cast<int>(type);
 	m_photoHandle = LoadGraph(std::format(kPhotoPath, number).c_str());
 	m_ensoHandle = LoadGraph(kEnsoPath);
-	m_sealHandle = LoadGraph(kSealPath);
 	m_bandHandle = LoadGraph(kBandPath);
+	m_promptHandle = LoadGraph(kPromptButtonPath);
 	for (const auto& def : kButtonDefs)
 	{
 		m_buttons.push_back({ std::string("{") + def.name + "}", LoadGraph(def.path), def.drawScale });
@@ -138,11 +143,19 @@ void LoadingUI::Init(StageType type)
 	m_tipStart = GetRand(kTipNum - 1);
 }
 
-void LoadingUI::Update(int frame, float rate, int doneFrame)
+void LoadingUI::Update(int frame, float rate, int doneFrame, bool isWaitInput)
 {
 	m_frame = frame;
 	m_rate = rate;
 	m_doneFrame = doneFrame;
+	if (isWaitInput)
+	{
+		m_promptFrame++;
+	}
+	else
+	{
+		m_promptFrame = -1;
+	}
 }
 
 void LoadingUI::Draw() const
@@ -152,6 +165,7 @@ void LoadingUI::Draw() const
 	DrawTitle();
 	DrawTipBand();
 	DrawEnso();
+	DrawPrompt();
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
 	SetDrawMode(DX_DRAWMODE_NEAREST);
 }
@@ -361,17 +375,20 @@ void LoadingUI::DrawEnso() const
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, 255);
 		DrawCircleGaugeF(Game::ScaleX(kEnsoX), Game::ScaleY(kEnsoY), kEnsoPercent * amt, m_ensoHandle, 0.0, kEnsoScale * Game::GetScale(), FALSE, FALSE);
 	}
-	if (m_sealHandle >= 0 && m_doneFrame >= 0)
-	{
-		const float t = Clamp01(static_cast<float>(m_doneFrame) / kSealFrame);
-		float k = 1.0f;
-		if (t < 1.0f)
-		{
-			k = 1.0f + (1.0f - EaseOut3(t)) * kSealPop;
-		}
-		SetDrawBlendMode(DX_BLENDMODE_ALPHA, ToAlpha(t * 3.0f));
-		DrawRotaGraphF(Game::ScaleX(kSealX), Game::ScaleY(kSealY), kSealScale * k * Game::GetScale(), 0.0, m_sealHandle, TRUE);
-	}
+}
+
+void LoadingUI::DrawPrompt() const
+{
+	if (m_promptFrame < 0 || m_promptHandle < 0) return;
+	const float in = Clamp01(static_cast<float>(m_promptFrame) / kPromptInFrame);
+	const float wave = 0.5f + 0.5f * std::cos(m_promptFrame * kPromptPulseSpeed);
+	const float alpha = in * (kPromptPulseMin + (1.0f - kPromptPulseMin) * wave);
+	const float pop = 1.0f + (1.0f - EaseOut3(in)) * kPromptPop;
+	SetDrawBlendMode(DX_BLENDMODE_ALPHA, ToAlpha(alpha));
+	const float half = kPromptIconSize * 0.5f * pop * Game::GetScale();
+	const float cx = Game::ScaleX(kPromptX);
+	const float cy = Game::ScaleY(kPromptY);
+	DrawExtendGraphF(cx - half, cy - half, cx + half, cy + half, m_promptHandle, TRUE);
 }
 
 std::vector<LoadingUI::Token> LoadingUI::Tokenize(const std::string& text) const

@@ -4,6 +4,7 @@
 #include "DxLib.h"
 #include "Main/Game.h"
 #include "Main/System.h"
+#include "Main/Input.h"
 #include <algorithm>
 
 namespace
@@ -12,14 +13,15 @@ namespace
 
 	constexpr int kFadeInFrame = 20;//黒から出てくる
 	constexpr float kRateSpeed = 1.0f / 45.0f;//見せる進み具合が1フレームに進む最大(一瞬で終わっても墨が広がるのを見せる)
-	constexpr int kDoneFrame = 24;//読み終わってから SceneMain へ移るまで
-	constexpr int kDoneHoldFrame = 14;//読み終わってから暗くし始めるまで(朱印を見せる)
+	constexpr int kInputWaitFrame = 14;//読み終わってからAを受け付けるまで(押しっぱなしで飛ばさないように)
+	constexpr int kExitFrame = 10;//Aを押してから暗くなりきって SceneMain へ移るまで
 }
 
 LoadingScene::LoadingScene(SceneController& controller, StageType stageType) :
 	Scene(controller),
 	m_stageType(stageType)
 {
+	Input::GetInstance().SetInputBlocked(false);
 	System::GetInstance().BeginLoadStage(m_stageType);
 	m_ui.Init(m_stageType);
 	m_updateFunc = static_cast<UpdateFunc_t>(&LoadingScene::NormalUpdate);
@@ -32,8 +34,9 @@ LoadingScene::~LoadingScene()
 
 void LoadingScene::Update()
 {
+	Input::GetInstance().Update();
 	(this->*m_updateFunc)();
-	m_ui.Update(m_frame - kFadeInFrame, m_showRate, m_doneFrame);
+	m_ui.Update(m_frame - kFadeInFrame, m_showRate, m_doneFrame, m_doneFrame >= 0);
 }
 
 void LoadingScene::FadeInUpdate()
@@ -51,6 +54,16 @@ void LoadingScene::NormalUpdate()
 	m_showRate = (std::min)(rate, m_showRate + kRateSpeed);
 	if (!m_isLoaded || m_showRate < 1.0f) return;
 	m_doneFrame = 0;
+	m_updateFunc = static_cast<UpdateFunc_t>(&LoadingScene::WaitInputUpdate);
+}
+
+void LoadingScene::WaitInputUpdate()
+{
+	m_frame++;
+	m_doneFrame++;
+	if (m_doneFrame < kInputWaitFrame) return;
+	if (!Input::GetInstance().IsTriggered("A")) return;
+	m_exitFrame = 0;
 	m_updateFunc = static_cast<UpdateFunc_t>(&LoadingScene::FadeOutUpdate);
 }
 
@@ -58,7 +71,8 @@ void LoadingScene::FadeOutUpdate()
 {
 	m_frame++;
 	m_doneFrame++;
-	if (m_doneFrame < kDoneFrame) return;
+	m_exitFrame++;
+	if (m_exitFrame < kExitFrame) return;
 	//このシーンはここで破棄されるので、呼んだ後は何もしない
 	m_controller.ResetScene<SceneMain>(m_stageType);
 }
@@ -79,11 +93,11 @@ void LoadingScene::NormalDraw()
 	DrawBox(0, 0, w, h, GetColor(0, 0, 0), TRUE);
 	m_ui.Draw();
 
-	//出てくるときと、読み終わって次へ移るときは黒を重ねる
+	//出てくるときと、Aを押して次へ移るときは黒を重ねる
 	float black = 1.0f - static_cast<float>(m_frame) / kFadeInFrame;
-	if (m_doneFrame >= 0)
+	if (m_exitFrame >= 0)
 	{
-		black = (std::max)(black, static_cast<float>(m_doneFrame - kDoneHoldFrame) / (kDoneFrame - kDoneHoldFrame));
+		black = (std::max)(black, static_cast<float>(m_exitFrame) / kExitFrame);
 	}
 	black = (std::clamp)(black, 0.0f, 1.0f);
 	if (black > 0.0f)

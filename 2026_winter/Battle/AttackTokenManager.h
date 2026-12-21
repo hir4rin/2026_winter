@@ -31,8 +31,6 @@ public:
 	//攻撃権を返す//持っていなければ何もしない
 	void Release(const EnemyBase& enemy);
 
-
-
 	//攻撃権を持っているか
 	bool HasToken(const EnemyBase& enemy)const;
 

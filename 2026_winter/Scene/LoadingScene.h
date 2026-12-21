@@ -5,7 +5,7 @@
 
 /// <summary>
 /// ステージに入る前の読み込み画面
-/// System::BeginLoadStage で読み始め、毎フレーム少しずつ進めながら LoadingUI を描く。終わったら SceneMain へ
+/// System::BeginLoadStage で読み始め、毎フレーム少しずつ進めながら LoadingUI を描く。終わったら A を押して SceneMain へ
 /// </summary>
 class LoadingScene :
 	public Scene
@@ -18,6 +18,7 @@ public:
 	void FadeInUpdate() override;
 	void NormalUpdate() override;
 	void FadeOutUpdate() override;
+	void WaitInputUpdate();//読み終わってAを待つ
 
 	void Draw() override;
 	void FadeInDraw() override;
@@ -31,4 +32,5 @@ private:
 	float m_showRate = 0.0f;//見せる進み具合(0〜1。本当の進み具合を少し遅れて追う)
 	bool m_isLoaded = false;
 	int m_doneFrame = -1;//読み終わってからのフレーム(まだなら-1)
+	int m_exitFrame = -1;//Aを押してからのフレーム(まだなら-1)
 };

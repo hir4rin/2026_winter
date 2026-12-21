@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><title>カメラの図形</title>
+<style>
+body{margin:0;background:#F8F3EA;color:#33291F;font-family:"Noto Sans JP","Yu Gothic",sans-serif}
+.wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;padding:36px;width:1528px}
+.card{background:#fff;border:2px solid #E9DDCA;border-radius:10px;padding:16px 16px 12px}
+.card img{width:100%;height:260px;object-fit:contain;display:block}
+.card p{margin:8px 0 0;font-size:18px;font-weight:700}
+.card small{display:block;font-size:14px;color:#7a6a58;font-weight:400}
+h1{margin:30px 36px 0;font-size:28px;border-left:10px solid #4A3B2E;padding-left:14px}
+</style></head><body>
+<h1>カメラの図形(ポートフォリオ用・生成り×茶)</h1>
+<div class="wrap">
+<div class="card"><img src="svg/camera_side.svg"><p>① 基本のカメラ<small>プレイヤーカメラなど。右を向く</small></p></div>
+<div class="card"><img src="svg/camera_side_accent.svg"><p>② 色違い<small>演出カメラなど、①と並べて区別</small></p></div>
+<div class="card"><img src="svg/camera_line.svg"><p>③ 線だけ<small>図の中に軽く置くとき</small></p></div>
+<div class="card"><img src="svg/camera_view_side.svg"><p>④ 横から見た視野＋注視点<small>見上げ・見下ろし、視野角の説明</small></p></div>
+<div class="card"><img src="svg/camera_view_top.svg"><p>⑤ 真上から見た視野＋注視点<small>スプリングアーム・回り込み</small></p></div>
+<div class="card"><img src="svg/camera_frustum.svg"><p>⑥ 視錐台(ニア・ファー)<small>視野角・ニアの説明</small></p></div>
+</div>
+<h1>決定: ③・④ と点線の版</h1>
+<div class="wrap">
+<div class="card"><img src="svg/camera_line.svg"><p>③ 線だけ<small>camera_line</small></p></div>
+<div class="card"><img src="svg/camera_line_dash.svg"><p>③ 点線<small>camera_line_dash。遷移前・前の位置に</small></p></div>
+<div class="card" style="visibility:hidden"></div>
+<div class="card"><img src="svg/camera_view_side.svg"><p>④ 横から見た視野＋注視点<small>camera_view_side</small></p></div>
+<div class="card"><img src="svg/camera_view_side_dash.svg"><p>④ 視野のふちを点線<small>camera_view_side_dash</small></p></div>
+<div class="card"><img src="svg/camera_view_side_dash_ghost.svg"><p>④ 全部点線(カメラは③の点線)<small>camera_view_side_dash_ghost。④と重ねて遷移前に</small></p></div>
+</div></body></html>

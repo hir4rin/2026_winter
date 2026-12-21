@@ -34,6 +34,8 @@ struct Actor
 	int hand = -1;
 	int attach = -1;
 	float hairBlack = 0.6f;//髪の黒さ(0 でゲームと同じ色、1 で真っ黒)
+	int armFrame = -1, headFrame = -1;//部位破壊で消す骨(EnemyStatus.csv と同じ番号)
+	bool isCutArm = false, isCutHead = false;
 	CharacterLook look;
 	SwordLook swordLook;
 };
@@ -55,7 +57,11 @@ static const WeaponModel kWeaponModels[] = {
 	{ "ak74", "data/Enemy/EnemyGun/AK74.mv1", false, false, 0.0f, 0.0f },
 	{ "rpg7", "data/Enemy/EnemyBazooka/RPG7.mv1", false, false, 0.0f, 0.0f },
 	{ "gatling", "data/Enemy/ToiletMech/KingmechGatling.mv1", true, false, 0.0f, 0.0f },
+	{ "swordarm", "data/Enemy/Part/Swordman/LeftArm.mv1", false, false, 0.0f, -90.0f },
+	{ "gunarm", "data/Enemy/Part/Gunner/LeftArm.mv1", false, false, 0.0f, 0.0f },
+	{ "swordhead", "data/Enemy/Part/Swordman/Head.mv1", false, false, 0.0f, 0.0f },
 };
+constexpr float kCutScale = 0.001f;//部位破壊した骨の大きさ(ゲームと同じ)
 
 //一番長い向きを横(X)、次を縦(Y)、一番薄い向きを奥(Z)にそろえて、真横から見えるようにする
 static void AlignWeapon(int model, const WeaponModel& w)
@@ -119,8 +125,17 @@ static std::vector<bool> FindUltBladeMesh(int model)
 	return isBlade;
 }
 
-static bool LoadActor(Actor& a, const std::string& type)
+static bool LoadActor(Actor& a, const std::string& typeName)
 {
+	//「swordman:arm」「swordman:arm+head」で部位破壊した姿
+	std::string type = typeName;
+	const size_t colon = typeName.find(':');
+	if (colon != std::string::npos)
+	{
+		type = typeName.substr(0, colon);
+		a.isCutArm = typeName.find("arm", colon) != std::string::npos;
+		a.isCutHead = typeName.find("head", colon) != std::string::npos;
+	}
 	for (const WeaponModel& w : kWeaponModels)
 	{
 		if (type != w.type) continue;
@@ -144,12 +159,32 @@ static bool LoadActor(Actor& a, const std::string& type)
 	if (a.model < 0) return false;
 	if (!weapon.empty()) a.weapon = MV1LoadModel(weapon.c_str());
 	a.hand = MV1SearchFrame(a.model, type == "player" ? "hand_r" : "mixamorig:RightHand");
+	if (type == "swordman") { a.armFrame = 21; a.headFrame = 46; }
+	if (type == "gunner" || type == "bazooka") { a.armFrame = 16; a.headFrame = 40; }
 	if (type == "player")
 	{
 		a.look.Load(a.model, kLookCsv);
 		a.swordLook.Load(a.weapon);
 	}
 	return true;
+}
+
+//部位破壊した姿: ゲームと同じく骨を縮めて消す
+static void ApplyCut(Actor& a)
+{
+	const int frames[2] = { a.armFrame, a.headFrame };
+	const bool isCut[2] = { a.isCutArm, a.isCutHead };
+	for (int i = 0; i < 2; ++i)
+	{
+		if (frames[i] < 0) continue;
+		if (!isCut[i])
+		{
+			MV1ResetFrameUserLocalMatrix(a.model, frames[i]);
+			continue;
+		}
+		const MATRIX m = MMult(MGetScale(VGet(kCutScale, kCutScale, kCutScale)), MV1GetFrameBaseLocalMatrix(a.model, frames[i]));
+		MV1SetFrameUserLocalMatrix(a.model, frames[i], m);
+	}
 }
 
 static bool SetPose(Actor& a, const std::string& anim, float time)
@@ -268,6 +303,7 @@ static void DrawRpg7(int model)
 
 static void DrawActor(Actor& a, bool hasWeapon)
 {
+	ApplyCut(a);
 	if (a.type == "player") DrawPlayerBody(a);
 	else if (a.type == "katana" || a.type == "ultkatana") a.swordLook.Draw(a.model);
 	else if (a.type == "rpg7") DrawRpg7(a.model);
@@ -374,6 +410,7 @@ static bool SavePng(const Image& img, int x0, int y0, int x1, int y1, const std:
 //モデル全体が入る箱から、見る所と距離を決める
 static View FitModel(Actor& a, float yawDeg, float pitchDeg, float fovDeg)
 {
+	ApplyCut(a);
 	MV1RefreshReferenceMesh(a.model, -1, TRUE);//アニメで動いた後の位置にする
 	VECTOR lo = VGet(1e9f, 1e9f, 1e9f), hi = VGet(-1e9f, -1e9f, -1e9f);
 	const MV1_REF_POLYGONLIST poly = MV1GetReferenceMesh(a.model, -1, TRUE);

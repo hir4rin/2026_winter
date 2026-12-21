@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 140" width="400" height="280">
+  <!-- 線だけのカメラ(中は生成り)。図の中で軽く置きたいとき用 -->
+  <g fill="#F8F3EA" stroke="#4A3B2E" stroke-width="7" stroke-linejoin="round">
+    <circle cx="50" cy="38" r="22"/>
+    <circle cx="104" cy="44" r="16"/>
+    <rect x="18" y="66" width="120" height="62" rx="10"/>
+    <polygon points="138,84 186,66 186,128 138,110"/>
+  </g>
+  <circle cx="50" cy="38" r="5" fill="#4A3B2E"/>
+  <circle cx="104" cy="44" r="4" fill="#4A3B2E"/>
+  <circle cx="38" cy="84" r="6" fill="#96501E"/>
+</svg>

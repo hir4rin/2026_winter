@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" width="900" height="450">
+  <!-- ④を全部点線に(カメラも③の点線版)。遷移前のカメラの視野など、④と重ねて使う -->
+  <polygon points="116,150 560,20 560,280" fill="#B98B5E" fill-opacity="0.08"/>
+  <g stroke="#B98B5E" stroke-width="3" stroke-dasharray="12 9" stroke-linecap="round">
+    <line x1="116" y1="150" x2="560" y2="20"/>
+    <line x1="116" y1="150" x2="560" y2="280"/>
+  </g>
+  <line x1="116" y1="150" x2="456" y2="150" stroke="#4A3B2E" stroke-width="3" stroke-dasharray="10 8"/>
+  <path d="M221.6,119.1 A110,110 0 0 1 221.6,180.9" fill="none" stroke="#96501E" stroke-width="5" stroke-dasharray="8 6"/>
+  <circle cx="470" cy="150" r="14" fill="none" stroke="#96501E" stroke-width="4" stroke-dasharray="6 5"/>
+  <circle cx="470" cy="150" r="6" fill="#96501E"/>
+  <g transform="translate(4.4,91.8) scale(0.6)">
+    <g fill="#F8F3EA" stroke="#4A3B2E" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="11 9">
+      <circle cx="50" cy="38" r="22"/>
+      <circle cx="104" cy="44" r="16"/>
+      <rect x="18" y="66" width="120" height="62" rx="10"/>
+      <polygon points="138,84 186,66 186,128 138,110"/>
+    </g>
+    <circle cx="50" cy="38" r="5" fill="#4A3B2E"/>
+    <circle cx="104" cy="44" r="4" fill="#4A3B2E"/>
+  </g>
+</svg>

@@ -18,7 +18,8 @@ public:
 	/// <param name="frame">画面を出してからのフレーム</param>
 	/// <param name="rate">見せる進み具合(0〜1)</param>
 	/// <param name="doneFrame">読み終わってからのフレーム(まだなら-1)</param>
-	void Update(int frame, float rate, int doneFrame);
+	/// <param name="isWaitInput">Aを待っているか(円相の中にAボタンを出す)</param>
+	void Update(int frame, float rate, int doneFrame, bool isWaitInput);
 	void Draw() const;
 
 private:
@@ -27,6 +28,7 @@ private:
 	void DrawTitle() const;
 	void DrawTipBand() const;
 	void DrawEnso() const;
+	void DrawPrompt() const;
 
 	//心得の1行(文字とボタンの画像に分けたもの)
 	struct Token
@@ -49,10 +51,11 @@ private:
 	float m_rate = 0.0f;
 	int m_doneFrame = -1;
 	int m_tipStart = 0;//最初に出す心得
+	int m_promptFrame = -1;//「A で進む」を出してからのフレーム(出していなければ-1)
+	int m_promptHandle = -1;//Aボタンの画像
 
 	int m_photoHandle = -1;//次のステージの画面
 	int m_ensoHandle = -1;
-	int m_sealHandle = -1;
 	int m_bandHandle = -1;
 	struct Button
 	{
