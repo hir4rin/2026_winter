@@ -115,7 +115,6 @@ void PlayerStateAttack::Update()
 	//上昇攻撃の踏み切り・足の軌跡
 	UpdateRiseEffect();
 
-
 	//コンボ予約の入力を取る//予約を取ったらもうここは通らないようにする
 	AttackInputCheck();
 
