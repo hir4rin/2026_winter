@@ -235,6 +235,20 @@ struct EnemyStatusType
 	};
 };
 
+//EnemyPersonality.csvの列番号
+struct EnemyPersonalityType
+{
+	enum : int
+	{
+		Name = 0,
+		Ai,
+		GuardRate,
+		ForceHitCount,
+		ParryGauge,
+		PartBreakRate,
+	};
+};
+
 class EnemyBase : public CharacterBase
 {
 public:
@@ -257,6 +271,12 @@ public:
 	{
 		float GurardGauge = 0.0f;
 		float GuardTimer = 0.0f;
+	};
+	//性格の動き
+	enum class EnemyAiType
+	{
+		Normal,
+		Guard,//ガードのみ
 	};
 	//トレーニングの敵の動き(TrainingManager が設定する)
 	enum class TrainingAi
@@ -368,6 +388,8 @@ public:
 	//グループ(同じgroupIdの敵)
 	void SetGroupId(const std::string& groupId) { m_groupId = groupId; }
 	const std::string& GetGroupId()const { return m_groupId;}
+	//性格を設定する//空ならふつう
+	void SetPersonality(const std::string& name);
 	//同じグループの敵がプレイヤーを見つけたときに呼ばれる//巡回・見張り中なら追跡を始める
 	void OnAlerted();
 	//------------------------------------------------------------------------------
@@ -473,6 +495,8 @@ protected:
 	void InitializeAttackList(const std::vector<std::vector<std::string>>& rawData);
 	//ステータスの生データからtypeの行を探してm_statusを作る//各敵のコンストラクタで呼ぶ
 	void InitializeStatus(const std::vector<std::vector<std::string>>& rawData, const std::string& type);
+	//性格の値をm_statusに上書きする//空欄は元のまま
+	void ApplyPersonality();
 
 private:
 	//ステートの文字色
@@ -539,6 +563,10 @@ protected:
 
 	//ステータス
 	EnemyStatus m_status;//種類ごとのステータス//各敵のコンストラクタでInitializeStatusを呼んで入れる
+
+	//性格
+	std::string m_personalityName;
+	EnemyAiType m_aiType = EnemyAiType::Normal;
 
 	
 	//頭

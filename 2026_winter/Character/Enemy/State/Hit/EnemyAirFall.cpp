@@ -49,6 +49,13 @@ void EnemyAirFall::Update()
 			owner->ChangeState(std::make_shared<EnemyDie>(owner));
 			return;
 		}
+		//巡回・見張りの配置で空中に出た敵は、着地で気づく(気づかないまま戦い出して暗殺できてしまうため)
+		if (!owner->m_isPlayerFound)
+		{
+			owner->m_isPlayerFound = true;
+			owner->ChangeState(owner->NextOnPlayerFound());
+			return;
+		}
 		owner->ChangeState(owner->NextAfterRecover());
 	}
 }

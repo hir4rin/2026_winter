@@ -1,0 +1,5 @@
+#name,ai,guardRate,forceHitCount,parryGauge,partBreakRate
+#性格の名前(敵配置CSVのpersonality),動き Normal:ふつう Guard:ガードのみ,弱攻撃をガードする確率(%),被弾後に必ず当たる弱攻撃の数,弾きになるガードゲージの量,被部位破壊率(倍率)//空欄はEnemyStatus.csvのまま
+NoGuard,Normal,0,,,0
+EasyBreak,Normal,0,,,3
+GuardOnly,Guard,100,0,99999,

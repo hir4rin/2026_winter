@@ -71,9 +71,9 @@ public:
 	/// </summary>
 	void ReloadBossEnemyKingmechAnimData();
 	/// <summary>
-	/// EnemyStatus.csvを読み込み直す(デバッグ用)
+	/// EnemyStatus.csv・EnemyPersonality.csvを読み込み直す(デバッグ用)
 	/// </summary>
-	void ReloadEnemyStatusRawData() { LoadEnemyStatusRawData(); }
+	void ReloadEnemyStatusRawData() { LoadEnemyStatusRawData(); LoadEnemyPersonalityRawData(); }
 
 	const AnimData& GetPlayerAnimData() const { return m_playerAnimData;}
 	const AnimData& GetEnemySwordmanAnimData() const { return m_enemySwordmanAnimData; }
@@ -90,6 +90,7 @@ public:
 	const std::vector<std::vector<std::string>>& GetBossEnemyKingmechAttackRawData() const { return m_bossEnemyKingmechAttackRawData; }//ボス(Kingmech)の攻撃の生データ
 	const AnimData& GetBossArmAnimData() const { return m_bossArmAnimData; }//ボスの背中の腕のアニメデータ
 	const std::vector<std::vector<std::string>>& GetEnemyStatusRawData() const { return m_enemyStatusRawData; }//敵のステータスの生データ(1行=1種類)//解釈はEnemyBase::InitializeStatus
+	const std::vector<std::vector<std::string>>& GetEnemyPersonalityRawData() const { return m_enemyPersonalityRawData; }//敵の性格の生データ//解釈はEnemyBase::ApplyPersonality
 	const AnimData& GetBossAnimData() const { return m_bossAnimData;}
 	const std::vector<std::vector<std::string>>& GetComboRawData() const { return m_comboRawData;}
 	//今後追加する場合はここにgetterを追加する
@@ -162,6 +163,7 @@ private:
 	void LoadBossEnemyKingmechAttackRawData(); //ボス(Kingmech)の攻撃の生データを読み込む関数
 	void LoadRawCsv(const std::string& filePath, std::vector<std::vector<std::string>>& rawData);//#の行を飛ばして1行ずつ分割する
 	void LoadEnemyStatusRawData(); //敵のステータスの生データを読み込む関数
+	void LoadEnemyPersonalityRawData(); //敵の性格の生データを読み込む関数
 	void LoadBossAnimData(); //ボスのアニメーションデータを読み込む関数
 	void LoadComboRawData(); //コンボの生データを読み込む関数
 	//今後追加する場合はここにLoad関数を追加する
@@ -206,6 +208,7 @@ private:
 	std::vector<std::vector<std::string>> m_bossEnemyKingmechAttackRawData;//ボス(Kingmech)の攻撃の生データ
 	AnimData m_bossArmAnimData;//ボスの背中の腕のアニメデータ
 	std::vector<std::vector<std::string>> m_enemyStatusRawData;//敵のステータスの生データ
+	std::vector<std::vector<std::string>> m_enemyPersonalityRawData;//敵の性格の生データ
 	AnimData m_bossAnimData;//ボスのアニメーションデータ
 	std::vector<std::vector<std::string>> m_comboRawData;//コンボの生データ
 	//今後追加する場合はここにデータのメンバ変数を追加する

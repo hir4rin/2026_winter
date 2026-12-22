@@ -13,8 +13,8 @@ namespace
 	constexpr float kBlendDuration = 60.0f;//ブレンドにかけるフレーム数
 	constexpr float kBlendEasingPower = 0.5f;//ブレンドのイージング指数
 	constexpr float kStayFrame = 20.0f;//距離を変え始めるまでのフレーム数
-	constexpr float kStartDistance = 350.0f;//プレイヤーからカメラまでの水平距離(開始)
-	constexpr float kEndDistance = 200.0f;//プレイヤーからカメラまでの水平距離(終了)
+	constexpr float kStartDistance = 200.0f;//プレイヤーからカメラまでの水平距離(開始)
+	constexpr float kEndDistance = 150.0f;//プレイヤーからカメラまでの水平距離(終了)
 	constexpr float kDistanceChangeFrame = 40.0f;//距離を変えるフレーム数
 	constexpr float kDistanceEasingPower = 2.0f;//距離変化のイージング指数
 	const Vector3 kCameraHeight = Vector3(0.0f, 150.0f, 0.0f);//カメラの高さ(Vector3)

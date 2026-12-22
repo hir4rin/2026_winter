@@ -19,6 +19,7 @@ namespace
 	const std::string kPlayerModelPath = "data/Player03.mv1";	const std::string kPlayerWeaponModelPath = "data/Player_Weapon/katana_blend.mv1";//プレイヤーの刀
 	//必殺技中の刀身の長い刀
 	const std::string kPlayerUltWeaponModelPath = "data/Player_Weapon/red_katana_ult.mv1";
+	const std::string kPlayerCharmModelPath = "data/Player_Weapon/SwordCharm.mv1";//刀の房飾り
 
 	const std::string kEnemyModelpath = "data/Enemy/Enemy.mv1";
 	const std::string kEnemyGunnerModelPath = "data/Enemy/EnemyGun.mv1";
@@ -152,6 +153,7 @@ void System::LoadCommon()
 
 	m_asyncHandles[AsyncData::PlayerModel] = MV1LoadModel(kPlayerModelPath.c_str());	m_asyncHandles[AsyncData::PlayerWeaponModel] = MV1LoadModel(kPlayerWeaponModelPath.c_str());
 	m_asyncHandles[AsyncData::PlayerUltWeaponModel] = MV1LoadModel(kPlayerUltWeaponModelPath.c_str());
+	m_asyncHandles[AsyncData::PlayerCharmModel] = MV1LoadModel(kPlayerCharmModelPath.c_str());
 	//プレイヤーの法線マップ・マスク画像(重いので先に読む。Player の Load はこれを使い回す)
 	CharacterLook::PreloadGraphs(kPlayerLookCsvPath);
 
@@ -403,6 +405,7 @@ void System::Terminate()
 
 	MV1DeleteModel(m_asyncHandles[AsyncData::PlayerModel]);	MV1DeleteModel(m_asyncHandles[AsyncData::PlayerWeaponModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::PlayerUltWeaponModel]);
+	MV1DeleteModel(m_asyncHandles[AsyncData::PlayerCharmModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::PlayerWingModel]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::PlayerEffectSkill]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::PlayerEffectSkill2]);

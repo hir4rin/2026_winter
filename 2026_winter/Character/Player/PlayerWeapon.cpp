@@ -23,6 +23,14 @@ namespace
 	constexpr float kDegToRad = DX_PI_F / 180.0f;
 
 	constexpr float kBladeBaseRate = 0.25f;//刀身の根元(刀の先までの長さに対する割合。手元から)
+
+	//房飾りの揺れ
+	constexpr float kCharmCordLen = 11.6f;//紐の長さ(刀のモデルの単位。SwordCharm.mv1 の CharmTassel の位置)
+	constexpr float kCharmTasselLen = 10.0f;//結び目から房の重さの中心まで
+	constexpr float kCharmGravity = 0.3f;//1フレームの重力
+	constexpr float kCharmDamping = 0.9f;//速さの残り具合
+	constexpr float kCharmResetDist = 60.0f;//これより離れたら置き直す(ワープしたとき)
+	constexpr const char* kCharmTasselFrameName = "CharmTassel";
 }
 
 PlayerWeapon::PlayerWeapon(std::weak_ptr<Player> owner)
@@ -45,6 +53,20 @@ PlayerWeapon::PlayerWeapon(std::weak_ptr<Player> owner)
 	m_ultTipLocal = CalcTipLocal(m_ultModelHandle);
 	SetupUltBlade();
 	m_ultLook.LoadUlt(m_ultModelHandle, m_isUltBladeMesh);
+	m_pommelLocal = CalcPommelLocal(m_modelHandle, m_tipLocal);
+	m_ultPommelLocal = CalcPommelLocal(m_ultModelHandle, m_ultTipLocal);
+
+	//房飾り
+	m_charmHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::PlayerCharmModel));
+	if (m_charmHandle >= 0)
+	{
+		m_charmTasselFrame = MV1SearchFrame(m_charmHandle, kCharmTasselFrameName);
+		if (m_charmTasselFrame >= 0)
+		{
+			const MATRIX local = MV1GetFrameLocalMatrix(m_charmHandle, m_charmTasselFrame);
+			m_charmTasselPos = VGet(local.m[3][0], local.m[3][1], local.m[3][2]);
+		}
+	}
 
 	//右手のボーンを名前で探す//見つからなければ固定の番号を使う
 	m_slotIndex = MV1SearchFrame(player->m_modelHandle, kHandFrameName);
@@ -55,6 +77,7 @@ PlayerWeapon::~PlayerWeapon()
 {
 	MV1DeleteModel(m_modelHandle);
 	MV1DeleteModel(m_ultModelHandle);
+	MV1DeleteModel(m_charmHandle);
 }
 
 int PlayerWeapon::GetCurrentModelHandle() const
@@ -65,11 +88,57 @@ int PlayerWeapon::GetCurrentModelHandle() const
 
 VECTOR PlayerWeapon::CalcTipLocal(int modelHandle)
 {
-	if (modelHandle < 0) return VGet(0.0f, 0.0f, 0.0f);
+	VECTOR minPos, maxPos;
+	if (!CalcBounds(modelHandle, minPos, maxPos)) return VGet(0.0f, 0.0f, 0.0f);
+	const float minArr[3] = { minPos.x, minPos.y, minPos.z };
+	const float maxArr[3] = { maxPos.x, maxPos.y, maxPos.z };
+	int axis = 0;
+	for (int i = 1; i < 3; ++i)
+	{
+		if (maxArr[i] - minArr[i] > maxArr[axis] - minArr[axis]) axis = i;
+	}
+	float tip[3] = { 0.0f, 0.0f, 0.0f };
+	if (fabsf(maxArr[axis]) > fabsf(minArr[axis]))
+	{
+		tip[axis] = maxArr[axis];
+	}
+	else
+	{
+		tip[axis] = minArr[axis];
+	}
+	return VGet(tip[0], tip[1], tip[2]);
+}
+
+VECTOR PlayerWeapon::CalcPommelLocal(int modelHandle, const VECTOR& tipLocal)
+{
+	VECTOR minPos, maxPos;
+	if (!CalcBounds(modelHandle, minPos, maxPos)) return VGet(0.0f, 0.0f, 0.0f);
+	const float tipArr[3] = { tipLocal.x, tipLocal.y, tipLocal.z };
+	const float minArr[3] = { minPos.x, minPos.y, minPos.z };
+	const float maxArr[3] = { maxPos.x, maxPos.y, maxPos.z };
+	float pommel[3] = { 0.0f, 0.0f, 0.0f };
+	for (int i = 0; i < 3; ++i)
+	{
+		//先が+なら-の端
+		if (tipArr[i] > 0.0f)
+		{
+			pommel[i] = minArr[i];
+		}
+		else if (tipArr[i] < 0.0f)
+		{
+			pommel[i] = maxArr[i];
+		}
+	}
+	return VGet(pommel[0], pommel[1], pommel[2]);
+}
+
+bool PlayerWeapon::CalcBounds(int modelHandle, VECTOR& minPos, VECTOR& maxPos)
+{
+	if (modelHandle < 0) return false;
 	//メッシュの頂点はフレームの空間なので、フレームの行列を掛けてモデルの空間の範囲にする
 	MV1SetMatrix(modelHandle, MGetIdent());
-	VECTOR minPos = VGet(FLT_MAX, FLT_MAX, FLT_MAX);
-	VECTOR maxPos = VGet(-FLT_MAX, -FLT_MAX, -FLT_MAX);
+	minPos = VGet(FLT_MAX, FLT_MAX, FLT_MAX);
+	maxPos = VGet(-FLT_MAX, -FLT_MAX, -FLT_MAX);
 	for (int frame = 0; frame < MV1GetFrameNum(modelHandle); ++frame)
 	{
 		if (MV1GetFrameMeshNum(modelHandle, frame) == 0) continue;
@@ -84,17 +153,7 @@ VECTOR PlayerWeapon::CalcTipLocal(int modelHandle)
 			maxPos = VGet(fmaxf(maxPos.x, pos.x), fmaxf(maxPos.y, pos.y), fmaxf(maxPos.z, pos.z));
 		}
 	}
-	if (minPos.x > maxPos.x) return VGet(0.0f, 0.0f, 0.0f);
-	const float minArr[3] = { minPos.x, minPos.y, minPos.z };
-	const float maxArr[3] = { maxPos.x, maxPos.y, maxPos.z };
-	int axis = 0;
-	for (int i = 1; i < 3; ++i)
-	{
-		if (maxArr[i] - minArr[i] > maxArr[axis] - minArr[axis]) axis = i;
-	}
-	float tip[3] = { 0.0f, 0.0f, 0.0f };
-	tip[axis] = (fabsf(maxArr[axis]) > fabsf(minArr[axis])) ? maxArr[axis] : minArr[axis];
-	return VGet(tip[0], tip[1], tip[2]);
+	return minPos.x <= maxPos.x;
 }
 
 void PlayerWeapon::GetBladePos(Vector3& base, Vector3& tip) const
@@ -145,6 +204,7 @@ void PlayerWeapon::Draw(bool isSlashing)
 {
 	int modelHandle = GetCurrentModelHandle();
 	if (modelHandle < 0)return;
+	DrawCharm();
 	//通常の刀は専用のシェーダーで描く
 	if (modelHandle == m_modelHandle)
 	{
@@ -162,6 +222,87 @@ void PlayerWeapon::Draw(bool isSlashing)
 		return;
 	}
 	m_ultLook.Draw(modelHandle);
+}
+
+void PlayerWeapon::DrawCharm()
+{
+	if (m_charmHandle < 0)return;
+	const bool isUlt = GetCurrentModelHandle() == m_ultModelHandle;
+	VECTOR pommelLocal = m_pommelLocal;
+	VECTOR tipLocal = m_tipLocal;
+	if (isUlt)
+	{
+		pommelLocal = m_ultPommelLocal;
+		tipLocal = m_ultTipLocal;
+	}
+	const MATRIX weaponMat = CalcWeaponMatrix();
+	const VECTOR attach = VTransform(pommelLocal, weaponMat);
+	const VECTOR down = VGet(0.0f, -1.0f, 0.0f);
+	const float cordLen = kCharmCordLen * m_scale;
+	const float tasselLen = kCharmTasselLen * m_scale;
+	auto dirOr = [](const VECTOR& v, const VECTOR& other)
+		{
+			if (VSize(v) < 0.0001f) return other;
+			return VNorm(v);
+		};
+
+	//最初とワープしたときは真下に置く
+	if (!m_isCharmInit || VSize(VSub(m_charmMid, attach)) > kCharmResetDist)
+	{
+		m_charmMid = VAdd(attach, VScale(down, cordLen));
+		m_charmTip = VAdd(m_charmMid, VScale(down, tasselLen));
+		m_charmMidPrev = m_charmMid;
+		m_charmTipPrev = m_charmTip;
+		m_isCharmInit = true;
+	}
+
+	//重力で動かしてから長さを戻す
+	const VECTOR gravity = VScale(down, kCharmGravity);
+	const VECTOR midVel = VScale(VSub(m_charmMid, m_charmMidPrev), kCharmDamping);
+	const VECTOR tipVel = VScale(VSub(m_charmTip, m_charmTipPrev), kCharmDamping);
+	m_charmMidPrev = m_charmMid;
+	m_charmTipPrev = m_charmTip;
+	m_charmMid = VAdd(VAdd(m_charmMid, midVel), gravity);
+	m_charmTip = VAdd(VAdd(m_charmTip, tipVel), gravity);
+	const VECTOR cordDir = dirOr(VSub(m_charmMid, attach), down);
+	m_charmMid = VAdd(attach, VScale(cordDir, cordLen));
+	const VECTOR tasselDir = dirOr(VSub(m_charmTip, m_charmMid), down);
+	m_charmTip = VAdd(m_charmMid, VScale(tasselDir, tasselLen));
+
+	//房飾りの下を柄頭の向きに合わせて刀と一緒に回し、紐の向きへ倒す
+	const VECTOR pommelDirLocal = dirOr(VScale(tipLocal, -1.0f), down);
+	const VECTOR pommelDir = dirOr(VTransformSR(pommelDirLocal, weaponMat), down);
+	MATRIX weaponRot = weaponMat;
+	weaponRot.m[3][0] = 0.0f;
+	weaponRot.m[3][1] = 0.0f;
+	weaponRot.m[3][2] = 0.0f;
+	MATRIX mat = CalcRotBetween(down, pommelDirLocal);
+	mat = MMult(mat, weaponRot);
+	mat = MMult(mat, CalcRotBetween(pommelDir, cordDir));
+	mat = MMult(mat, MGetTranslate(attach));
+	MV1SetMatrix(m_charmHandle, mat);
+
+	//結び目から下を房の向きへ
+	if (m_charmTasselFrame >= 0)
+	{
+		const VECTOR localDir = dirOr(VTransformSR(tasselDir, MInverse(mat)), down);
+		MATRIX local = CalcRotBetween(down, localDir);
+		local = MMult(local, MGetTranslate(m_charmTasselPos));
+		MV1SetFrameUserLocalMatrix(m_charmHandle, m_charmTasselFrame, local);
+	}
+	ModelShaderManager::GetInstance().DrawModel(m_charmHandle);
+}
+
+MATRIX PlayerWeapon::CalcRotBetween(const VECTOR& from, const VECTOR& to)
+{
+	//真逆のときは横の軸で半回転
+	if (VDot(from, to) < -0.999f)
+	{
+		VECTOR axis = VCross(from, VGet(1.0f, 0.0f, 0.0f));
+		if (VSize(axis) < 0.001f) axis = VCross(from, VGet(0.0f, 0.0f, 1.0f));
+		return MGetRotAxis(VNorm(axis), DX_PI_F);
+	}
+	return MGetRotVec2(from, to);
 }
 
 void PlayerWeapon::SetUltBladeRate(float rate)

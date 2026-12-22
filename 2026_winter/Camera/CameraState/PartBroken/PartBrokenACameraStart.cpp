@@ -13,7 +13,7 @@ namespace
 
 	constexpr float kStayFrame = 20.0f;//距離を変え始めるまでのフレーム数
 
-	constexpr float kStartDistance = 350.0f;//プレイヤーからカメラまでの水平距離(開始)
+	constexpr float kStartDistance = 260.0f;//プレイヤーからカメラまでの水平距離(開始)
 	constexpr float kEndDistance = 200.0f;//プレイヤーからカメラまでの水平距離(終了)
 	constexpr float kDistanceChangeFrame = 40.0f;//距離を変えるフレーム数
 	constexpr float kDistanceEasingPower = 2.0f;//距離変化のイージング指数

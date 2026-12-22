@@ -18,6 +18,7 @@ namespace
     //敵のCSVは data/Enemy/CSV/ にまとめる//種類ごとのフォルダ名は Character/Enemy/ のフォルダ名と同じ
     //全種類共通
     const std::string kEnemyStatusPath = "data/Enemy/CSV/EnemyStatus.csv";
+    const std::string kEnemyPersonalityPath = "data/Enemy/CSV/EnemyPersonality.csv";
     const std::string kPatrolRoutePath = "data/Enemy/CSV/Patrol/PatrolRoute";//後ろにルート番号と".csv"をつける
     //ソードマン
     const std::string kEnemySwordmanAnimPath = "data/Enemy/CSV/Swordman/EnemySwordmanAnim.csv";
@@ -59,6 +60,7 @@ namespace
         InitialState,
         GroupId,
         Route,//"x:y:z:wait|x:y:z:wait|..."//空なら巡回しない
+        Personality,//EnemyPersonality.csvのname//空ならふつう
         Size,//列数
     };
     constexpr int kEnemySpawnMinColumnNum = EnemySpawnColumn::Route;//route列が空だと末尾の列が無くなるので、route以外があればOKにする
@@ -161,6 +163,7 @@ void DataManager::LoadAll()
     LoadBossEnemyKingmechAttackRawData();
     LoadAnimData(kBossArmAnimPath, m_bossArmAnimData);
     LoadEnemyStatusRawData();
+    LoadEnemyPersonalityRawData();
 
 
     LoadComboRawData();
@@ -285,6 +288,11 @@ void DataManager::LoadEnemyStatusRawData()
 
         m_enemyStatusRawData.push_back(Split(line, ','));//分割したトークンのベクターを生データとして保存する
     }
+}
+
+void DataManager::LoadEnemyPersonalityRawData()
+{
+    LoadRawCsv(kEnemyPersonalityPath, m_enemyPersonalityRawData);
 }
 
 void DataManager::LoadBossAnimData()
@@ -559,6 +567,10 @@ void DataManager::LoadEnemySpawnData(int stageNumber)
             if (tokens.size() > EnemySpawnColumn::Route)
             {
                 data.route = ParseRoute(tokens[EnemySpawnColumn::Route]);
+            }
+            if (tokens.size() > EnemySpawnColumn::Personality)
+            {
+                data.personalityName = tokens[EnemySpawnColumn::Personality];
             }
         }
         catch (...)

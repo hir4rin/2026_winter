@@ -14,11 +14,11 @@ namespace
 
 	constexpr float kStayFrame = 20.0f;//距離を変え始めるまでのフレーム数
 
-	constexpr float kStartDistance = 350.0f;//プレイヤーからカメラまでの水平距離(開始)
+	constexpr float kStartDistance = 170.0f;//プレイヤーからカメラまでの水平距離(開始)
 	constexpr float kEndDistance = 200.0f;//プレイヤーからカメラまでの水平距離(終了)
 	constexpr float kDistanceChangeFrame = 40.0f;//距離を変えるフレーム数
 	constexpr float kDistanceEasingPower = 2.0f;//距離変化のイージング指数
-	const Vector3 kCameraHeight = Vector3(0.0f, 300.0f, 0.0f);//カメラの高さ(Vector3)
+	const Vector3 kCameraHeight = Vector3(0.0f, 220.0f, 0.0f);//カメラの高さ(Vector3)
 	constexpr float kNextBlendDuration = 40.0f;//AssasinCameraStateへのSlerpのフレーム数
 
 	constexpr float kCameraNear = 10.0f;//ニアクリップ(0だとDxLibの深度計算が壊れて何も映らなくなる)
@@ -112,8 +112,8 @@ void PartBrokenACamera::FixCameraPos()
 	m_goalPos = Vector3::FromDxLibVector(pos);
 
 	//注視点
-	//プレイヤーの頭のほうを見る
-	m_goalTarget = player->GetWaistPos() + Vector3(0, 50.0f, 0);
+	//敵の頭が画面の上のほうに来るように腰の少し上
+	m_goalTarget = player->GetWaistPos() + Vector3(0, 10.0f, 0);
 
 }
 

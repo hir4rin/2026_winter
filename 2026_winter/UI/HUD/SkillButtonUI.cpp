@@ -17,8 +17,8 @@ namespace
 	const char* const kRingPath = "data/UI/HUD/skill_ring.png";
 	const char* const kGlowPath = "data/UI/HUD/skill_glow.png";
 	const char* const kDiscPath = "data/UI/HUD/skill_disc.png";
-	const char* const kButtonXPath = "data/UI/button/X.png";
-	const char* const kButtonYPath = "data/UI/button/Y.png";
+	const char* const kButtonXPath = "data/UI/button/X_hd.png";
+	const char* const kButtonYPath = "data/UI/button/Y_hd.png";
 	const char* const kButtonAPath = "data/UI/button/A.png";
 	const char* const kButtonBPath = "data/UI/button/B.png";
 	const char* const kButtonLBPath = "data/UI/button/LB.png";
@@ -49,11 +49,11 @@ namespace
 	constexpr float kInkOutSpeed = 1.0f / 10.0f;
 	constexpr float kInkBlur = 6.0f;//出始めのぼやけ(設計座標)
 	constexpr int kInkBlotAlpha = 170;//後ろに広がる墨の濃さ
-	//普段のX・Yのボタン(X.png・Y.png は余白が大きいので大きめに描く)
-	constexpr float kXYScale = 96.0f / 64.0f;
-	//アイコンの右下のボタン(X.png・Y.png は余白が大きいので大きめに描く)
+	//普段のX・Yのボタン(128pxの画像を縮めて描く。丸の直径96px→約37px)
+	constexpr float kXYScale = 37.5f / 96.0f;
+	//アイコンの右下のボタン(丸の直径→約28px)
 	constexpr float kBadgeOffset = 20.0f;
-	constexpr float kBadgeScale = 72.0f / 64.0f;
+	constexpr float kBadgeScale = 28.0f / 96.0f;
 	//A・B・LB
 	constexpr float kABScale = 54.0f / 128.0f;
 	constexpr int kABLbAlpha = 70;//LB中は暗く

@@ -49,4 +49,5 @@ struct EnemySpawnData
 	EnemyInitialState initialState = EnemyInitialState::Idle;
 	std::string groupId;//空でなければ、同じグループの1体がプレイヤーを見つけると全員が気づく
 	std::vector<EnemySpawnRoutePoint> route;//巡回ルート//空なら巡回しない
+	std::string personalityName;//EnemyPersonality.csvのname//空ならふつう
 };

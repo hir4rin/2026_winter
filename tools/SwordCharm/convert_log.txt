@@ -1,0 +1,12 @@
+SwordCharm.x meshes=13 mats=10 polys=6036 min=(-3.8 -35.2 -1.9) max=(3.5 0.5 1.7)
+  mat[0] M0 tex=-1 dif=(0.78 0.81 0.85)
+  mat[1] M1 tex=-1 dif=(0.86 0.23 0.28)
+  mat[2] M2 tex=-1 dif=(1.00 0.60 0.64)
+  mat[3] M3 tex=-1 dif=(0.54 0.10 0.14)
+  mat[4] M4 tex=-1 dif=(0.42 0.44 0.50)
+  mat[5] M5 tex=-1 dif=(0.86 0.23 0.28)
+  mat[6] M6 tex=-1 dif=(0.54 0.10 0.14)
+  mat[7] M7 tex=-1 dif=(0.94 0.38 0.42)
+  mat[8] M8 tex=-1 dif=(0.69 0.16 0.20)
+  mat[9] M9 tex=-1 dif=(0.81 0.20 0.25)
+save SwordCharm.mv1 ret=0

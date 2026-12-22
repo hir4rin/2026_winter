@@ -253,6 +253,7 @@ std::shared_ptr<EnemyBase> EnemyManager::CreateEnemy(const EnemySpawnData& data)
 	enemy->Init();//ここでIdleになる
 	enemy->SetFacing(data.rotYDeg);
 	enemy->SetGroupId(data.groupId);
+	enemy->SetPersonality(data.personalityName);
 
 	switch (data.initialState)
 	{

@@ -90,6 +90,7 @@ enum class AsyncData : int
 	GhostLaunchEffect,//スキル0(打ち上げ)の白い分身
 	BloodWingEffect,//必殺技状態の黒い片翼//必殺技状態の間プレイヤーの背中に追従させる
 	BloodWingActivateEffect,//必殺技状態に入るときの演出//血を背中に吸い込んで翼として弾ける
+	PlayerCharmModel,//刀の柄頭に下げる房飾り
 	PlayerUltWeaponModel,//必殺技(PlayerStateUlt)中だけ持たせる刀身の長い刀	//敵が斬られたときの血しぶき(3パターンからランダムで再生する)
 	BloodHitEffect,//通常ヒットの血(横へ飛んで弧を描く)
 	BloodHitEffectC,//低く左右に広がる扇形

@@ -874,6 +874,9 @@ void EnemyBase::FinisherPerformanceProcess()
 
 std::shared_ptr<EnemyStateBase> EnemyBase::NextAfterIdle()
 {
+	//ガードのみの敵
+	if (m_aiType == EnemyAiType::Guard)return std::make_shared<EnemyGuard>(GetWeakPtr());
+
 	//ランダムでChaseかCautionに遷移する
 	const int attackIndex = SelectAttackIndex();
 	//攻撃できて攻撃権が取れたら予備動作へ
@@ -952,6 +955,9 @@ bool EnemyBase::TakeHitGuarded()
 
 std::shared_ptr<EnemyStateBase> EnemyBase::NextAfterParry()
 {
+	//ガードのみの敵
+	if (m_aiType == EnemyAiType::Guard)return std::make_shared<EnemyGuard>(GetWeakPtr());
+
 	//弾いた後は反撃する//クールタイムに関係なく出すので固定(仮)
 	m_currentAttackIndex = 0;
 	return std::make_shared<EnemyAttackPre>(GetWeakPtr());
@@ -959,11 +965,17 @@ std::shared_ptr<EnemyStateBase> EnemyBase::NextAfterParry()
 
 std::shared_ptr<EnemyStateBase> EnemyBase::NextOnPlayerFound()
 {
+	//ガードのみの敵
+	if (m_aiType == EnemyAiType::Guard)return std::make_shared<EnemyGuard>(GetWeakPtr());
+
 	return std::make_shared<EnemyChase>(GetWeakPtr());
 }
 
 std::shared_ptr<EnemyStateBase> EnemyBase::NextAfterRecover()
 {
+	//ガードのみの敵
+	if (m_aiType == EnemyAiType::Guard)return std::make_shared<EnemyGuard>(GetWeakPtr());
+
 	//一度Idleに戻り、Idleの待機時間が終わったらNextAfterIdleで次の行動を決める
 	return std::make_shared<EnemyIdle>(GetWeakPtr());
 }
@@ -1197,9 +1209,57 @@ void EnemyBase::InitializeStatus(const std::vector<std::vector<std::string>>& ra
 		m_status.headFrame = std::stoi(tokens[EnemyStatusType::HeadFrame]);
 		m_status.leftArmModelScale = std::stof(tokens[EnemyStatusType::LeftArmModelScale]);
 		m_status.headModelScale = std::stof(tokens[EnemyStatusType::HeadModelScale]);
+
+		ApplyPersonality();//読み込み直しても性格を残す
 		return;
 	}
 	assert(false && "EnemyStatus.csvに自分の種類の行がありません");
+}
+
+void EnemyBase::SetPersonality(const std::string& name)
+{
+	m_personalityName = name;
+	ApplyPersonality();
+}
+
+void EnemyBase::ApplyPersonality()
+{
+	if (m_personalityName.empty())return;
+
+	for (const auto& tokens : DataManager::GetInstance().GetEnemyPersonalityRawData())
+	{
+		if (tokens[EnemyPersonalityType::Name] != m_personalityName)continue;
+
+		//行末の空欄は列ごと無くなる
+		auto hasValue = [&tokens](int column)
+		{
+			return column < static_cast<int>(tokens.size()) && !tokens[column].empty();
+		};
+
+		m_aiType = EnemyAiType::Normal;
+		if (hasValue(EnemyPersonalityType::Ai) && tokens[EnemyPersonalityType::Ai] == "Guard")
+		{
+			m_aiType = EnemyAiType::Guard;
+		}
+		if (hasValue(EnemyPersonalityType::GuardRate))
+		{
+			m_status.guardRate = std::stof(tokens[EnemyPersonalityType::GuardRate]);
+		}
+		if (hasValue(EnemyPersonalityType::ForceHitCount))
+		{
+			m_status.forceHitCount = std::stoi(tokens[EnemyPersonalityType::ForceHitCount]);
+		}
+		if (hasValue(EnemyPersonalityType::ParryGauge))
+		{
+			m_status.parryGauge = std::stof(tokens[EnemyPersonalityType::ParryGauge]);
+		}
+		if (hasValue(EnemyPersonalityType::PartBreakRate))
+		{
+			m_status.partBreakRate = std::stof(tokens[EnemyPersonalityType::PartBreakRate]);
+		}
+		return;
+	}
+	assert(false && "EnemyPersonality.csvにこの名前の性格がありません");
 }
 
 void EnemyBase::SetTraining(TrainingAi ai, bool isLockHp, TrainingPartBreak partBreak)

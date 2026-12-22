@@ -32,6 +32,13 @@ void EnemyGuard::Update()
 	auto owner = m_owner.lock();
 	if (!owner)return;
 
+	//ガードのみの敵はその場でプレイヤーの方を向き続ける
+	if (owner->m_aiType == EnemyBase::EnemyAiType::Guard)
+	{
+		owner->m_rb.m_vel = Vector3(0, owner->m_rb.m_vel.y, 0);
+		owner->ToPlayerLook();
+	}
+
 	float timeScale = System::GetInstance().GetTimeScale();
 	float& timer = owner->m_guardInfo.GuardTimer;
 

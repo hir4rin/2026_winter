@@ -3822,3 +3822,37 @@
 - `LoadingScene`: 読み終わって朱印が出たら `WaitInputUpdate` で A を待つ(読み終わってから `kInputWaitFrame` 14F は受け付けない)。A を押したら `kExitFrame` 10F で暗くして `SceneMain` へ。Input の Update はこのシーンで毎フレーム呼ぶ。入るときに `SetInputBlocked(false)`。
 - `LoadingUI::Update` に `isWaitInput` を足し、読み終わったら円相の中に A ボタンの画像を出してゆっくり明滅させる(`DrawPrompt`、値は .cpp 先頭の `kPrompt〜`)。朱印(「忍」の seal.png)は変だと言われたので描くのをやめた(画像は `data/UI/Loading/seal.png` に残っている)。
 - Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**(文字の位置・大きさ、A を押してからの暗転)。
+### 2026-12-22 刀の柄頭に房飾り(HPのUIの房を3Dに)
+- モデル: `../tools/SwordCharm/make_charm.py`(Blender のスクリプト。`blender -b --python make_charm.py -- 出力フォルダ [render]`)。HUD の房と同じ形・色: 銀の輪 → 赤と薄赤の2本をねじった組紐 → 菊結び(5つの輪＋銀の玉) → 銀の房頭 → 赤い糸44本。全長は刀の単位で約35(柄とほぼ同じ)、約6000三角形。
+  - `SwordCharm.x` を書き出し、`../tools/FbxToMv1/convert.exe flat` で `data/Player_Weapon/SwordCharm.mv1`(flat でないと暗くて黒く見えた)。フレームは `CharmCord`(輪と上の紐、原点が付ける点)の子に `CharmTassel`(結び目から下、支点 y=-11.6)。
+- ゲーム: `AsyncData::PlayerCharmModel` で読む。`PlayerWeapon::DrawCharm` で柄頭(刀の先と反対の端。`CalcPommelLocal`、katana_blend は y=-23.2)に付け、2つの点(紐の下の端・房の先)を重力と減衰で動かす振り子にする。紐の向きにモデルを倒し、`CharmTassel` を `MV1SetFrameUserLocalMatrix` で房の向きへ。Update は1フレームに2回呼ばれることがあるので、揺れは Draw で1回だけ進める。値は .cpp 先頭の `kCharm〜`(重力 0.3・減衰 0.9)。
+- 確認用ツール `../tools/SwordCharm/charmshot.exe`(同じ揺れの計算でアニメを流して撮る)。画像は `../tools/SwordCharm/out/game_sheet.png`(立つ・走る・攻撃)。走ると柄頭の上まで跳ね上がることがある。柄や手を通り抜けることがある(当たりは無し)。
+- Debug・Release(x64)のビルドは通った。**ゲームの中での確認はまだ**(必殺技の長い刀に付いたとき、スローやヒットストップ中も普通の速さで揺れる)。
+
+### 2026-12-22 操作UI(左下の十字)の X・Y のガビりを直した
+- 原因: `SkillButtonUI` の X・Y は 64px の `X.png`・`Y.png`(丸は直径約25px)を約1.5倍に**拡大**して描いていた(A・B は 128px を縮めて描くのできれい)。
+- `data/UI/button/X_hd.png` を作った(`../tools/ButtonIconGen/MakeButtonX.ps1`。A.png を時計回りに90度回して赤い側を左にし、字を X に描き替え。Y_hd.png の作り方と同じ)。
+- `SkillButtonUI` は `X_hd.png`・`Y_hd.png` を使う。`kXYScale` = 37.5/96、`kBadgeScale` = 28/96(画面での大きさは前と同じ)。
+- ほかの所(ComboTrialUI・TutorialUI・LoadingUI・ResultUI・暗殺/確殺UI)は今も 64px の X.png・Y.png のまま。
+- Debug(x64)のビルドは通った。Release はゲームが起動中で exe を上書きできず未ビルド。**ゲームの中での見た目はまだ見ていない**(同じ大きさ・バイリニアで縮めた画像を並べて比べただけ)。
+
+### 2026-12-22 空中に出た巡回・見張りの敵が気づかないまま戦い出す件
+- 原因: 巡回・見張りの配置は `m_isPlayerFound` を false にするが、空中に出ると `EnemyAirFall` に入り、着地で `NextAfterRecover`(Idle)へ進んで戦い出す。発見のフラグは false のままなので着地した瞬間から暗殺できた(`m_isPlayerFound` の初期値は true で、Idle の配置は関係ない)。
+- `EnemyAirFall::Update` の着地で、気づいていなければ true にして `NextOnPlayerFound`(初期は Chase)へ。巡回中に段差から落ちた敵も着地で気づく。
+- Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**。
+
+### 2026-12-22 確殺のカメラを近くした
+- NG4 の録画 `画面録画 2026-11-11 210744.mp4`(近距離=1.0〜3.0秒の突き刺し、遠距離=6.0〜9.2秒の斬り抜け)の構図に寄せた。演出の時間は変えていない。
+- 近距離(A) `PartBrokenACamera`: 水平距離 350→170、高さ 300→220、注視点 腰+50→+10(近づけただけだと2人が画面の下に寄ったため)。その前の `PartBrokenACameraStart` は 350→260。
+- 遠距離(B) `PartBrokenBCamera`: 距離 350→200(始まり)、200→150(終わり)。最初の `PartBrokenBCameraStart`(300)は変えていない。原作の「首が飛ぶ瞬間に引く」動きは入れていない。
+- 確認: 作業用のコピーに一時コードを入れ、トレーニングルームの剣兵で A・B を撮って原作と見比べた。Debug・Release(x64)のビルドは通った。**実際の操作・壁ぎわ・ほかの敵での確認はまだ**。
+
+### 2026-12-22 敵の性格(EnemyPersonality.csv)
+- `data/Enemy/CSV/EnemyPersonality.csv`(列 name, ai, guardRate, forceHitCount, parryGauge, partBreakRate)。`EnemyStatus.csv` の値に上書きする。空欄は元のまま。敵配置CSVの最後の列 `personality` に name を書く(空・列なしなら今まで通り)。
+  - `NoGuard`: ガードしない・部位破壊しない / `EasyBreak`: ガードしない・被部位破壊率3(弱攻撃4段でほぼ必ず腕が落ちる) / `GuardOnly`: 動かずガードし続ける(溜め攻撃などで割れる。起き上がったらまたガード)。
+- 流れ: `DataManager::LoadEnemySpawnData` → `EnemySpawnData::personalityName` → `EnemyManager::CreateEnemy` の `SetPersonality` → `EnemyBase::ApplyPersonality`。`InitializeStatus` の最後でも呼ぶので、F8 の読み込み直しでも残る(F8 は EnemyPersonality.csv も読み直す)。name の書き間違いは Debug で assert。
+- ガードのみは `m_aiType`(`EnemyAiType::Guard`)。`NextAfterIdle`・`NextOnPlayerFound`・`NextAfterRecover`・`NextAfterParry` が `EnemyGuard` を返し、`EnemyGuard::Update` で毎フレームプレイヤーの方を向く。Kingmech は `NextAfterIdle` を自分で持っているので、使うならそちらにも足す。
+- 列を足すときは `EnemyPersonalityType` と `ApplyPersonality`。`Split` は行末の空欄を列ごと消すので、値ごとに列数を確かめている。
+- チャプター0(`Enemies004.csv`)の割り当て: フェーズ1・2 = NoGuard、3 = EasyBreak、4 = GuardOnly(2体とも)、5・6 = 空欄。
+- Unity(`ninja_motion`)の `EnemySpawnPoint` に `personality`、`EnemySpawnExporter` の書き出し・読み込みに列を足した。**TrainStageScene の敵にはまだ値が入っていない。書き出す前に Tools > Enemy Spawn > Import CSV で `Enemies004.csv` を読み込む**(そのまま書き出すと性格が消える)。
+- 確認: 作業用のコピーで測った。ガードした割合(弱攻撃1000回) NoGuard 0・EasyBreak 0・空欄 198・GuardOnly 1000、部位破壊(破壊率19%の攻撃1000回) 0・602・164・173。GuardOnly は気づいてからずっとガード → 溜め攻撃で GuardBreak → 約200F後にまたガード。Debug・Release(x64)のビルドは通った。**チャプター0を通して遊んでの確認はまだ**。
