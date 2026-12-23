@@ -717,19 +717,19 @@
     <ClCompile Include="Character\Player\State\Attack\PlayerStatePartBrokenKill.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenACamera.cpp">
+    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenShortCamera.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenACameraStart.cpp">
+    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenShortCameraStart.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenACameraEnd.cpp">
+    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenShortCameraEnd.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenBCameraStart.cpp">
+    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenLongCameraStart.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenBCamera.cpp">
+    <ClCompile Include="Camera\CameraState\PartBroken\PartBrokenLongCamera.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Battle\AttackTokenManager.cpp">
@@ -1487,19 +1487,19 @@
     <ClInclude Include="Character\Player\State\Attack\PlayerStatePartBrokenKill.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenACamera.h">
+    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenShortCamera.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenACameraStart.h">
+    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenShortCameraStart.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenACameraEnd.h">
+    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenShortCameraEnd.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenBCameraStart.h">
+    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenLongCameraStart.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenBCamera.h">
+    <ClInclude Include="Camera\CameraState\PartBroken\PartBrokenLongCamera.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Battle\AttackTokenManager.h">

@@ -1,4 +1,4 @@
-﻿#include "PartBrokenACameraEnd.h"
+﻿#include "PartBrokenShortCameraEnd.h"
 #include "../../CameraManager.h"
 #include "Character/Player/Player.h"
 #include "../PlayerFollowCamera.h"
@@ -18,15 +18,15 @@ namespace
 	constexpr float kAngleV = DX_PI_F / 10;//見やすい垂直アングル(PlayerFollowCameraのkAngleH)
 }
 
-PartBrokenACameraEnd::PartBrokenACameraEnd(std::weak_ptr<CameraManager> owner):CameraStateBase(owner)
+PartBrokenShortCameraEnd::PartBrokenShortCameraEnd(std::weak_ptr<CameraManager> owner):CameraStateBase(owner)
 {
 }
 
-PartBrokenACameraEnd::~PartBrokenACameraEnd()
+PartBrokenShortCameraEnd::~PartBrokenShortCameraEnd()
 {
 }
 
-void PartBrokenACameraEnd::Enter(CameraData data)
+void PartBrokenShortCameraEnd::Enter(CameraData data)
 {
 	m_angleH = data.angleH;
 	m_angleV = data.angleV;
@@ -42,7 +42,7 @@ void PartBrokenACameraEnd::Enter(CameraData data)
 	}
 }
 
-void PartBrokenACameraEnd::Update()
+void PartBrokenShortCameraEnd::Update()
 {
 	auto cameraManager = m_owner.lock();
 	if (!cameraManager)return;
@@ -64,14 +64,14 @@ void PartBrokenACameraEnd::Update()
 	}
 }
 
-void PartBrokenACameraEnd::Exit()
+void PartBrokenShortCameraEnd::Exit()
 {
 	//PlayerFollowCameraに初期状態と同じ向きを渡す
 	m_angleH = m_goalAngleH;
 	m_angleV = m_goalAngleV;
 }
 
-void PartBrokenACameraEnd::FixCameraPos()
+void PartBrokenShortCameraEnd::FixCameraPos()
 {
 	auto cameraManager = m_owner.lock();
 	if (!cameraManager)return;
@@ -106,12 +106,12 @@ void PartBrokenACameraEnd::FixCameraPos()
 	m_goalPos = Vector3::FromDxLibVector(pos);
 }
 
-void PartBrokenACameraEnd::CameraSetting()
+void PartBrokenShortCameraEnd::CameraSetting()
 {
 }
 
 using BlendSetting = CameraStateBase::BlendSetting;
-BlendSetting PartBrokenACameraEnd::GetBlendSetting() const
+BlendSetting PartBrokenShortCameraEnd::GetBlendSetting() const
 {
 	return BlendSetting{
 	.mode = BlendSetting::Mode::Lerp,
@@ -121,7 +121,7 @@ BlendSetting PartBrokenACameraEnd::GetBlendSetting() const
 	};
 }
 
-BlendSetting PartBrokenACameraEnd::GetOverrideBlendSetting() const
+BlendSetting PartBrokenShortCameraEnd::GetOverrideBlendSetting() const
 {
 	return BlendSetting{
 			.mode = BlendSetting::Mode::None,

@@ -25,8 +25,8 @@ public:
     DebugCategory GetDebugCategory()const override { return DebugCategory::Dead; }
 
 private:
-    void PatternAUpdate();
-    void PatternBUpdate();
+    void ShortPatternUpdate();
+    void LongPatternUpdate();
 private:
     PartBrokenKill m_state = PartBrokenKill::Start;
     float m_startTimer = 0.0f;

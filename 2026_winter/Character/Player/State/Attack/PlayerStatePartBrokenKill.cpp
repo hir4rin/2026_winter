@@ -32,28 +32,28 @@ namespace
 	const std::string kAttackStartName = "Combo_Attack_01_01";
 	const float kAttackAnimEndFrame = 23.07f;//アニメーション倍率をかける
 
-	//パターンAのStart中のタイムスケールイージング(min->max->min)
+	//ShortのStart中のタイムスケールイージング(min->max->min)
 	constexpr float kTimeScaleMin = 0.3f;
 	constexpr float kTimeScaleMax = 0.9f;
 	constexpr float kTimeScalePeakRate = 0.5f;//Startのアニメ進行度のどこで最大になるか(0~1)
 	constexpr float kTimeScalePower = 2.0f;
 
-	//パターンAのExecute中のタイムスケールイージング(1.0->kExecuteTimeScaleEnd)
-	constexpr float kPatternAHeadBrokenAnimFrame = 37.0f;//頭が取れるアニメフレーム(Assasin04)
+	//ShortのExecute中のタイムスケールイージング(1.0->kExecuteTimeScaleEnd)
+	constexpr float kShortHeadBrokenAnimFrame = 37.0f;//頭が取れるアニメフレーム(Assasin04)
 	constexpr float kExecuteTimeScaleEnd = 0.4f;
 	constexpr float kExecuteTimeScalePower = 2.0f;
 
-	//パターンB----
+	//Long----
 	// 最初はイースインアウト
 	//めっっちゃすすむフレーム21.68
 	//そのあとピタッととまる　39
 	constexpr float kStartMoveFrame = 21.68f;
 	constexpr float kEndMoveFrame = 39.0f;
-	//実行中の動く速度(パターンB)
-	constexpr float kExecuteSpeedB = 20.0f;
+	//実行中の動く速度(Long)
+	constexpr float kLongExecuteSpeed = 20.0f;
 
 	//音を鳴らすタイミング(何番目のアニメの何フレームか)
-	//パターンA: 0=Combo_Attack_01_01 1=Assasin04(StabChest)、パターンB: 0=Assasin01(RunSlashFinisher)
+	//Short: 0=Combo_Attack_01_01 1=Assasin04(StabChest)、Long: 0=Assasin01(RunSlashFinisher)
 	struct PartBrokenSe
 	{
 		CharacterBase::PartBrokenPattern pattern;
@@ -62,13 +62,13 @@ namespace
 		const char* name;
 	};
 	const PartBrokenSe kSeList[] = {
-		{ CharacterBase::PartBrokenPattern::A, 0, 5.0f, "PartBrokenReady" },//踏み込んで斬る振りの始まり(刀の先が速くなる6〜10F)
-		{ CharacterBase::PartBrokenPattern::A, 1, 21.0f, "PartBrokenStab" },//突き刺す(刀が前に出きるのが22F、止まるのが25F)
-		{ CharacterBase::PartBrokenPattern::A, 1, kPatternAHeadBrokenAnimFrame, "PartBrokenHead" },//首が飛ぶ
-		{ CharacterBase::PartBrokenPattern::B, 0, 9.0f, "PartBrokenReady" },//刀を下ろして構える(9〜12F)
-		{ CharacterBase::PartBrokenPattern::B, 0, 22.0f, "PartBrokenDash" },//一閃(刀の先が一番速いのが23F)
-		{ CharacterBase::PartBrokenPattern::B, 0, kEndMoveFrame, "PartBrokenHead" },//首が飛ぶ
-		{ CharacterBase::PartBrokenPattern::B, 0, 82.0f, "PartBrokenEndSwing" },//血振り(64〜76F)の後の振り直し(82〜93F、刀の先が一番速いのが87〜88F。音の一番強い所は頭から約0.1秒)
+		{ CharacterBase::PartBrokenPattern::Short, 0, 5.0f, "PartBrokenReady" },//踏み込んで斬る振りの始まり(刀の先が速くなる6〜10F)
+		{ CharacterBase::PartBrokenPattern::Short, 1, 21.0f, "PartBrokenStab" },//突き刺す(刀が前に出きるのが22F、止まるのが25F)
+		{ CharacterBase::PartBrokenPattern::Short, 1, kShortHeadBrokenAnimFrame, "PartBrokenHead" },//首が飛ぶ
+		{ CharacterBase::PartBrokenPattern::Long, 0, 9.0f, "PartBrokenReady" },//刀を下ろして構える(9〜12F)
+		{ CharacterBase::PartBrokenPattern::Long, 0, 22.0f, "PartBrokenDash" },//一閃(刀の先が一番速いのが23F)
+		{ CharacterBase::PartBrokenPattern::Long, 0, kEndMoveFrame, "PartBrokenHead" },//首が飛ぶ
+		{ CharacterBase::PartBrokenPattern::Long, 0, 82.0f, "PartBrokenEndSwing" },//血振り(64〜76F)の後の振り直し(82〜93F、刀の先が一番速いのが87〜88F。音の一番強い所は頭から約0.1秒)
 	};
 	constexpr int kSeNum = static_cast<int>(std::size(kSeList));
 
@@ -126,7 +126,7 @@ void PlayerStatePartBrokenKill::Enter()
 
 	switch (m_pattern)
 	{
-	case CharacterBase::PartBrokenPattern::A:
+	case CharacterBase::PartBrokenPattern::Short:
 	{
 		//player->m_anim.ChangeAnimWithModelHandle(player->m_modelHandle, player->GetAnimName("Assasin04"), false, 1.0f);
 		player->m_anim.Init(player->m_modelHandle, kAttackStartName.c_str(), false, 0.7f);
@@ -134,29 +134,29 @@ void PlayerStatePartBrokenKill::Enter()
 		m_state = PartBrokenKill::Start;
 
 		//敵のステートを変える
-		partBrokenTarget->OnPartBrokenKilled(CharacterBase::PartBrokenPattern::A);
+		partBrokenTarget->OnPartBrokenKilled(CharacterBase::PartBrokenPattern::Short);
 
 		//カメラを切り替える
 		auto cameraManager = player->m_cameraManager.lock();
 		if (!cameraManager)return;
-		cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenACameraStart);
+		cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenShortCameraStart);
 
 		//System::GetInstance().SetTimeScale(0.7f);
 	}
 		break;
-	case CharacterBase::PartBrokenPattern::B:
+	case CharacterBase::PartBrokenPattern::Long:
 	{
 		player->m_anim.ChangeAnimWithModelHandle(player->m_modelHandle, player->GetAnimName("Assasin01"), false, 1.0f);
 		//スタートする
 		m_state = PartBrokenKill::Start;
 
 		//敵のステートを変える
-		partBrokenTarget->OnPartBrokenKilled(CharacterBase::PartBrokenPattern::B);
+		partBrokenTarget->OnPartBrokenKilled(CharacterBase::PartBrokenPattern::Long);
 
 		//カメラを切り替える
 		auto cameraManager = player->m_cameraManager.lock();
 		if (!cameraManager)return;
-		cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenBCameraStart);
+		cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenLongCameraStart);
 		//System::GetInstance().SetTimeScale(0.7f);
 	}
 		break;
@@ -176,11 +176,11 @@ void PlayerStatePartBrokenKill::Update()
 
 	switch (m_pattern)
 	{
-	case CharacterBase::PartBrokenPattern::A:
-		PatternAUpdate();
+	case CharacterBase::PartBrokenPattern::Short:
+		ShortPatternUpdate();
 		break;
-	case CharacterBase::PartBrokenPattern::B:
-		PatternBUpdate();
+	case CharacterBase::PartBrokenPattern::Long:
+		LongPatternUpdate();
 		break;
 	}
 
@@ -244,17 +244,17 @@ void PlayerStatePartBrokenKill::SelectedPattern()
 	if (distance < kPatternSelectDistance)
 	{
 		//近距離
-		m_pattern = CharacterBase::PartBrokenPattern::A;
+		m_pattern = CharacterBase::PartBrokenPattern::Short;
 	}
 	else
 	{
 		//遠距離
-		m_pattern = CharacterBase::PartBrokenPattern::B;
+		m_pattern = CharacterBase::PartBrokenPattern::Long;
 	}
 
 }
 
-void PlayerStatePartBrokenKill::PatternAUpdate()
+void PlayerStatePartBrokenKill::ShortPatternUpdate()
 {
 	auto player = m_owner.lock();
 	if (!player) return;
@@ -312,7 +312,7 @@ void PlayerStatePartBrokenKill::PatternAUpdate()
 			player->m_anim.ChangeAnimWithModelHandle(player->m_modelHandle, player->GetAnimName("Assasin04"), false, 1.0f);
 			m_animStep = 1;
 			System::GetInstance().SetTimeScale(1.0f);
-			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenACamera);
+			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenShortCamera);
 		}
 
 	}
@@ -324,18 +324,18 @@ void PlayerStatePartBrokenKill::PatternAUpdate()
 		m_excuteTimer += 1.0f * System::GetInstance().GetTimeScale();
 		{
 			//頭が取れるフレームまでのアニメ進行度(0~1)でタイムスケールをイージングする 1.0->0.4
-			float p = std::clamp(player->m_anim.GetNowAnimFrame() / kPatternAHeadBrokenAnimFrame, 0.0f, 1.0f);
+			float p = std::clamp(player->m_anim.GetNowAnimFrame() / kShortHeadBrokenAnimFrame, 0.0f, 1.0f);
 			float e = Easing::Apply(EasingMode::EaseIn, p, kExecuteTimeScalePower);
 			System::GetInstance().SetTimeScale(1.0f + (kExecuteTimeScaleEnd - 1.0f) * e);
 		}
-		if (player->m_anim.GetNowAnimFrame() >= kPatternAHeadBrokenAnimFrame)
+		if (player->m_anim.GetNowAnimFrame() >= kShortHeadBrokenAnimFrame)
 		{
 			partBrokenTarget->PlayFloorBlood(BloodAmount::Large);
 			System::GetInstance().GetBattleMgr()->RequestScreenBlood();
 			System::GetInstance().GetSoundManager().PlayExecuteVoice();
 			m_state = PartBrokenKill::End;
 			System::GetInstance().SetTimeScale(1.0f);
-			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenACameraEnd);
+			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenShortCameraEnd);
 		}
 
 		break;
@@ -351,7 +351,7 @@ void PlayerStatePartBrokenKill::PatternAUpdate()
 	}
 }
 
-void PlayerStatePartBrokenKill::PatternBUpdate()
+void PlayerStatePartBrokenKill::LongPatternUpdate()
 {
 	auto player = m_owner.lock();
 	if (!player) return;
@@ -392,7 +392,7 @@ void PlayerStatePartBrokenKill::PatternBUpdate()
 		if (player->m_anim.GetNowAnimFrame() >= kStartMoveFrame)
 		{
 			m_state = PartBrokenKill::Execute;
-			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenBCamera);
+			cameraManager->ChangeStateFromScene(CameraManager::CameraStateName::PartBrokenLongCamera);
 
 		}
 
@@ -401,7 +401,7 @@ void PlayerStatePartBrokenKill::PatternBUpdate()
 	case PartBrokenKill::Execute:
 		//実行中
 		//急スピード
-		player->m_rb.m_vel = player->m_targetVec * kExecuteSpeedB;
+		player->m_rb.m_vel = player->m_targetVec * kLongExecuteSpeed;
 		m_excuteTimer += 1.0f * System::GetInstance().GetTimeScale();
 		if (player->m_anim.GetNowAnimFrame() >= kEndMoveFrame)
 		{

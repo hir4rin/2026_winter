@@ -1,4 +1,4 @@
-﻿#include "PartBrokenACameraStart.h"
+﻿#include "PartBrokenShortCameraStart.h"
 #include "../../CameraManager.h"
 #include "Character/Player/Player.h"
 #include "../Character/Enemy/EnemyBase.h"
@@ -24,15 +24,15 @@ namespace
 	constexpr float kCameraFar = 5000.0f;//ファークリップ(SceneMainと同じ値)
 }
 
-PartBrokenACameraStart::PartBrokenACameraStart(std::weak_ptr<CameraManager> owner):CameraStateBase(owner)
+PartBrokenShortCameraStart::PartBrokenShortCameraStart(std::weak_ptr<CameraManager> owner):CameraStateBase(owner)
 {
 }
 
-PartBrokenACameraStart::~PartBrokenACameraStart()
+PartBrokenShortCameraStart::~PartBrokenShortCameraStart()
 {
 }
 
-void PartBrokenACameraStart::Enter(CameraData data)
+void PartBrokenShortCameraStart::Enter(CameraData data)
 {
 	m_angleH = data.angleH;
 	m_angleV = data.angleV;
@@ -45,7 +45,7 @@ void PartBrokenACameraStart::Enter(CameraData data)
 	SetCameraNearFar(kCameraNear, kCameraFar);
 }
 
-void PartBrokenACameraStart::Update()
+void PartBrokenShortCameraStart::Update()
 {
 	auto cameraManager = m_owner.lock();
 	if (!cameraManager)return;
@@ -70,7 +70,7 @@ void PartBrokenACameraStart::Update()
 	//}
 }
 
-void PartBrokenACameraStart::Exit()
+void PartBrokenShortCameraStart::Exit()
 {
 	//m_angleH/m_angleVを、カメラ→注視点のベクトルから計算し直す(次のStateに正しい向きを渡すため)
 	Vector3 toTarget = m_target - m_pos;
@@ -79,7 +79,7 @@ void PartBrokenACameraStart::Exit()
 	m_angleV = atan2f(-toTarget.y, horizontalDist);//プラスでカメラが上(FixCameraPosと同じ向き)
 }
 
-void PartBrokenACameraStart::FixCameraPos()
+void PartBrokenShortCameraStart::FixCameraPos()
 {
 	//TODO:m_goalPos / m_goalTarget を算出する
 
@@ -118,12 +118,12 @@ void PartBrokenACameraStart::FixCameraPos()
 
 }
 
-void PartBrokenACameraStart::CameraSetting()
+void PartBrokenShortCameraStart::CameraSetting()
 {
 }
 
 using BlendSetting = CameraStateBase::BlendSetting;
-BlendSetting PartBrokenACameraStart::GetBlendSetting() const
+BlendSetting PartBrokenShortCameraStart::GetBlendSetting() const
 {
 	//プレイヤーを中心にSlerpで回り込む
 	Vector3 pivot = Vector3();
@@ -143,7 +143,7 @@ BlendSetting PartBrokenACameraStart::GetBlendSetting() const
 	};
 }
 
-BlendSetting PartBrokenACameraStart::GetOverrideBlendSetting() const
+BlendSetting PartBrokenShortCameraStart::GetOverrideBlendSetting() const
 {
 	return BlendSetting{
 

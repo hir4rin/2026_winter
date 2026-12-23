@@ -17,7 +17,7 @@ namespace
 	const char* const kRainPath = "data/UI/Menu/rain.png";
 	const char* const kVignettePath = "data/UI/Menu/vignette.png";
 	const char* const kButtonAPath = "data/UI/button/A.png";
-	const char* const kButtonYPath = "data/UI/button/Y.png";
+	const char* const kButtonYPath = "data/UI/button/Y_hd.png";
 	//項目のアイコン(tools/ResultIconGen で作る)
 	const char* const kIconTechPath = "data/UI/Result/icon_tech.png";
 	const char* const kIconKillPath = "data/UI/Result/icon_kill.png";

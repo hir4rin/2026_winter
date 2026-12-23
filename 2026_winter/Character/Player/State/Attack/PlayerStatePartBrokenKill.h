@@ -48,17 +48,17 @@ public:
 private:
     void SelectedPattern();
 
-    void PatternAUpdate();
-    void PatternBUpdate();
+    void ShortPatternUpdate();
+    void LongPatternUpdate();
     //アニメのフレームで音を鳴らす
     void UpdateSe();
 private:
     PartBrokenKill m_state = PartBrokenKill::Start;
     float m_startTimer = 0.0f;
     float m_excuteTimer = 0.0f;
-    int m_animStep = 0;//今何番目のアニメか(パターンAは2つつなぐ)
+    int m_animStep = 0;//今何番目のアニメか(Shortは2つつなぐ)
     std::vector<bool> m_isSePlayed;//音を鳴らしたか(kSeList の順)
 
-    CharacterBase::PartBrokenPattern m_pattern = CharacterBase::PartBrokenPattern::A;
+    CharacterBase::PartBrokenPattern m_pattern = CharacterBase::PartBrokenPattern::Short;
 };
 

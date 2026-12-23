@@ -1,4 +1,4 @@
-﻿#include "PartBrokenBCamera.h"
+﻿#include "PartBrokenLongCamera.h"
 #include "../../CameraManager.h"
 #include "Character/Player/Player.h"
 #include "../Character/Enemy/EnemyBase.h"
@@ -21,15 +21,15 @@ namespace
 }
 
 
-PartBrokenBCamera::PartBrokenBCamera(std::weak_ptr<CameraManager> owner):CameraStateBase(owner)
+PartBrokenLongCamera::PartBrokenLongCamera(std::weak_ptr<CameraManager> owner):CameraStateBase(owner)
 {
 }
 
-PartBrokenBCamera::~PartBrokenBCamera()
+PartBrokenLongCamera::~PartBrokenLongCamera()
 {
 }
 
-void PartBrokenBCamera::Enter(CameraData data)
+void PartBrokenLongCamera::Enter(CameraData data)
 {
 	m_angleH = data.angleH;
 	m_angleV = data.angleV;
@@ -62,7 +62,7 @@ void PartBrokenBCamera::Enter(CameraData data)
 	}
 }
 
-void PartBrokenBCamera::Update()
+void PartBrokenLongCamera::Update()
 {
 	auto cameraManager = m_owner.lock();
 	if (!cameraManager)return;
@@ -100,7 +100,7 @@ void PartBrokenBCamera::Update()
 
 }
 
-void PartBrokenBCamera::Exit()
+void PartBrokenLongCamera::Exit()
 {
 	//m_angleH/m_angleVを、カメラ→注視点のベクトルから計算し直す(次のStateに正しい向きを渡すため)
 	Vector3 toTarget = m_target - m_pos;
@@ -109,7 +109,7 @@ void PartBrokenBCamera::Exit()
 	m_angleV = atan2f(-toTarget.y, horizontalDist);//プラスでカメラが上(FixCameraPosと同じ向き)
 }
 
-void PartBrokenBCamera::FixCameraPos()
+void PartBrokenLongCamera::FixCameraPos()
 {
 	//TODO:m_goalPos / m_goalTarget を算出する
 	//プレイヤーと敵の距離近め
@@ -149,12 +149,12 @@ void PartBrokenBCamera::FixCameraPos()
 
 }
 
-void PartBrokenBCamera::CameraSetting()
+void PartBrokenLongCamera::CameraSetting()
 {
 }
 
 using BlendSetting = CameraStateBase::BlendSetting;
-BlendSetting PartBrokenBCamera::GetBlendSetting() const
+BlendSetting PartBrokenLongCamera::GetBlendSetting() const
 {
 	return BlendSetting{
 		.mode = BlendSetting::Mode::Lerp,
@@ -164,7 +164,7 @@ BlendSetting PartBrokenBCamera::GetBlendSetting() const
 	};
 }
 
-BlendSetting PartBrokenBCamera::GetOverrideBlendSetting() const
+BlendSetting PartBrokenLongCamera::GetOverrideBlendSetting() const
 {
 	return BlendSetting{
 	.mode = BlendSetting::Mode::None,

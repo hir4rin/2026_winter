@@ -1,4 +1,4 @@
-﻿#include "PartBrokenACamera.h"
+﻿#include "PartBrokenShortCamera.h"
 #include "../../CameraManager.h"
 #include "Character/Player/Player.h"
 #include "../Character/Enemy/EnemyBase.h"
@@ -25,15 +25,15 @@ namespace
 	constexpr float kCameraFar = 5000.0f;//ファークリップ(SceneMainと同じ値)
 }
 
-PartBrokenACamera::PartBrokenACamera(std::weak_ptr<CameraManager> owner):CameraStateBase(owner)
+PartBrokenShortCamera::PartBrokenShortCamera(std::weak_ptr<CameraManager> owner):CameraStateBase(owner)
 {
 }
 
-PartBrokenACamera::~PartBrokenACamera()
+PartBrokenShortCamera::~PartBrokenShortCamera()
 {
 }
 
-void PartBrokenACamera::Enter(CameraData data)
+void PartBrokenShortCamera::Enter(CameraData data)
 {
 	m_angleH = data.angleH;
 	m_angleV = data.angleV;
@@ -44,7 +44,7 @@ void PartBrokenACamera::Enter(CameraData data)
 	ResetBlend(data.pos, data.target);
 }
 
-void PartBrokenACamera::Update()
+void PartBrokenShortCamera::Update()
 {
 	auto cameraManager = m_owner.lock();
 	if (!cameraManager)return;
@@ -69,7 +69,7 @@ void PartBrokenACamera::Update()
 	//}
 }
 
-void PartBrokenACamera::Exit()
+void PartBrokenShortCamera::Exit()
 {
 	//m_angleH/m_angleVを、カメラ→注視点のベクトルから計算し直す(次のStateに正しい向きを渡すため)
 	Vector3 toTarget = m_target - m_pos;
@@ -78,7 +78,7 @@ void PartBrokenACamera::Exit()
 	m_angleV = atan2f(-toTarget.y, horizontalDist);//プラスでカメラが上(FixCameraPosと同じ向き)
 }
 
-void PartBrokenACamera::FixCameraPos()
+void PartBrokenShortCamera::FixCameraPos()
 {
 	//TODO:m_goalPos / m_goalTarget を算出する
 
@@ -117,12 +117,12 @@ void PartBrokenACamera::FixCameraPos()
 
 }
 
-void PartBrokenACamera::CameraSetting()
+void PartBrokenShortCamera::CameraSetting()
 {
 }
 
 using BlendSetting = CameraStateBase::BlendSetting;
-BlendSetting PartBrokenACamera::GetBlendSetting() const
+BlendSetting PartBrokenShortCamera::GetBlendSetting() const
 {
 	return BlendSetting{
 	.mode = BlendSetting::Mode::Lerp,
@@ -132,7 +132,7 @@ BlendSetting PartBrokenACamera::GetBlendSetting() const
 	};
 }
 
-BlendSetting PartBrokenACamera::GetOverrideBlendSetting() const
+BlendSetting PartBrokenShortCamera::GetOverrideBlendSetting() const
 {
 	//プレイヤーを中心にSlerpで回り込む
 	Vector3 pivot = Vector3();

@@ -422,7 +422,7 @@
 ### 2026-10-19 確殺・暗殺で頭を切ったときに血を出す
 - `EnemyBase::PlayBlood(effect, pos)`: `PlayBloodSplash` から再生部分を切り出したもの(+Z をプレイヤー→敵の向き、スケール20)。再生ハンドルを返す。
 - `EnemyBase::PlayHeadBreakBlood()`: 首の付け根(`m_status.headFrame` の位置)から `BloodSplash_B`(真上に噴き上がる)を出す。
-- `OnHeadBreak()` を呼んでいる3か所(`EnemyPartBrokenKilled` のパターンA/B、`EnemyAssasined`)の直後で呼ぶ。暗殺でも出る。
+- `OnHeadBreak()` を呼んでいる3か所(`EnemyPartBrokenKilled` のShort/Long、`EnemyAssasined`)の直後で呼ぶ。暗殺でも出る。
 - 斬るフレームと頭が飛ぶフレームがずれて見えたら、血用のフレームを別に持つ(`m_anim.IsAnimFrameOver` で判定)。
 - MSBuild(Debug x64)でビルドは通った。ゲームでの確認はまだ。
 
@@ -498,7 +498,7 @@
   - 視野角: 60°→40°へ45Fでだんだん狭くする(EaseOut、タイムスケール込み)。戻し方は下の「視野角をカメラの状態として扱う」。
   - 遷移は地上の暗殺と同じ: `PlayerStateAirAssasin` の Enter で Start、Approach→Move で `AirAssasinCamera`(Startからは上書きブレンドでプレイヤー中心の Slerp・EaseOutBack 40F)、
     Start 自身のタイマーでの遷移はコメントアウト。
-  - `AirAssasinCamera` の中身は PartBrokenACameraEnd と同じ: プレイヤーの向き(`GetTargetVec`)の後ろ、PlayerFollowCamera の初期値(距離350・縦 π/10・注視点の高さ150)へ向かい、
+  - `AirAssasinCamera` の中身は PartBrokenShortCameraEnd と同じ: プレイヤーの向き(`GetTargetVec`)の後ろ、PlayerFollowCamera の初期値(距離350・縦 π/10・注視点の高さ150)へ向かい、
     ブレンドが終わったら `PlayerFollowCamera`。Exit で `m_goalAngleH/V` を渡し、上書きブレンドは None。前の中身(敵側から見上げる・距離を縮める)は消した。
   - Start にいるのは Approach の間だけ(11F)なので、視野角は 40° まで狭まりきらない。狭めきりたいなら `kZoomFrame` を短くする。
   - MSBuild(Debug x64)でビルドは通った。ゲームでの確認はまだ。
@@ -1465,7 +1465,7 @@
 
 ### 2026-11-08 敵を倒したときに床へ血の跡を残す(BloodDecalManager)
 - `Render/BloodDecalManager.h/.cpp`(vcxproj/filters に登録)。`AttackTokenManager` と同じく `BattleManager` が `shared_ptr` で持ち、`System::GetInstance().GetBattleMgr()->GetBloodDecalMgr().lock()` で取る。`Update` は `BattleManager::Update` の中で呼ぶ。`Init` はステージが必要なので、`SceneMain::Init` で `BattleManager` を作った後に呼ぶ。`Terminate` はステージのモデルを消す前(`~SceneMain` の最初のほう)。床に貼った板ポリを最大256枚、`DrawPolygonIndexed3D` 1回で描く。上限を超えたら古いものから上書き。値は .cpp 先頭。
-- 出す場所: `EnemyBase::PlayFloorBlood(BloodAmount)`。死んだときには出さない。部位破壊(`EnemyBase::OnDamage` の `OnPartBreak` の後)は `Small`、地上の暗殺(`EnemyAssasined` の頭が取れる所)と空中暗殺(`PlayerStateAirAssasin` の Execute の終わり)は `Large`。確殺(`PlayerStatePartBrokenKill` のパターンA・Bの、Execute から End に変わる所)も `Large`。`OnHeadBreak` は確殺と共通なので、その中には書かない。`SceneMain` が `Init` / `Terminate` / `Draw` を呼ぶ。
+- 出す場所: `EnemyBase::PlayFloorBlood(BloodAmount)`。死んだときには出さない。部位破壊(`EnemyBase::OnDamage` の `OnPartBreak` の後)は `Small`、地上の暗殺(`EnemyAssasined` の頭が取れる所)と空中暗殺(`PlayerStateAirAssasin` の Execute の終わり)は `Large`。確殺(`PlayerStatePartBrokenKill` のShort・Longの、Execute から End に変わる所)も `Large`。`OnHeadBreak` は確殺と共通なので、その中には書かない。`SceneMain` が `Init` / `Terminate` / `Draw` を呼ぶ。
 - 1回の中身: 足元に血だまり1枚＋プレイヤーの反対側へ飛沫10枚・細かい粒14個(`Small` は大きさ0.45倍・距離0.6倍で飛沫3枚・粒6個)。飛沫は遠いものほど細長い(`Decal::stretch`)。
 - 床の探し方: 当たり判定のモデルで床を見つけ、そのまわり±45で**見た目のモデル**に線を飛ばして高さと法線を取る。ステージ1と列車は見た目の床が当たり判定より高い所があり(敵の周りの最大で約39)、当たり判定の高さに貼ると埋まって見えなかった。`Init` で見た目のモデルに `MV1SetupCollInfo` をする(ステージ1で約11ms)。
 - はみ出し: 四隅の下に見た目の床が±15で無ければ0.7倍にして、3回試してだめなら出さない。飛沫は壁の向こうと下の段には出さない。
@@ -1528,7 +1528,7 @@
 - `AsyncData::BloodAssassinEffect / BloodKillEffect`。`EnemyBase::PlayHeadBreakBlood(AsyncData)` に変えて、地上・空中の暗殺と確殺で出し分ける。
 - 敵が倒れても首から噴くように `EnemyBase::UpdateHeadBloodPos()`(`SetPosPlayingEffekseer3DEffect` で再生中の位置を動かす)を3つのステートの Update で呼ぶ。粒は `LocationEffectType=WhenCreating` なので、出た後は空中に残り、発生元だけが首についていく。`Pulse1〜3` は親(None)で、時間差と大きさだけ変えている。
 - 落とし穴: **別のフォルダへ「名前を付けて保存」すると、テクスチャの参照は元のフォルダのまま**。そのまま書き出すとゲームで白い四角になる(確殺版で実際に起きた)。別の版を作るときは ColorTexture を指定し直す。
-- 確認: Release(x64)のビルドは通った。一時コードでステージ1に敵を出して `PlayerStateAssasin` / `PlayerStatePartBrokenKill` に入れ、演出の中で血の出方と首への追従を画面で確認した(一時コードは消した)。**空中暗殺・確殺のパターンBの片方・ボスは未確認。負荷も未測定**。
+- 確認: Release(x64)のビルドは通った。一時コードでステージ1に敵を出して `PlayerStateAssasin` / `PlayerStatePartBrokenKill` に入れ、演出の中で血の出方と首への追従を画面で確認した(一時コードは消した)。**空中暗殺・確殺のLongの片方・ボスは未確認。負荷も未測定**。
 
 ### 2026-11-09 部位破壊の血(BloodPartBreak)
 - `data/Effect/Blood/BloodPartBreak.efk`(肩から外へ太く噴いて、そのあと約2秒滴る)。`AsyncData::BloodPartBreakEffect`。作業ファイルは `../EffectTools/BloodExec/BloodPartBreak_v1`(Dummy ノード入り)。滴りは `Drip` ノード。
@@ -1592,7 +1592,7 @@
 ### 2026-11-11 画面に付く血(ScreenBloodUI)
 - 参考: NG4 の録画 `Videos/画面録画/画面録画 2026-11-11 210744.mp4`。斬った瞬間にレンズへ血が付き、ふちが暗く沈んで、約1.5秒で消える。案A(2D画像だけ)で作った。放射ブラー・色ずれ(案B)は作っていない。
 - `UI/ScreenBloodUI.h/.cpp`(UIBase 継承、Front)。`UIManager::InGameInit` で **PlayerHUD より前**に登録しているので、HUD は血の手前に出る。vcxproj/filters に登録した。
-- **出すのは暗殺・確殺だけ**(ユーザーの指定。部位破壊・血殺では出さない)。`BattleManager::RequestScreenBlood()` / `TakeScreenBloodRequest()`。床の血(`PlayFloorBlood`)の直後の4か所で呼ぶ: `EnemyAssasined`(地上の暗殺)、`PlayerStateAirAssasin`(空中の暗殺)、`PlayerStatePartBrokenKill`(確殺のパターンA・B)。
+- **出すのは暗殺・確殺だけ**(ユーザーの指定。部位破壊・血殺では出さない)。`BattleManager::RequestScreenBlood()` / `TakeScreenBloodRequest()`。床の血(`PlayFloorBlood`)の直後の4か所で呼ぶ: `EnemyAssasined`(地上の暗殺)、`PlayerStateAirAssasin`(空中の暗殺)、`PlayerStatePartBrokenKill`(確殺のShort・Long)。
 - **見た目は血殺の血のUI(splash2_UI・white_burst)と同じ、べた塗りでふちがくっきりした墨の飛沫**(最初の陰影つきの丸い血は「変」と言われて作り直した)。
   - 大きな飛沫: 冠のような塊から棘と尾を引く粒が飛ぶ。左右の角に1つずつ(上下はランダム、対角が多め)、塊を角に置いて画面の中心へ飛ばす。
   - 粒の帯(splash2_UI のような形): 上か下のふちに1本、ふちに沿って少し内側へ。
@@ -2015,7 +2015,7 @@
 - [ ] ゲームを起動して血殺中に敵(本体・取れた腕/頭)が黒くなるか確認
 - [ ] ゲームを起動して見た目を確認(血殺の色変えの強さ、血の大きさ(20倍)、向き、白い血、スロー時の速さ)
 - [ ] 新しい通常ヒットの血(BloodHit)を実際に敵を斬って確認: 連打で同じ形が目立たないか、敵に重なったときの見え方。よければ血殺・トドメ版を派生させる
-- [ ] 確殺・暗殺の血(BloodKill / BloodAssassin)を実際の操作で確認: 空中暗殺、確殺のパターンA/B、ボス、霧の丸さ、負荷
+- [ ] 確殺・暗殺の血(BloodKill / BloodAssassin)を実際の操作で確認: 空中暗殺、確殺のShort/Long、ボス、霧の丸さ、負荷
 - [ ] 多段ヒットで血が出すぎないか確認。多すぎるなら一定フレーム出さない制限を入れる
 - [ ] 血殺演出の残り(2D極太斬撃、3Dの白い斬撃、「血殺」の文字、端を黒くするビネット、振動)
   - 描画順の案: 背景(赤) → ステージ(赤フォグ) → キャラ → 2D斬撃 → 3D白斬撃 → 血しぶき → ビネット → 文字
@@ -3504,7 +3504,7 @@
 
 ### 2026-12-10 確殺の音(アニメのフレームで鳴らす)・ヒット音の入れ替え
 - 確殺の SE 5つ(`data/Sound/SE/Player/PartBrokenReady / Stab / Dash / Head / EndSwing.wav`、元は audiostock の 1620460 / 1554185 / 131963 / 643694 / 1620463。`tools/SePrep/PrepPlayerSe.sh` で整えた)を `SoundManager` の `playerSes[]` に登録(音量 `kPartBrokenSEVolumeRate` 1.5)。
-- `PlayerStatePartBrokenKill.cpp` 先頭の `kSeList`(パターン・何番目のアニメか・アニメのフレーム・SE名)で鳴らす。`UpdateSe()` がアニメの Update の後で見る。パターンAは2つのアニメをつなぐので `m_animStep`(0=Combo_Attack_01_01、1=Assasin04)。
+- `PlayerStatePartBrokenKill.cpp` 先頭の `kSeList`(パターン・何番目のアニメか・アニメのフレーム・SE名)で鳴らす。`UpdateSe()` がアニメの Update の後で見る。Shortは2つのアニメをつなぐので `m_animStep`(0=Combo_Attack_01_01、1=Assasin04)。
 - フレームは刀の先・手の動きを1フレームずつ測って決めた(scratchpad の setiming。probe と同じ刀の先の位置):
   - A: 構え 5F(Combo_Attack_01_01 の振りは 6〜10F が速い) / 突き刺す 21F(Assasin04。刀が前に出きるのが22F、止まるのが25F) / 首 37F
   - B(RunSlashFinisher): 構え 9F(刀を下ろす 9〜12F) / 一閃 22F(刀の先が一番速いのが23F) / 首 39F / 終わり際 82F(このアニメに納刀は無い。64〜76F で血振り、82〜93F で振り直し。最初は納刀の音 1620449 を 88F→92F で鳴らしていたが、振り直しの風切り 1620463(刀を振る音 弱・余韻あり)に替えた。音の一番強い所が頭から約0.1秒なので、刀の先が一番速い 87〜88F に合うよう 82F)
@@ -3843,8 +3843,8 @@
 
 ### 2026-12-22 確殺のカメラを近くした
 - NG4 の録画 `画面録画 2026-11-11 210744.mp4`(近距離=1.0〜3.0秒の突き刺し、遠距離=6.0〜9.2秒の斬り抜け)の構図に寄せた。演出の時間は変えていない。
-- 近距離(A) `PartBrokenACamera`: 水平距離 350→170、高さ 300→220、注視点 腰+50→+10(近づけただけだと2人が画面の下に寄ったため)。その前の `PartBrokenACameraStart` は 350→260。
-- 遠距離(B) `PartBrokenBCamera`: 距離 350→200(始まり)、200→150(終わり)。最初の `PartBrokenBCameraStart`(300)は変えていない。原作の「首が飛ぶ瞬間に引く」動きは入れていない。
+- 近距離(Short) `PartBrokenShortCamera`: 水平距離 350→170、高さ 300→220、注視点 腰+50→+10(近づけただけだと2人が画面の下に寄ったため)。その前の `PartBrokenShortCameraStart` は 350→260。
+- 遠距離(Long) `PartBrokenLongCamera`: 距離 350→200(始まり)、200→150(終わり)。最初の `PartBrokenLongCameraStart`(300)は変えていない。原作の「首が飛ぶ瞬間に引く」動きは入れていない。
 - 確認: 作業用のコピーに一時コードを入れ、トレーニングルームの剣兵で A・B を撮って原作と見比べた。Debug・Release(x64)のビルドは通った。**実際の操作・壁ぎわ・ほかの敵での確認はまだ**。
 
 ### 2026-12-22 敵の性格(EnemyPersonality.csv)

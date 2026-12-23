@@ -29,8 +29,8 @@ public:
 	//部位破壊確殺のパターン//プレイヤーと敵で共通して使う
 	enum class PartBrokenPattern
 	{
-		A,
-		B,
+		Short,//近距離
+		Long,//遠距離
 	};
 
 	//ヒット時のカメラの揺れの強さ

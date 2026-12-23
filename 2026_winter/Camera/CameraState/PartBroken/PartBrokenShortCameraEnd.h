@@ -1,11 +1,11 @@
 ﻿#pragma once
 #include "../CameraStateBase.h"
-class PartBrokenACameraEnd :
+class PartBrokenShortCameraEnd :
     public CameraStateBase
 {
 public:
-	PartBrokenACameraEnd(std::weak_ptr<CameraManager> owner);
-	virtual ~PartBrokenACameraEnd();
+	PartBrokenShortCameraEnd(std::weak_ptr<CameraManager> owner);
+	virtual ~PartBrokenShortCameraEnd();
 	virtual void Enter(CameraData data)override;
 	virtual void Update()override;
 	virtual void Exit()override;

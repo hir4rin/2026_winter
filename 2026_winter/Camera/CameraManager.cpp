@@ -12,11 +12,11 @@
 #include "CameraState/Assasin/AssasinCameraStart.h"
 #include "CameraState/Assasin/AirAssasinCamera.h"
 #include "CameraState/Assasin/AirAssasinCameraStart.h"
-#include "CameraState/PartBroken/PartBrokenACamera.h"
-#include "CameraState/PartBroken/PartBrokenACameraStart.h"
-#include "CameraState/PartBroken/PartBrokenACameraEnd.h"
-#include "CameraState/PartBroken/PartBrokenBCamera.h"
-#include "CameraState/PartBroken/PartBrokenBCameraStart.h"
+#include "CameraState/PartBroken/PartBrokenShortCamera.h"
+#include "CameraState/PartBroken/PartBrokenShortCameraStart.h"
+#include "CameraState/PartBroken/PartBrokenShortCameraEnd.h"
+#include "CameraState/PartBroken/PartBrokenLongCamera.h"
+#include "CameraState/PartBroken/PartBrokenLongCameraStart.h"
 #include "CameraState/BattleSmoothCamera.h"
 #include "CameraState/BossPartThrowCamera.h"
 #include "CameraState/GuardBreakCamera.h"
@@ -714,20 +714,20 @@ void CameraManager::ChangeStateFromScene(CameraStateName stateName)
 	case CameraStateName::AirAssasinCameraStart:
 		newState = std::make_shared<AirAssasinCameraStart>(shared_from_this());
 		break;
-	case CameraStateName::PartBrokenACamera:
-		newState = std::make_shared<PartBrokenACamera>(shared_from_this());
+	case CameraStateName::PartBrokenShortCamera:
+		newState = std::make_shared<PartBrokenShortCamera>(shared_from_this());
 		break;
-	case CameraStateName::PartBrokenACameraStart:
-		newState = std::make_shared<PartBrokenACameraStart>(shared_from_this());
+	case CameraStateName::PartBrokenShortCameraStart:
+		newState = std::make_shared<PartBrokenShortCameraStart>(shared_from_this());
 		break;
-	case CameraStateName::PartBrokenACameraEnd:
-		newState = std::make_shared<PartBrokenACameraEnd>(shared_from_this());
+	case CameraStateName::PartBrokenShortCameraEnd:
+		newState = std::make_shared<PartBrokenShortCameraEnd>(shared_from_this());
 		break;
-	case CameraStateName::PartBrokenBCamera:
-		newState = std::make_shared<PartBrokenBCamera>(shared_from_this());
+	case CameraStateName::PartBrokenLongCamera:
+		newState = std::make_shared<PartBrokenLongCamera>(shared_from_this());
 		break;
-	case CameraStateName::PartBrokenBCameraStart:
-		newState = std::make_shared<PartBrokenBCameraStart>(shared_from_this());
+	case CameraStateName::PartBrokenLongCameraStart:
+		newState = std::make_shared<PartBrokenLongCameraStart>(shared_from_this());
 		break;
 	case CameraStateName::BattleSmoothCamera:
 		newState = std::make_shared<BattleSmoothCamera>(shared_from_this());

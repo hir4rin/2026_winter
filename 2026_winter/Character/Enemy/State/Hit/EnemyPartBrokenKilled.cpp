@@ -6,22 +6,22 @@
 
 namespace
 {
-	//パターンAの最初のアニメーションA
-	constexpr float playerAnimSpeedPatternA = 0.7f;
-	//パターンAの2個目のアニメーション
-	constexpr float playerAnimSpeedPatternASecond = 1.0f;
+	//Shortの最初のアニメーション
+	constexpr float kShortStartAnimSpeed = 0.7f;
+	//Shortの2個目のアニメーション
+	constexpr float kShortExecuteAnimSpeed = 1.0f;
 
 	//最初のStartのフレーム
-	const float kStartMaxTimer = 23.07 / playerAnimSpeedPatternA;//playerの再生速度分遅くする
+	const float kStartMaxTimer = 23.07 / kShortStartAnimSpeed;//playerの再生速度分遅くする
 	//頭が取れるタイミング
-	const float kHeadBrokenTime = 37.0f / playerAnimSpeedPatternASecond;//playerのアニメーションの再生速度分遅くする
+	const float kHeadBrokenTime = 37.0f / kShortExecuteAnimSpeed;//playerのアニメーションの再生速度分遅くする
 
 	//実行中の動く速度
 	//constexpr float kExecuteSpeed = 7.0f;
 	//実行中のフレーム
 	//constexpr float kExecuteTimer = 25.0f;
 
-	//パターンBでのステート間のフレーム
+	//Longでのステート間のフレーム
 	constexpr float kStartMoveFrame = 21.68f;
 	constexpr float kEndMoveFrame = 39.0f;
 }
@@ -58,10 +58,10 @@ void EnemyPartBrokenKilled::Enter()
 
 	switch (m_pattern)
 	{
-	case CharacterBase::PartBrokenPattern::A:
+	case CharacterBase::PartBrokenPattern::Short:
 	{
 		//最初はヒットアニメーションを流し、そのあとにアニメーションを流す
-		owner->m_anim.ChangeAnimWithModelHandle(owner->m_modelHandle, owner->GetAnimName("Hit"), false, playerAnimSpeedPatternA);
+		owner->m_anim.ChangeAnimWithModelHandle(owner->m_modelHandle, owner->GetAnimName("Hit"), false, kShortStartAnimSpeed);
 
 		//owner->m_anim.ChangeAnimWithModelHandle(owner->m_modelHandle, owner->GetAnimName("StabChestVictim"), false, 1.0f);
 		//スタートする
@@ -73,7 +73,7 @@ void EnemyPartBrokenKilled::Enter()
 		//owner->SetRotY(atan2f(owner->m_targetVec.x, owner->m_targetVec.z) - DX_PI_F);
 	}
 		break;
-	case CharacterBase::PartBrokenPattern::B:
+	case CharacterBase::PartBrokenPattern::Long:
 		owner->m_anim.ChangeAnimWithModelHandle(owner->m_modelHandle, owner->GetAnimName("RunSlashFinisher"), false, 1.0f,107.0f);
 		//スタートする
 		m_state = PartBrokenKill::Start;
@@ -94,11 +94,11 @@ void EnemyPartBrokenKilled::Update()
 
 	switch (m_pattern)
 	{
-	case CharacterBase::PartBrokenPattern::A:
-		PatternAUpdate();
+	case CharacterBase::PartBrokenPattern::Short:
+		ShortPatternUpdate();
 		break;
-	case CharacterBase::PartBrokenPattern::B:
-		PatternBUpdate();
+	case CharacterBase::PartBrokenPattern::Long:
+		LongPatternUpdate();
 		break;
 	}
 
@@ -121,7 +121,7 @@ void EnemyPartBrokenKilled::DebugDraw()
 {
 }
 
-void EnemyPartBrokenKilled::PatternAUpdate()
+void EnemyPartBrokenKilled::ShortPatternUpdate()
 {
 	auto owner = m_owner.lock();
 	if (!owner)return;
@@ -143,7 +143,7 @@ void EnemyPartBrokenKilled::PatternAUpdate()
 		{
 			m_state = PartBrokenKill::Execute;
 			//処刑アニメーション再生
-			owner->m_anim.ChangeAnimWithModelHandle(owner->m_modelHandle, owner->GetAnimName("StabChestVictim"), false, playerAnimSpeedPatternASecond);
+			owner->m_anim.ChangeAnimWithModelHandle(owner->m_modelHandle, owner->GetAnimName("StabChestVictim"), false, kShortExecuteAnimSpeed);
 		}
 		break;
 	case PartBrokenKill::Execute:
@@ -164,7 +164,7 @@ void EnemyPartBrokenKilled::PatternAUpdate()
 
 }
 
-void EnemyPartBrokenKilled::PatternBUpdate()
+void EnemyPartBrokenKilled::LongPatternUpdate()
 {
 
 	auto owner = m_owner.lock();
