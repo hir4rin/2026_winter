@@ -23,17 +23,16 @@ namespace
 	const COLOR_F kLampEmissive = GetColorF(0.8f, 0.95f, 1.0f, 1.0f);
 	const COLOR_F kRingEmissive = GetColorF(0.3f, 0.85f, 1.0f, 1.0f);
 
-	//通路の車両(TrainStage.mv1 の corridor_shell。z の範囲)
-	constexpr float kCarRanges[][2] = { { 4250.0f, 8296.0f }, { 10697.0f, 14744.0f }, { 17144.0f, 21190.0f } };
+	//通路の車両(TrainStage.mv1 の corridor_shell。z の始まり・終わり・屋根の内側の高さ)
+	constexpr float kCarRanges[][3] = { { 4250.0f, 8296.0f, 590.0f }, { 10697.0f, 14744.0f, 290.0f }, { 17144.0f, 21190.0f, 590.0f } };//屋根の上(602。4両目は低くて301)は外
 	constexpr float kCarHalfWidth = 780.0f;//車内の箱の半分の幅(外の面は ±795)
 	constexpr float kCarFloorY = -40.0f;
-	constexpr float kCarCeilingY = 590.0f;//屋根の上(602)は外
 	constexpr float kCarEndMargin = 12.0f;//前後の壁の外の面は外
 	//車内の明かり
 	const COLOR_F kCarColor = GetColorF(1.0f, 0.5f, 0.2f, 1.0f);//橙
 	constexpr float kCarStrength = 1.6f;
 	constexpr float kCarRange = 1100.0f;
-	constexpr float kCarLightY = 500.0f;
+	constexpr float kCarLightDown = 90.0f;//天井から明かりまで
 	constexpr float kCarLightStart = 500.0f;//車両の始まりから最初の明かりまで
 	constexpr float kCarLightInterval = 1000.0f;
 
@@ -124,10 +123,10 @@ void TrainLighting::Init(int tunnelHandle, const Vector3& stagePos, float tunnel
 	{
 		m_indoorBoxes.push_back({
 			VAdd(stagePos.ToDxLibVector(), VGet(-kCarHalfWidth, kCarFloorY, range[0] + kCarEndMargin)),
-			VAdd(stagePos.ToDxLibVector(), VGet(kCarHalfWidth, kCarCeilingY, range[1] - kCarEndMargin)) });
+			VAdd(stagePos.ToDxLibVector(), VGet(kCarHalfWidth, range[2], range[1] - kCarEndMargin)) });
 		for (float z = range[0] + kCarLightStart; z < range[1]; z += kCarLightInterval)
 		{
-			m_carLights.push_back({ Kind::Car, stagePos + Vector3(0.0f, kCarLightY, z), kCarColor, kCarRange, ModelShaderManager::LightArea::IndoorOnly });
+			m_carLights.push_back({ Kind::Car, stagePos + Vector3(0.0f, range[2] - kCarLightDown, z), kCarColor, kCarRange, ModelShaderManager::LightArea::IndoorOnly });
 		}
 	}
 	ModelShaderManager::GetInstance().SetIndoorBoxes(m_indoorBoxes);

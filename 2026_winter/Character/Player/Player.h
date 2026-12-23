@@ -258,6 +258,11 @@ public:
 	//ゲージの取得
 	int GetSkillGauge()const { return m_comboInfo.SkillGauge; }//スキルゲージの取得
 	float GetUltGauge()const { return m_comboInfo.UltGauge; }//必殺技ゲージの取得
+	//チュートリアルを開くまでスキル・必殺技を使えなくする
+	void SetSkillLocked(bool isLocked) { m_isSkillLocked = isLocked; }
+	void SetUltLocked(bool isLocked) { m_isUltLocked = isLocked; }
+	bool GetIsSkillLocked()const { return m_isSkillLocked; }
+	bool GetIsUltLocked()const { return m_isUltLocked; }
 	int GetMaxGauge()const { return kMaxGaugeValue; }//スキル・必殺技ゲージの最大値
 	int GetSkillCost()const { return kSkillAttackGaugeCost; }//スキル1回分
 	int GetMaxHp()const;//最大HP
@@ -458,6 +463,8 @@ private:
 	std::shared_ptr<PlayerState> m_prevState;//前の状態
 
 	bool m_isUltimating = false;//必殺技状態かどうか
+	bool m_isSkillLocked = false;//スキルを使えない(チュートリアル前)
+	bool m_isUltLocked = false;//必殺技を使えない(チュートリアル前)
 	bool m_isSkillInvisible = false;//スキル攻撃中にモデル(本体・羽・武器)を描画しないか//代わりにエフェクトを出す
 	bool m_isHidden = false;//演出で姿を消しているか(本体・武器)
 	bool m_isAutoWallKick = false;//壁に張り付いたら自動で蹴る

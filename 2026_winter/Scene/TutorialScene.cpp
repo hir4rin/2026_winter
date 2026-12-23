@@ -89,9 +89,9 @@ void TutorialScene::NormalUpdate()
 		{
 			ChangePage(m_pageIndex + 1, 1);
 		}
-		else
+		else if (input.IsTriggered("A"))
 		{
-			StartFadeOut();//最後のページで閉じる
+			StartFadeOut();//最後のページはAで閉じる(右キーでは閉じない)
 		}
 	}
 	if (input.IsTriggered("B"))

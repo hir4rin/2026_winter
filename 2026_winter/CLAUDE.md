@@ -3856,3 +3856,28 @@
 - チャプター0(`Enemies004.csv`)の割り当て: フェーズ1・2 = NoGuard、3 = EasyBreak、4 = GuardOnly(2体とも)、5・6 = 空欄。
 - Unity(`ninja_motion`)の `EnemySpawnPoint` に `personality`、`EnemySpawnExporter` の書き出し・読み込みに列を足した。**TrainStageScene の敵にはまだ値が入っていない。書き出す前に Tools > Enemy Spawn > Import CSV で `Enemies004.csv` を読み込む**(そのまま書き出すと性格が消える)。
 - 確認: 作業用のコピーで測った。ガードした割合(弱攻撃1000回) NoGuard 0・EasyBreak 0・空欄 198・GuardOnly 1000、部位破壊(破壊率19%の攻撃1000回) 0・602・164・173。GuardOnly は気づいてからずっとガード → 溜め攻撃で GuardBreak → 約200F後にまたガード。Debug・Release(x64)のビルドは通った。**チャプター0を通して遊んでの確認はまだ**。
+
+### 2026-12-24 スキル・必殺技はチュートリアルを開くまで使えない
+- 決め方: フェーズの遷移表(`PhaseStage004.csv`)の Tutorial の行から毎フレーム計算する。`PhaseManager::IsTutorialLocked(id)` は、その行の to のフェーズより前か、入ってからチュートリアルが開くまで true。表に行が無いステージ(チャプター0以外)はいつも false。見たかどうかのフラグは持たないので、途中のフェーズから再開しても正しい。
+- `SceneMain::UpdateSkillLock()`(Init の UI を作る前と、毎フレーム `m_player->Update` の前)が `Player::SetSkillLocked / SetUltLocked` に渡す。使えなくする所は `CanSkillAttack`(ブザーも鳴らない)と `CanUltAttack` の先頭だけ。
+- ロック中の見た目: スキル・必殺技のゲージは空(枠と「殺」の紋章は残る)、左下の十字の LB の板とスキルのアイコンは出さない。本当のゲージは満タンのままなので、使えるようになるとたまる動きと満タンの音が出てすぐ使える。
+- ロック中の LB+X / LB+Y は普通の弱・強攻撃になる(ゲージ不足のときと同じ)。
+- チュートリアルの出る順番を変えるときは遷移表だけ直せばよい。id の `Skill` / `Ult` を変えたら `UpdateSkillLock` も直す。
+- 確認: Debug・Release(x64)のビルドは通った。作業用のコピーに一時コードを入れ、チャプター0のフェーズ1〜6で LB+X・LB+Y・LT を入れて、スキルはフェーズ4・必殺技はフェーズ5のチュートリアルが開いてから出ること、フェーズ4・5からの再開、ステージ1の始まりで最初から使えることを確かめた。**コントローラーで通して遊んでの確認はまだ**(チュートリアルを閉じた直後のゲージの動きと音)。
+
+### 2026-12-24 スキル・必殺技のゲージは、チュートリアルを閉じた後に出現する
+- 上の「空に見せる」をやめ、使えない間はゲージごと描かない。モック(`../tools/HudAppearMock/`)の **S1 枠が伸びる・U1 紋章がはまる** に決定。
+- `PlayerHUD` の `m_skillAppearFrame` / `m_ultAppearFrame`(0=まだ出ていない)だけで見た目が決まる。`UpdateAppear()` がロック中は0、外れたらHUDが見えている間だけ+1。最初から使えるとき(再開・ほかのステージ)は `Init` で最後の値にするので動きは出ない。必殺技は途中で発動したら最後まで飛ばす。出現中でもスキル・必殺技は使える。
+- スキル: 0〜16F 枠が左から伸びる → 13〜20F 目釘がはまる → 20F〜 たまる(前からあるたまる動き・光・音)。`DrawSkillFrame()`。
+- 必殺技: 0〜11F 「殺」が2倍から縮む(この間は紋章だけ) → 11F〜 白い光と波紋、輪が出る → 20F〜 たまる(満タンの音はここ) → 45F〜 満タンの光と波紋。`DrawUltAppear()`。
+- LB の板は `SkillButtonUI` の `m_appearFrame` で別に数える(16F で出て50F まで光る)。**`kLbAppearStart` / `kSkillFillStart` は PlayerHUD.cpp の `kSkillFrameInEnd` / `kSkillFillStart` と合わせる**。
+- `hud_frame.png` からスキルの枠と目釘を分けた(`hud_skillframe.png`・`hud_skillpin.png`。`tools/HudGen/MakeHudParts.ps1 -Parts skillframe` / `skillpin`)。
+- 確認: Debug・Release(x64)のビルドは通った。作業用コピーの一時コードで列車のフェーズ4・5の出現をコマ撮りし、途中で必殺技を発動したとき・フェーズ5からの再開(動きが出ない)も見た。**チュートリアルの画面を実際に開いて閉じる流れと、音の確認はまだ**。
+
+### 2026-12-24 列車(チャプター0)のスロープと4両目の屋根を半分の高さにした
+- 屋根・踊り場 y=602 → **301**。スロープの長さ(16m)は同じなので、ゆるやかになった。前のログの「屋根y=602 / 6.02」は古い値。
+- 一緒に下げた物: 4両目の車両(デッキより上の高さを半分に縮めた)・手すり・渡り板・屋根の剣兵2体(`Enemies004.csv`)・復活地点 `CP_Car4`・`TrainLighting` の4両目の車内の範囲(`kCarRanges` に天井の高さの列を足した。直さないと屋根の上が車内の光になる)。
+- Unity(`ninja_motion`): `TrainStageScene` に適用して保存済み。ツールは `Assets/Editor/TrainLowRoof.cs`(**適用済みなので ApplyAndExport は呼ばない**)、直したメッシュは `Assets/TrainStage/LowRoof/`。前のシーンは `Backup/TrainStageScene_before_lowroof_1224.unity`。
+- シーンの敵に性格(personality)が入っておらず、書き出すと CSV の NoGuard / EasyBreak / GuardOnly が消えた。シーンにも入れたので、今は書き出しても消えない。
+- 復活地点は Unity に無く CSV だけ。`build_train_stage.py`(Blender)は前の高さのまま。
+- 確認: Debug・Release のビルド、当たり判定の高さ、作業用コピーで自動で歩かせて上り・下りとも床から離れないこと、敵が屋根に立つことを見た。**戦っての確認はまだ**。

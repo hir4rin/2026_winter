@@ -1,8 +1,8 @@
 ﻿# プレイヤーのHUDの画像を hud_parts.html から作る(Edge のヘッドレスで撮る)
-# 出力: 2026_winter/data/UI/HUD/hud_frame.png / hud_fill.png / hud_band.png / hud_tassel.png / hud_ultglow.png / hud_spark.png / hud_markon.png / hud_markoff.png
+# 出力: 2026_winter/data/UI/HUD/hud_frame.png / hud_skillframe.png / hud_skillpin.png / hud_fill.png / hud_band.png / hud_tassel.png / hud_ultglow.png / hud_spark.png / hud_markon.png / hud_markoff.png
 # -HpColor "暗,中,明"(#なし)でHPの中身の色を変える。-Parts fill のように一部だけ作れる
 # ultglow / spark は ult_src/ に書く。そのあと ShrinkUltParts.ps1 でゲーム用に縮める
-param([string]$OutDir = "", [string]$HpColor = "", [string[]]$Parts = @("frame", "fill", "band", "tassel", "ultglow", "spark", "markon", "markoff"))
+param([string]$OutDir = "", [string]$HpColor = "", [string[]]$Parts = @("frame", "skillframe", "skillpin", "fill", "band", "tassel", "ultglow", "spark", "markon", "markoff"))
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 if ($OutDir -eq "") { $OutDir = Join-Path $here "..\..\2026_winter\data\UI\HUD" }
 $OutDir = (Resolve-Path $OutDir).Path
@@ -15,6 +15,8 @@ $q = ""
 if ($HpColor -ne "") { $q = "&hp=" + $HpColor }
 $partDefs = @(
     @{ Name = "frame";  W = 1024; H = 256 },
+    @{ Name = "skillframe"; W = 1024; H = 256 },
+    @{ Name = "skillpin"; W = 48; H = 48 },
     @{ Name = "fill";   W = 1024; H = 256 },
     @{ Name = "band";   W = 1024; H = 256 },
     @{ Name = "tassel"; W = 64;   H = 96 },

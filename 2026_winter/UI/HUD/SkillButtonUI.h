@@ -40,6 +40,8 @@ private:
 
 	std::weak_ptr<Player> m_player;
 
+	bool m_isLocked = false;//スキルを使えない(LBの表示を出さない)
+	int m_appearFrame = 0;//使えるようになってからのフレーム(LBの板の出現)
 	float m_rate = 0.0f;//スキル1回分に対する今のゲージ(0〜1)
 	float m_lbRate = 0.0f;//LBで切り替わる動きの進み(0=ボタン 1=スキルのアイコン)
 	float m_readyFlash = 0.0f;//1回分たまった瞬間の光(1→0)

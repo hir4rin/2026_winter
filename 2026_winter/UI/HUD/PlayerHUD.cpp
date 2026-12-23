@@ -9,6 +9,8 @@
 namespace
 {
 	const char* const kFrameSheetPath = "data/UI/HUD/hud_frame.png";
+	const char* const kSkillFrameSheetPath = "data/UI/HUD/hud_skillframe.png";
+	const char* const kSkillPinPath = "data/UI/HUD/hud_skillpin.png";
 	const char* const kFillSheetPath = "data/UI/HUD/hud_fill.png";
 	const char* const kBandSheetPath = "data/UI/HUD/hud_band.png";
 	const char* const kTasselPath = "data/UI/HUD/hud_tassel.png";
@@ -102,6 +104,34 @@ namespace
 	constexpr int kEmberAlpha = 230;
 	constexpr float kDotImageSize = 24.0f;//hud_ultdot の光って見える直径(画像は32)
 
+	//スキルの出現(フレーム。16F で SkillButtonUI の LB の板も出る)
+	constexpr float kSkillFrameInEnd = 16.0f;//枠が伸びきる
+	constexpr float kSkillPinStart = 13.0f;//目釘がはまる
+	constexpr float kSkillPinEnd = 20.0f;
+	constexpr float kSkillPinPopScale = 2.4f;
+	constexpr int kSkillFillStart = 20;//たまり始める
+	constexpr int kSkillAppearEnd = 20;
+	constexpr float kSkillFrameLeft = 8.0f;//枠の左右のはみ出し
+	constexpr float kSkillFrameRight = 14.0f;
+	constexpr float kSkillPinOffsetX = 3.0f;//目釘の真ん中(帯の右上から)
+	constexpr float kSkillPinOffsetY = 4.0f;
+	constexpr float kSkillPinScale = 0.5f;//画像は設計座標の2倍
+
+	//必殺技の出現(フレーム)
+	constexpr int kUltRingStart = 11;//紋章がはまって輪が出る
+	constexpr float kUltBaseFade = 7.0f;//紋章が濃くなるまで
+	constexpr float kUltBasePopScale = 2.0f;
+	constexpr float kUltRingInFrame = 8.0f;
+	constexpr float kUltRingPopScale = 1.25f;
+	constexpr int kUltFillStart = 20;//たまり始める
+	constexpr int kUltFullStart = 45;//満タンの光
+	constexpr int kUltAppearEnd = 62;
+	constexpr float kUltWhiteFrame = 14.0f;//紋章の白い光
+	constexpr float kUltWaveFrame = 16.0f;//波紋
+	constexpr float kUltWaveStartR = 66.0f;
+	constexpr float kUltWaveEndR = 122.0f;
+	constexpr float kUltWaveWidth = 7.0f;
+
 	constexpr float kHpFollowRate = 0.25f;
 	constexpr int kTrailWait = 40;//残像が減り始めるまで
 	constexpr float kTrailRate = 0.08f;
@@ -151,6 +181,8 @@ PlayerHUD::PlayerHUD(std::weak_ptr<Player> player) :
 PlayerHUD::~PlayerHUD()
 {
 	DeleteGraph(m_frameSheet);
+	DeleteGraph(m_skillFrameSheet);
+	DeleteGraph(m_skillPinHandle);
 	DeleteGraph(m_fillSheet);
 	DeleteGraph(m_bandSheet);
 	DeleteGraph(m_tasselHandle);
@@ -175,6 +207,8 @@ void PlayerHUD::Init()
 	//縮小したときに透明な所の白がにじまないよう、乗算済みアルファで読む
 	SetUsePremulAlphaConvertLoad(TRUE);
 	m_frameSheet = LoadGraph(kFrameSheetPath);
+	m_skillFrameSheet = LoadGraph(kSkillFrameSheetPath);
+	m_skillPinHandle = LoadGraph(kSkillPinPath);
 	m_fillSheet = LoadGraph(kFillSheetPath);
 	m_bandSheet = LoadGraph(kBandSheetPath);
 	m_tasselHandle = LoadGraph(kTasselPath);
@@ -205,6 +239,22 @@ void PlayerHUD::Init()
 	m_dispSkill = static_cast<float>(m_lastSkill) / player->GetMaxGauge();
 	m_dispUltRate = player->GetUltGauge() / player->GetMaxGauge();
 	m_lastUlt = static_cast<float>(player->GetUltGauge());
+	//最初から使えるなら出現の動きは出さない
+	m_skillAppearFrame = kSkillAppearEnd;
+	m_ultAppearFrame = kUltAppearEnd;
+	//使えない間は出さず、空から始める
+	if (player->GetIsSkillLocked())
+	{
+		m_skillAppearFrame = 0;
+		m_lastSkill = 0;
+		m_dispSkill = 0.0f;
+	}
+	if (player->GetIsUltLocked())
+	{
+		m_ultAppearFrame = 0;
+		m_dispUltRate = 0.0f;
+		m_lastUlt = 0.0f;
+	}
 }
 
 void PlayerHUD::Update()
@@ -214,8 +264,14 @@ void PlayerHUD::Update()
 	m_isVisible = (player != nullptr) && !battle->GetFinisherScreen().isPlaying && !battle->GetEndingScreen().isPlaying && !battle->GetIsEventPlaying();
 	if (!player) return;
 
+	UpdateAppear();
+
 	const int hp = player->GetHp();
-	const int skill = player->GetSkillGauge();
+	//枠が出るまでは空にしておく(その後たまる動きが出る)
+	int skill = player->GetSkillGauge();
+	if (m_skillAppearFrame < kSkillFillStart) skill = 0;
+	float ult = player->GetUltGauge();
+	if (m_ultAppearFrame < kUltFillStart) ult = 0.0f;
 	const float maxGauge = static_cast<float>(player->GetMaxGauge());
 
 	//被弾
@@ -249,15 +305,28 @@ void PlayerHUD::Update()
 	m_readyFlash = (std::max)(0.0f, m_readyFlash - kReadyFlashDecay);
 	m_useFlash = (std::max)(0.0f, m_useFlash - kUseFlashDecay);
 
-	m_dispUltRate = Follow(m_dispUltRate, player->GetUltGauge() / maxGauge, kHpFollowRate);
+	m_dispUltRate = Follow(m_dispUltRate, ult / maxGauge, kHpFollowRate);
 	//必殺技が満タンになった瞬間
-	const float ult = static_cast<float>(player->GetUltGauge());
 	if (m_lastUlt < maxGauge && ult >= maxGauge) System::GetInstance().GetSoundManager().PlaySE("GaugeFull");
 	m_lastUlt = ult;
 
 	UpdateTassel();
 	UpdateUltActive();
 	m_frame++;
+}
+
+void PlayerHUD::UpdateAppear()
+{
+	auto player = m_player.lock();
+	if (!player) return;
+
+	//HUDが見えている間だけ進める
+	if (player->GetIsSkillLocked()) m_skillAppearFrame = 0;
+	else if (m_isVisible) m_skillAppearFrame = (std::min)(kSkillAppearEnd, m_skillAppearFrame + 1);
+
+	if (player->GetIsUltLocked()) m_ultAppearFrame = 0;
+	else if (player->GetIsUltimating()) m_ultAppearFrame = kUltAppearEnd;//途中で発動したら終わらせる
+	else if (m_isVisible) m_ultAppearFrame = (std::min)(kUltAppearEnd, m_ultAppearFrame + 1);
 }
 
 void PlayerHUD::UpdateTassel()
@@ -454,6 +523,7 @@ void PlayerHUD::Draw()
 	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
 	DrawUlt();
 	DrawHp();
+	DrawSkillFrame();
 	DrawSkill();
 	DrawTassel();
 	SetDrawBlendMode(DX_BLENDMODE_NOBLEND, 0);
@@ -540,7 +610,7 @@ void PlayerHUD::DrawHp()
 {
 	const COLOR_U8 white = GetColorU8(255, 255, 255, 255);
 
-	//縁・地・鐺・巻いた下げ緒・スキルの枠
+	//縁・地・鐺・巻いた下げ緒
 	const VECTOR lt = ToScreen(0.0f, kSheetTop);
 	const VECTOR rb = ToScreen(kSheetW, kSheetTop + kSheetH);
 	DrawExtendGraphF(lt.x, lt.y, rb.x, rb.y, m_frameSheet, TRUE);
@@ -579,10 +649,48 @@ void PlayerHUD::DrawHp()
 	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
 }
 
+void PlayerHUD::DrawSkillFrame()
+{
+	if (m_skillAppearFrame <= 0) return;
+	const float frame = static_cast<float>(m_skillAppearFrame);
+	const float left = kCenterX + kRadius * std::cos(kArcEnd) + kSkillOffsetX;
+	const float top = kCenterY + kRadius * std::sin(kArcEnd) + kSkillOffsetY;
+	const float right = left + kSkillSlant + kSkillW;
+	const float s = Game::GetScale();
+
+	//枠を左から伸ばす
+	const float in = 1.0f - (std::min)(1.0f, frame / kSkillFrameInEnd);
+	const float rate = 1.0f - in * in * in;
+	const float x0 = left - kSkillFrameLeft;
+	const float x1 = x0 + (right + kSkillFrameRight - x0) * rate;
+	const float y0 = kSheetTop;
+	const float y1 = kSheetTop + kSheetH;
+	const float pos[6][2] = { { x0, y0 }, { x1, y0 }, { x1, y1 }, { x0, y0 }, { x1, y1 }, { x0, y1 } };
+	DrawSheetPolygon(pos, 6, m_skillFrameSheet, GetColorU8(255, 255, 255, 255));
+
+	//伸びていく先の光
+	if (rate < 1.0f)
+	{
+		const VECTOR tip = ToScreen((std::min)(x1, right), top + kSkillH * 0.5f);
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, 255);
+		DrawRotaGraphF(tip.x, tip.y, kUltSparkScale * s, 0.0, m_ultSparkHandle, TRUE);
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+	}
+
+	//目釘(大きい状態から縮んで、少し行き過ぎて戻る)
+	if (frame < kSkillPinStart) return;
+	const float p = (std::min)(1.0f, (frame - kSkillPinStart) / (kSkillPinEnd - kSkillPinStart)) - 1.0f;
+	const float backRate = 1.0f + 2.7f * p * p * p + 1.7f * p * p;
+	const float scale = kSkillPinPopScale + (1.0f - kSkillPinPopScale) * backRate;
+	const VECTOR pin = ToScreen(right + kSkillPinOffsetX, top + kSkillPinOffsetY);
+	DrawRotaGraphF(pin.x, pin.y, kSkillPinScale * scale * s, 0.0, m_skillPinHandle, TRUE);
+}
+
 void PlayerHUD::DrawSkill()
 {
 	auto player = m_player.lock();
 	if (!player) return;
+	if (m_skillAppearFrame < kSkillFillStart) return;
 	const COLOR_U8 white = GetColorU8(255, 255, 255, 255);
 	const float rate = m_dispSkill;
 	const bool canUse = player->GetSkillGauge() >= player->GetSkillCost();
@@ -683,12 +791,56 @@ void PlayerHUD::DrawTassel()
 		kTasselSpriteScale * s, kTasselSpriteScale * s, a * kPi / 180.0f, m_tasselHandle, TRUE);
 }
 
+void PlayerHUD::DrawUltAppear(float cx, float cy, float s)
+{
+	if (m_ultAppearFrame >= kUltAppearEnd) return;
+
+	//紋章が白く光る
+	const float white = 1.0f - (m_ultAppearFrame - kUltRingStart) / kUltWhiteFrame;
+	if (white > 0.0f)
+	{
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(255 * white));
+		DrawRotaGraphF(cx, cy, kUltBaseScale * s, 0.0, m_ultBaseHandle, TRUE);
+	}
+
+	//波紋(はまったとき・満タンのとき)
+	auto player = m_player.lock();
+	const bool isFull = player && player->GetUltGauge() >= player->GetMaxGauge();
+	SetDrawBlendMode(DX_BLENDMODE_ADD, 255);
+	for (int start : { kUltRingStart, kUltFullStart })
+	{
+		if (start == kUltFullStart && !isFull) continue;
+		const float p = (m_ultAppearFrame - start) / kUltWaveFrame;
+		if (p <= 0.0f || p >= 1.0f) continue;
+		const float rest = 1.0f - p;
+		const float r = kUltWaveEndR + (kUltWaveStartR - kUltWaveEndR) * rest * rest * rest;
+		const unsigned int color = GetColor(static_cast<int>(169 * rest), static_cast<int>(196 * rest), static_cast<int>(255 * rest));
+		DrawCircleAA(cx, cy, r * s, 96, color, FALSE, kUltWaveWidth * rest * s);
+	}
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+}
+
 void PlayerHUD::DrawUlt()
 {
+	if (m_ultAppearFrame <= 0) return;
 	const VECTOR c = ToScreen(kUltX, kUltY);
 	const float cx = c.x;
 	const float cy = c.y;
 	const float s = Game::GetScale();
+
+	//出現: 大きい紋章が縮んではまるまでは紋章だけ
+	if (m_ultAppearFrame < kUltRingStart)
+	{
+		const float p = static_cast<float>(m_ultAppearFrame) / kUltRingStart;
+		const float scale = kUltBasePopScale + (1.0f - kUltBasePopScale) * p * p;
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, static_cast<int>(255 * (std::min)(1.0f, m_ultAppearFrame / kUltBaseFade)));
+		DrawRotaGraphF(cx, cy, kUltBaseScale * scale * s, 0.0, m_ultBaseHandle, TRUE);
+		SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
+		return;
+	}
+	//はまった後に輪が縮んで出る
+	const float ringIn = 1.0f - (std::min)(1.0f, (m_ultAppearFrame - kUltRingStart) / kUltRingInFrame);
+	const float ringScale = kUltRingScale * (1.0f + (kUltRingPopScale - 1.0f) * ringIn * ringIn * ringIn) * s;
 
 	//発動中の渦と炎の強さ(残りが少ないと明滅)
 	float power = m_ultActiveRate;
@@ -706,23 +858,23 @@ void PlayerHUD::DrawUlt()
 
 	//たまっていない所は暗く
 	SetDrawBright(kUltEmptyBright, kUltEmptyBright, kUltEmptyBright);
-	DrawUltTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, kUltRingScale * s, -1);
+	DrawUltTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, ringScale, -1);
 	SetDrawBright(255, 255, 255);
 
 	//たまった所(上から時計回り)
 	const double percent = m_dispUltRate * 100.0;
-	DrawUltGaugeTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, percent, kUltRingScale * s, -1);
+	DrawUltGaugeTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, percent, ringScale, -1);
 	//同じ画像を加算で重ねて明るくする
-	DrawUltGaugeTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, percent, kUltRingScale * s, kUltBrightAdd);
+	DrawUltGaugeTinted(m_ultColorHandle, m_ultColorRedHandle, cx, cy, percent, ringScale, kUltBrightAdd);
 	//にじむ光(ゆっくり呼吸する)
 	const float breath = (std::sin(m_frame * kUltGlowSpeed) + 1.0f) * 0.5f;
-	DrawUltGaugeTinted(m_ultGlowHandle, m_ultGlowRedHandle, cx, cy, percent, kUltRingScale * s,
+	DrawUltGaugeTinted(m_ultGlowHandle, m_ultGlowRedHandle, cx, cy, percent, ringScale,
 		static_cast<int>(kUltGlowMin + (kUltGlowMax - kUltGlowMin) * breath));
 
 	//黒い輪(縄の所は抜けているので下の色が見える)
-	DrawRotaGraphF(cx, cy, kUltRingScale * s, 0.0, m_ultFrameHandle, TRUE);
+	DrawRotaGraphF(cx, cy, ringScale, 0.0, m_ultFrameHandle, TRUE);
 	//輪の上にも光を薄く重ねて、外へにじませる
-	DrawUltGaugeTinted(m_ultGlowHandle, m_ultGlowRedHandle, cx, cy, percent, kUltRingScale * s,
+	DrawUltGaugeTinted(m_ultGlowHandle, m_ultGlowRedHandle, cx, cy, percent, ringScale,
 		static_cast<int>(kUltGlowOverMin + (kUltGlowOverMax - kUltGlowOverMin) * breath));
 
 	//たまっている先の光
@@ -737,9 +889,11 @@ void PlayerHUD::DrawUlt()
 	//減っていく先が燃える
 	DrawUltTip(cx, cy, s, power);
 
+	DrawUltAppear(cx, cy, s);
+
 	//満タンなら光らせる
 	auto player = m_player.lock();
-	if (!player || player->GetIsUltimating() || player->GetUltGauge() < player->GetMaxGauge()) return;
+	if (!player || m_ultAppearFrame < kUltFullStart || player->GetIsUltimating() || player->GetUltGauge() < player->GetMaxGauge()) return;
 	const float blink = (std::sin(m_frame * kBlinkSpeed) + 1.0f) * 0.5f;
 	SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(100 + 155 * blink));
 	DrawRotaGraphF(cx, cy, kUltMaxScale * s, 0.0, m_ultMaxHandle, TRUE);

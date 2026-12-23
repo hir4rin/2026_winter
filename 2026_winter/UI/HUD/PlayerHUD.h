@@ -28,16 +28,19 @@ private:
 	//設計座標 → 画面
 	VECTOR ToScreen(float x, float y) const;
 
+	void UpdateAppear();//ゲージの出現(チュートリアルを閉じた後)
 	void UpdateTassel();
 	void UpdateUltActive();//必殺技の発動中の効き具合・火の粉
 
 	void DrawUlt();
+	void DrawUltAppear(float cx, float cy, float s);//紋章がはまった後の光と波紋
 	void DrawUltSwirl(float cx, float cy, float s, float power);//輪の外を回る血の渦
 	void DrawUltTip(float cx, float cy, float s, float power);//減っていく先が燃える
 	//青い版の上に赤い版を重ねる(赤くなる割合で)
 	void DrawUltTinted(int blue, int red, float cx, float cy, float scale, int add);
 	void DrawUltGaugeTinted(int blue, int red, float cx, float cy, double percent, float scale, int add);
 	void DrawHp();
+	void DrawSkillFrame();//スキルの枠と目釘
 	void DrawSkill();
 	void DrawTassel();
 
@@ -76,6 +79,10 @@ private:
 
 	int m_frame = 0;
 
+	//出現してからのフレーム(0=まだ出ていない)
+	int m_skillAppearFrame = 0;
+	int m_ultAppearFrame = 0;
+
 	//必殺技の発動中
 	float m_ultActiveRate = 0.0f;//0〜1(赤くなる・渦が出る)
 	struct Ember
@@ -91,6 +98,8 @@ private:
 	float m_emberSpawn = 0.0f;
 
 	int m_frameSheet = -1;//hud_frame
+	int m_skillFrameSheet = -1;//hud_skillframe
+	int m_skillPinHandle = -1;//hud_skillpin
 	int m_fillSheet = -1;//hud_fill
 	int m_bandSheet = -1;//hud_band
 	int m_tasselHandle = -1;//hud_tassel

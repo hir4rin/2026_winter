@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><title>ゲージの出現 モックアップ</title>
+<style>
+body{margin:0;background:#141216;color:#e8e4e6;font:14px/1.6 "Yu Gothic UI",Meiryo,sans-serif}
+main{max-width:1280px;margin:0 auto;padding:14px}
+h1{font-size:18px;margin:0 0 8px}h2{font-size:15px;margin:18px 0 6px}
+canvas{display:block;width:100%;height:auto;background:#000}
+.bar{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0}
+.bar span{color:#a8a0a6}
+button{background:#2a252c;color:#eee;border:1px solid #4b434e;border-radius:4px;padding:5px 11px;font:inherit;cursor:pointer}
+button.on{background:#8a1a24;border-color:#dc3a48}
+button:focus-visible,.tile:focus-visible{outline:2px solid #ff9aa4}
+input[type=range]{flex:1;min-width:160px;accent-color:#dc3a48}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tile{padding:0;text-align:left;border:2px solid #37303a;border-radius:4px;overflow:hidden;background:#1d191f}
+.tile.on{border-color:#dc3a48;background:#2a161a}
+.tile p{margin:0;padding:6px 9px}.tile b{display:block}.tile small{color:#b8b0b6}
+@media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><main>
+<h1>スキル・必殺技のゲージの出現(チュートリアルを閉じた後)</h1>
+<canvas id="big" width="1280" height="720"></canvas>
+<div class="bar"><span>場面</span><div id="scene"></div><span>出る前の左上</span><div id="lock"></div><span>速さ</span><div id="speed"></div></div>
+<div class="bar"><button id="play">止める</button><button id="again">最初から</button><input id="seek" type="range" min="-30" max="110" value="-30" aria-label="フレーム"><span id="fr"></span></div>
+<h2>スキル(選ぶと上の画面に出る)</h2><div class="grid" id="gs"></div>
+<h2>必殺技</h2><div class="grid" id="gu"></div>
+</main>
+<script>
+const SRC={bg:"@@bg@@",fill:"@@hud_fill@@",tassel:"@@hud_tassel@@",on:"@@hud_markon@@",base:"@@UltGaugeBase@@",ring:"@@UltGauge@@",rope:"@@UltGaugeColor@@",max:"@@UltGauge_circle@@",glow:"@@hud_ultglow@@",spark:"@@hud_spark@@",dot:"@@hud_ultdot@@",sglow:"@@skill_glow@@",X:"@@X_hd@@",Y:"@@Y_hd@@",A:"@@A@@",B:"@@B@@",LB:"@@LB@@",RB:"@@RB@@"};
+// 枠はゲームの hud_parts.html と同じ描き方で、HPとスキルに分ける
+const CX=90,CY=90,R=86,A0=-Math.PI*.62,AE=-Math.PI*.12,X1=590,OY=12;
+const EY=CY+R*Math.sin(AE),EX=CX+R*Math.cos(AE),SX=EX+4,SY=EY+12,SW=254,SH=8,SL=5,SKTR=SX+SL+SW;
+const pol=(r,a)=>[CX+r*Math.cos(a),CY+r*Math.sin(a)];
+const FULL=`M${pol(R,A0)} A${R} ${R} 0 0 1 ${pol(R,AE)} L${X1} ${EY}`;
+const BK="#060406",CORD="#dc3a48",CORD_L="#ff9aa4";
+const poly=(a,s)=>`<polygon points="${a.map(p=>p.join(",")).join(" ")}" ${s}/>`;
+const DEFS=`<defs><linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#b8c4d8"/><stop offset=".55" stop-color="#5a6478"/><stop offset="1" stop-color="#dce4f0"/></linearGradient><filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="1.6" dy="2.4" stdDeviation=".4" flood-color="#000" flood-opacity=".6"/></filter></defs>`;
+const svg=b=>"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="320" viewBox="0 -16 640 160">${DEFS}${b}</svg>`);
+function hpFrame(){let b="";for(const [c,w] of [["#040204",22],["#a8b0bc",18],["#060406",15],["#160a0c",12]])b+=`<path d="${FULL}" fill="none" stroke="${c}" stroke-width="${w}"/>`;
+ const [x,y]=pol(R,A0),d=Math.atan2(Math.cos(A0),-Math.sin(A0))*180/Math.PI,h=11;
+ b+=`<g filter="url(#ds)"><g transform="translate(${x} ${y}) rotate(${d})"><path d="M-6 -13.5Q-8.5 -13.5 -8.5 -11L-8.5 11Q-8.5 13.5 -6 13.5L-3 13.5L-3 -13.5Z" fill="url(#silver)" stroke="${BK}" stroke-width="2.2"/><path d="M-3 -12L5 -12L5 12L-3 12Z" fill="url(#silver)" stroke="${BK}" stroke-width="2.2"/></g>`;
+ b+=`<path d="M${X1-6} ${EY-h}L${X1+6} ${EY-h}Q${X1+16} ${EY-h} ${X1+16} ${EY}Q${X1+16} ${EY+h} ${X1+6} ${EY+h}L${X1-6} ${EY+h}Z" fill="url(#silver)" stroke="${BK}" stroke-width="2.2"/>`;
+ for(let x=X1-18;x<X1-6;x+=4.2)b+=`<line x1="${x+3}" y1="${EY-9}" x2="${x}" y2="${EY+9}" stroke="${BK}" stroke-width="4.2"/><line x1="${x+3}" y1="${EY-9}" x2="${x}" y2="${EY+9}" stroke="${CORD}" stroke-width="2.4"/>`;
+ return b+"</g>";}
+function skFrame(){return poly([[SX+SL-3,SY-3],[SX+SL+SW+5,SY-3],[SX+SW+2,SY+SH+3],[SX-6,SY+SH+3]],`fill="url(#silver)"`)+poly([[SX+SL-1.5,SY-1.5],[SX+SL+SW+3,SY-1.5],[SX+SW+.5,SY+SH+1.5],[SX-4,SY+SH+1.5]],`fill="${BK}"`)+poly([[SX+SL,SY],[SX+SL+SW,SY],[SX+SW,SY+SH],[SX,SY+SH]],`fill="#160a0c"`);}
+const PX=SKTR+3,PY=SY+4;
+const pin=`<g filter="url(#ds)"><circle cx="${PX}" cy="${PY}" r="6.2" fill="${BK}"/><circle cx="${PX}" cy="${PY}" r="4.6" fill="url(#silver)"/><circle cx="${PX}" cy="${PY}" r="2" fill="${CORD}"/></g>`;
+SRC.hpf=svg(hpFrame());SRC.skf=svg(skFrame());SRC.pin=svg(pin);
+const I={};
+const cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),seg=(t,a,b)=>cl((t-a)/(b-a)),out=x=>1-Math.pow(1-x,3),lerp=(a,b,x)=>a+(b-a)*x;
+const back=x=>1+2.7*Math.pow(x-1,3)+1.7*Math.pow(x-1,2);
+const rnd=n=>{const v=Math.sin(n*127.1+3.7)*43758.5453;return v-Math.floor(v)};
+const sheet=(c,im)=>c.drawImage(im,0,-16,640,160);
+function img(c,im,x,y,s=1,a=1,add=false,rot=0){if(a<=0||s<=0)return;c.save();c.globalAlpha*=cl(a);if(add)c.globalCompositeOperation="lighter";c.translate(x,y);c.rotate(rot);c.scale(s,s);c.drawImage(im,-im.width/2,-im.height/2);c.restore();}
+function clipBand(c,a,b,m=0){c.beginPath();c.moveTo(SX+SL+SW*a-m,SY-m);c.lineTo(SX+SL+SW*b+m,SY-m);c.lineTo(SX+SW*b+m,SY+SH+m);c.lineTo(SX+SW*a-m,SY+SH+m);c.closePath();c.clip();}
+function skFill(c,r){if(r<=0)return;c.save();clipBand(c,0,r);sheet(c,I.fill);c.restore();}
+function skWhite(c,a){if(a<=0)return;c.save();clipBand(c,0,1);c.globalAlpha=a;c.fillStyle="#fff";c.fillRect(SX-10,SY-5,300,30);c.restore();}
+function skFrameTo(c,x){c.save();c.beginPath();c.rect(0,SY-3.2,x,30);c.clip();sheet(c,I.skf);c.restore();}
+function pinAt(c,s,a=1){if(s<=0)return;c.save();c.globalAlpha=a;c.translate(PX,PY);c.scale(s,s);c.translate(-PX,-PY);sheet(c,I.pin);c.restore();}
+function ink(c,x,y,r,a,seed){if(a<=0||r<=0)return;c.save();c.globalAlpha=a;c.fillStyle="#050305";
+ for(let i=0;i<26;i++){const an=rnd(seed+i)*6.283,d=r*(.25+.8*rnd(seed+i+50)),q=r*(.12+.42*rnd(seed+i+90)*(1-.5*d/r));c.beginPath();c.ellipse(x+Math.cos(an)*d,y+Math.sin(an)*d,q*1.25,q*.85,an,0,7);c.fill();}
+ c.beginPath();c.arc(x,y,r*.7,0,7);c.fill();c.restore();}
+const S=[
+ {n:"S1 枠が伸びる",d:"左から右へ伸びて目釘がはまる",f(c,t){const p=out(seg(t,0,16));skFrameTo(c,lerp(SX-8,SKTR+9,p));if(p>0&&p<1)img(c,I.spark,lerp(SX,SKTR,p),SY+4,1.1,1,true);pinAt(c,t<13?0:lerp(2.4,1,back(seg(t,13,20))),seg(t,13,16));skFill(c,out(seg(t,20,38)));skWhite(c,.8*(1-seg(t,38,52))*(t>=38));}},
+ {n:"S2 一閃の跡に残る",d:"白い線が走り、跡が枠になる",f(c,t){const h=out(seg(t,0,7)),q=out(seg(t,6,14));if(t>=6){c.save();c.beginPath();const m=SY+4,hh=lerp(.5,13,q);c.rect(0,m-Math.min(hh,7.2),SKTR+12,hh+7.2);c.clip();sheet(c,I.skf);skFill(c,1);c.restore();}
+  const a=1-seg(t,8,18);if(h>0&&a>0){c.save();c.globalCompositeOperation="lighter";const x0=SX-40,x1=lerp(SX-40,SKTR+70,h);for(const [w,al,co] of [[11*a,.25,"#dc3a48"],[4*a,.8,"#ffd8dc"],[1.8*a,1,"#fff"]]){c.globalAlpha=al*a;c.fillStyle=co;c.beginPath();c.moveTo(x0,SY+4);c.lineTo((x0+x1)/2,SY+4-w);c.lineTo(x1,SY+4);c.lineTo((x0+x1)/2,SY+4+w);c.fill();}c.restore();}
+  skWhite(c,t>=6?1-seg(t,10,28):0);pinAt(c,t<16?0:lerp(2.4,1,back(seg(t,16,23))),seg(t,16,19));}},
+ {n:"S3 HPの裏から出る",d:"HPバーの裏から下へ滑り出る",under:true,f(c,t){const p=t<0?0:back(seg(t,0,14));if(t<0)return;c.save();c.translate(0,-15*(1-p));sheet(c,I.skf);skFill(c,out(seg(t,16,34)));pinAt(c,1);skWhite(c,.8*(1-seg(t,34,48))*(t>=34));c.restore();}},
+ {n:"S4 墨から現れる",d:"墨がにじみ、引くと枠が残る",f(c,t){if(t<0)return;const g=out(seg(t,0,14)),a=1-seg(t,16,32);c.save();c.globalAlpha=seg(t,9,18);sheet(c,I.skf);c.restore();pinAt(c,1,seg(t,12,20));skFill(c,out(seg(t,26,42)));for(let i=0;i<13;i++){const u=i/12,k=cl(g*1.5-u*.5);ink(c,lerp(SX,SKTR,u),SY+5,(9+5*rnd(i))*k,.9*a,i*7);}skWhite(c,.7*(1-seg(t,42,56))*(t>=42));}}];
+const UX=90,UY=90;
+let darkRope;
+function pie(c,r,fn){if(r<=0)return;c.save();if(r<1){c.beginPath();c.moveTo(UX,UY);c.arc(UX,UY,140,-Math.PI/2,-Math.PI/2+6.2832*r);c.closePath();c.clip();}fn();c.restore();}
+function ult(c,o){const {bs=1,ba=1,rs=1,ra=1,rope=1,white=0,maxA=0}=o;
+ img(c,I.base,UX,UY,bs,ba);
+ img(c,darkRope,UX,UY,rs,ra);
+ pie(c,rope,()=>{img(c,I.rope,UX,UY,rs,ra);img(c,I.rope,UX,UY,rs,.8*ra,true);img(c,I.glow,UX,UY,rs,.75*ra,true);});
+ img(c,I.ring,UX,UY,rs,ra);
+ pie(c,rope,()=>img(c,I.glow,UX,UY,rs,.27*ra,true));
+ if(rope>0&&rope<1){const a=-Math.PI/2+6.2832*rope;img(c,I.spark,UX+63*Math.cos(a),UY+63*Math.sin(a),1.3,ra,true);}
+ img(c,I.max,UX,UY,1,maxA*ra,true);
+ if(white>0){img(c,I.base,UX,UY,bs,white*ba,true);img(c,I.base,UX,UY,bs,white*.7*ba,true);}}
+const full=(t,s)=>t<s?0:Math.max(1-seg(t,s,s+16),.4+.6*(.5+.5*Math.sin((t-s)*.1)));
+function burst(c,p){if(p<=0||p>=1)return;c.save();c.globalCompositeOperation="lighter";c.globalAlpha=1-p;c.strokeStyle="#a9c4ff";c.lineWidth=7*(1-p);c.beginPath();c.arc(UX,UY,lerp(66,122,out(p)),0,7);c.stroke();c.restore();}
+const U=[
+ {n:"U1 紋章がはまる",d:"大きい紋章が縮んではまり、輪がたまる",f(c,t){if(t<0)return;const p=seg(t,0,11),e=p*p;ult(c,{bs:lerp(2,1,e),ba:seg(t,0,7),rs:lerp(1.25,1,out(seg(t,11,19))),ra:seg(t,11,16),rope:out(seg(t,20,46)),white:(t>=10)*(1-seg(t,10,24)),maxA:full(t,46)});burst(c,seg(t,11,27));burst(c,seg(t,46,64));}},
+ {n:"U2 墨から現れる",d:"墨がにじみ、引くと「殺」が残る",f(c,t){if(t<0)return;const a=1-seg(t,18,36);ult(c,{ba:seg(t,10,20),ra:seg(t,12,22),rope:out(seg(t,30,54)),white:.8*(t>=22)*(1-seg(t,22,42)),maxA:full(t,54)});ink(c,UX,UY,80*out(seg(t,0,16)),.93*a,11);ink(c,UX,UY,62*out(seg(t,3,18)),.9*a,37);burst(c,seg(t,54,72));}},
+ {n:"U3 輪が先に巡る",d:"縄が一周し、つながると「殺」が灯る",f(c,t){if(t<0)return;const p=seg(t,4,34);ult(c,{bs:lerp(.7,1,back(seg(t,34,42))),ba:seg(t,34,38),ra:seg(t,0,8),rope:p*p*(3-2*p),white:(t>=34)*(1-seg(t,36,54)),maxA:full(t,34)});burst(c,seg(t,34,52));}},
+ {n:"U4 血が集まる",d:"赤い雫が集まって弾け、「殺」になる",f(c,t){if(t<0)return;
+  for(let i=0;i<46;i++){const s=rnd(i)*9,p=seg(t,s,s+15);if(p<=0||p>=1)continue;const an=rnd(i+60)*6.283+p*1.5,r=lerp(90+90*rnd(i+120),4,p*p),x=UX+Math.cos(an)*r,y=UY+Math.sin(an)*r;c.save();c.translate(x,y);c.rotate(an+.35);c.globalAlpha=cl(p*4);c.fillStyle=i%3?"#a80f1e":"#dc2a3a";c.beginPath();c.ellipse(0,0,4+9*p,1.6+2.4*rnd(i+9),0,0,7);c.fill();c.restore();}
+  const g=out(seg(t,8,24)),ga=1-seg(t,24,31);if(g>0&&ga>0){c.save();c.globalAlpha=ga;const q=c.createRadialGradient(UX-12,UY-14,2,UX,UY,46*g+1);q.addColorStop(0,"#f04a58");q.addColorStop(.45,"#b01222");q.addColorStop(1,"#4a040c");c.fillStyle=q;c.beginPath();for(let k=0;k<=60;k++){const a=k/60*6.283,rr=(44*g+20*seg(t,24,30))*(1+.05*Math.sin(a*5+t*.5)+.04*Math.sin(a*8-t*.4));c.lineTo(UX+Math.cos(a)*rr,UY+Math.sin(a)*rr);}c.fill();c.restore();}
+  if(t>=24)ult(c,{bs:lerp(.75,1,back(seg(t,24,33))),ba:seg(t,24,28),rs:lerp(.8,1,out(seg(t,26,34))),ra:seg(t,26,32),rope:out(seg(t,32,54)),white:1-seg(t,25,42),maxA:full(t,54)});burst(c,seg(t,24,40));burst(c,seg(t,54,72));}}];
+function hpBar(c,t){sheet(c,I.hpf);c.save();c.beginPath();c.rect(0,-20,640,SY-3.4+20);c.clip();c.beginPath();c.rect(0,-20,572,140);c.clip();sheet(c,I.fill);c.restore();
+ const arc=R*(AE-A0),tot=arc+572-EX;for(const r of [.25,.5,.75]){const l=r*tot;let x,y;if(l<arc){[x,y]=pol(R,A0+l/R)}else{x=EX+l-arc;y=EY}img(c,I.on,x,y,.25);}
+ const px=562,py=EY+9,w=(38+Math.sin(t*.11)*4)*Math.PI/180;c.save();c.translate(px,py);c.rotate(w);c.drawImage(I.tassel,-16,-4,32,48);
+ for(let i=0;i<9;i++){const u=i/8-.5;c.strokeStyle=["#dc3a48","#8a1a24","#f0606c"][i%3];c.lineWidth=1.3;c.beginPath();c.moveTo(u*6.8,29);c.quadraticCurveTo(u*9,43,u*11+Math.sin(t*.13+i)*2-3,57);c.stroke();}c.restore();}
+function hud(c,o){// o: skT, ulT(出現からのフレーム), s, u, lock
+ c.save();c.translate(0,OY);
+ if(o.ulT<0){if(o.lock==="ring"){img(c,darkRope,UX,UY);img(c,I.ring,UX,UY);}}else U[o.u].f(c,o.ulT);
+ const sk=S[o.s];if(sk.under&&o.skT>=0){c.save();c.beginPath();c.rect(0,EY,640,60);c.clip();sk.f(c,o.skT);c.restore();}
+ hpBar(c,o.time);if(sk.under===undefined&&o.skT>=0)sk.f(c,o.skT);c.restore();}
+function dia(c,x,y,h,fill,line,w){c.beginPath();c.moveTo(x,y-h);c.lineTo(x+h,y);c.lineTo(x,y+h);c.lineTo(x-h,y);c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle=line;c.lineWidth=w;c.stroke();}
+function cross(c,skT){const x=150,y=590,k=64;for(const [dx,dy,n,s] of [[0,-k,"Y",37.5/96],[-k,0,"X",37.5/96],[k,0,"B",54/128],[0,k,"A",54/128]]){dia(c,x+dx,y+dy,44,"rgba(58,7,13,.62)","rgba(12,2,4,.55)",1.3);img(c,I[n],x+dx,y+dy,s);}
+ for(const [dx,dy] of [[0,-6],[6,0],[0,6],[-6,0]])dia(c,x+dx,y+dy,5,"#c9ced8","rgba(0,0,0,0)",0);
+ c.save();c.font='700 18px "Yu Mincho",serif';c.textAlign="center";c.textBaseline="middle";c.lineWidth=4;c.strokeStyle="#000";c.fillStyle="#ffd8dc";for(const [w,dx,dy] of [["弱",-k-36,0],["強",0,-k-40],["避",k+36,0],["跳",0,k+38],["癒",126,-92]]){c.globalAlpha=w==="癒"?.45:1;c.strokeText(w,x+dx,y+dy);c.fillText(w,x+dx,y+dy);}c.restore();
+ dia(c,x+92,y-92,22,"rgba(58,7,13,.72)","rgba(12,2,4,.55)",1.2);img(c,I.RB,x+92,y-92,28/48,.35);
+ if(skT>=16){const t=skT-16,s=lerp(1.7,1,back(seg(t,0,10))),f=1-seg(t,4,34);c.save();c.globalAlpha=seg(t,0,4);c.translate(x-92,y-92);c.scale(s,s);dia(c,0,0,22,"rgba(58,7,13,.72)",f>0?`rgba(255,59,77,${f})`:"rgba(12,2,4,.55)",2);img(c,I.LB,0,0,28/48,lerp(.45,1,f));c.restore();img(c,I.sglow,x-92,y-92,.55+.35*(1-f),f,true);}}
+let st={s:0,u:0,scene:"skill",lock:"hide",sp:1,t:-30,run:true};
+{const h=decodeURIComponent(location.hash.slice(1)).split(",");if(/^S[1-4]$/.test(h[0]))st.s=h[0][1]-1;if(/^U[1-4]$/.test(h[1]))st.u=h[1][1]-1;if(h[2]==="ult"||h[2]==="skill")st.scene=h[2];if(h[3]&&!isNaN(h[3])){st.t=+h[3];st.run=false;}if(h[4]==="ring")st.lock="ring";}
+const big=document.getElementById("big").getContext("2d"),T=[];let time=0;
+function tiles(id,L,key){L.forEach((o,i)=>{const b=document.createElement("button");b.className="tile";b.innerHTML=`<canvas width="${key==="s"?480:480}" height="${key==="s"?210:360}"></canvas><p><b>${o.n}</b><small>${o.d}</small></p>`;b.onclick=()=>{st[key]=i;st.scene=key==="s"?"skill":"ult";st.t=-12;st.run=true;ui();};document.getElementById(id).append(b);T.push({b,c:b.firstChild.getContext("2d"),key,i});});}
+function btns(id,key,L){const d=document.getElementById(id);for(const [v,n] of L){const b=document.createElement("button");b.textContent=n;b.dataset.v=v;b.onclick=()=>{st[key]=v;if(key==="scene"){st.t=-30;}ui();};d.append(b);d.append(" ");}}
+btns("scene","scene",[["skill","スキル"],["ult","必殺技"]]);btns("lock","lock",[["hide","全部消す"],["ring","暗い輪を残す"]]);btns("speed","sp",[[1,"×1"],[.5,"×1/2"],[.25,"×1/4"]]);
+tiles("gs",S,"s");tiles("gu",U,"u");
+const seek=document.getElementById("seek"),play=document.getElementById("play");
+play.onclick=()=>{st.run=!st.run;ui();};document.getElementById("again").onclick=()=>{st.t=-30;st.run=true;ui();};seek.oninput=()=>{st.t=+seek.value;st.run=false;ui();};
+function ui(){for(const [id,k] of [["scene","scene"],["lock","lock"],["speed","sp"]])for(const b of document.getElementById(id).children)b.className=b.dataset.v==st[k]?"on":"";T.forEach(o=>o.b.classList.toggle("on",st[o.key]===o.i));play.textContent=st.run?"止める":"動かす";}
+function draw(){const t=st.t,sk=st.scene==="skill",skT=sk?t:999,ulT=sk?-1:t;
+ big.drawImage(I.bg,0,0,1280,720);hud(big,{skT,ulT,s:st.s,u:st.u,lock:st.lock,time});cross(big,skT);
+ if(t<0){const a=1-seg(t,-12,0);big.fillStyle=`rgba(20,2,6,${.72*a})`;big.fillRect(0,0,1280,720);if(a>0){big.save();big.globalAlpha=a;big.fillStyle="rgba(8,4,6,.9)";big.fillRect(290,150,700,420);big.strokeStyle="#a8b0bc";big.strokeRect(290,150,700,420);big.fillStyle="#fff";big.textAlign="center";big.font='700 34px "Yu Mincho",serif';big.fillText(sk?"チュートリアル: スキル":"チュートリアル: 必殺技",640,350);big.font='18px "Yu Mincho",serif';big.fillText("(閉じるところ)",640,395);big.restore();}}
+ for(const o of T){const s=o.key==="s",c=o.c;c.save();c.setTransform(1,0,0,1,0,0);const z=s?1.06:2.1;c.scale(z,z);c.drawImage(I.bg,0,0,1280,720);if(!s)c.translate(12,-6);hud(c,{skT:s?t:999,ulT:s?-1:t,s:s?o.i:0,u:s?0:o.i,lock:st.lock,time});c.restore();}
+ seek.value=t;document.getElementById("fr").textContent=Math.floor(t)+"F";}
+let last=0,acc=0;function loop(n){const d=Math.min(100,n-last);last=n;if(st.run){const f=d*.06*st.sp;st.t+=f;time+=f;if(st.t>110)st.t=-30;}draw();if(!document.hidden)requestAnimationFrame(loop);else setTimeout(()=>loop(performance.now()),200);}
+Promise.all(Object.entries(SRC).map(([k,u])=>new Promise((ok,ng)=>{const i=new Image();i.onload=()=>{I[k]=i;ok()};i.onerror=()=>ng(k);i.src=u;}))).then(()=>{darkRope=document.createElement("canvas");darkRope.width=I.rope.width;darkRope.height=I.rope.height;const c=darkRope.getContext("2d");c.drawImage(I.rope,0,0);c.globalCompositeOperation="source-atop";c.fillStyle="rgba(0,0,0,.9)";c.fillRect(0,0,999,999);ui();requestAnimationFrame(loop);window.ready=1;}).catch(k=>document.body.prepend("画像が読めません: "+k));
+</script></body></html>

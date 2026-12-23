@@ -253,6 +253,7 @@ void SceneMain::Init()
 	}
 
 	//インゲーム用のUIを生成する(プレイヤーなどを参照するUIがあるので最後に行う)
+	UpdateSkillLock();//UIが最初の値を取る前に
 	m_uiManager = std::make_unique<UIManager>();
 	m_uiManager->InGameInit(m_cameraManager, m_player, m_enemyManager);
 }
@@ -391,6 +392,7 @@ void SceneMain::NormalUpdate()
 		m_isNearCamera = false;
 	}
 
+	UpdateSkillLock();
 	FrameProfiler::GetInstance().Mark("Upd:Before");
 	m_player->Update(*m_camera);
 	FrameProfiler::GetInstance().Mark("Upd:Player");
@@ -455,6 +457,12 @@ void SceneMain::NormalUpdate()
 	}
 
 
+}
+
+void SceneMain::UpdateSkillLock()
+{
+	m_player->SetSkillLocked(m_phaseManager->IsTutorialLocked("Skill"));
+	m_player->SetUltLocked(m_phaseManager->IsTutorialLocked("Ult"));
 }
 
 bool SceneMain::CanOpenTutorial() const

@@ -57,6 +57,7 @@ private:
 	void DrawFade();
 
 	//チュートリアルを開いてよいか(演出の最中は待つ)
+	void UpdateSkillLock();//チュートリアルを開くまでスキル・必殺技を使えなくする
 	bool CanOpenTutorial()const;
 
 	//エンディングを始める(トンネルが無いステージはすぐリザルトへ)

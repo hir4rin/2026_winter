@@ -323,6 +323,20 @@ std::string PhaseManager::TakeTutorial()
 	return id;
 }
 
+bool PhaseManager::IsTutorialLocked(const std::string& id) const
+{
+	if (m_currentPhase <= 0)return false;//始まっていない・終わった
+
+	for (const auto& t : m_transitions)
+	{
+		if (t.event != PhaseEvent::Tutorial || t.eventParam != id)continue;
+		if (m_currentPhase < t.to)return true;
+		//フェーズに入っても、開くまでは待つ
+		return m_tutorialId == id;
+	}
+	return false;
+}
+
 bool PhaseManager::TakeEndingRequest()
 {
 	const bool isRequested = m_isEndingRequested;

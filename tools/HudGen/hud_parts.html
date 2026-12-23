@@ -57,10 +57,16 @@ const braid=(d,w=2.6)=>`<path d="${d}" fill="none" stroke="${BK}" stroke-width="
 let w=1024,h=256,vb="0 -16 640 160",body="";
 if(part==="frame"){
   body+=`<path d="${FULL}" fill="none" stroke="#040204" stroke-width="22"/><path d="${FULL}" fill="none" stroke="#a8b0bc" stroke-width="18"/><path d="${FULL}" fill="none" stroke="#060406" stroke-width="15"/><path d="${FULL}" fill="none" stroke="#160a0c" stroke-width="12"/>`;
+  body+=`<g filter="url(#ds)">${koiguchi()}${kojiri(X1,EY)}${wrapBand(X1-18,X1-6)}</g>`;
+}else if(part==="skillframe"){
+  // スキルの枠(出現で左から伸ばすので、HPの枠と分けている)
   body+=poly([[SX+SL-3,SY-3],[SX+SL+SW+5,SY-3],[SX+SW+2,SY+SH+3],[SX-6,SY+SH+3]],`fill="url(#silver)"`);
   body+=poly([[SX+SL-1.5,SY-1.5],[SX+SL+SW+3,SY-1.5],[SX+SW+0.5,SY+SH+1.5],[SX-4,SY+SH+1.5]],`fill="${BK}"`);
   body+=poly(band(0,1),`fill="#160a0c"`);
-  body+=`<g filter="url(#ds)">${koiguchi()}${kojiri(X1,EY)}${wrapBand(X1-18,X1-6)}${mekugi()}</g>`;
+}else if(part==="skillpin"){
+  // スキルの右端の目釘(真ん中が画像の真ん中。2倍で描く)
+  w=48;h=48;vb=`${SKTR+3-12} ${SY+4-12} 24 24`;
+  body+=`<g filter="url(#ds)">${mekugi()}</g>`;
 }else if(part==="fill"){
   body+=`<path d="${FULL}" fill="none" stroke="${HP_D}" stroke-width="12"/>`;
   body+=`<path d="${FULL}" fill="none" stroke="${HP_M}" stroke-width="7.44" transform="translate(0 -0.8)"/>`;

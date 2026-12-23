@@ -82,6 +82,12 @@ namespace
 	constexpr int kLbPlateIconAlpha = 115;//普段の濃さ
 	constexpr float kLbPlateGlowScale = 0.5f;
 	constexpr int kLbPlateGlowAlpha = 150;
+	//LBの板の出現(フレーム。PlayerHUD のスキルの枠が伸びきる所・たまり始める所に合わせる)
+	constexpr int kLbAppearStart = 16;
+	constexpr int kSkillFillStart = 20;
+	constexpr int kLbAppearEnd = 50;
+	constexpr float kLbAppearInFrame = 10.0f;
+	constexpr float kLbAppearPopScale = 1.7f;
 	//十字の右上のRBの板(回復。使えるときは翡翠の縁と光)
 	const char* const kButtonRBPath = "data/UI/button/RB.png";
 	const COLOR_U8 kHealColor = GetColorU8(120, 230, 170, 255);
@@ -162,7 +168,14 @@ void SkillButtonUI::Init()
 	//最初は今の値から始める
 	auto player = m_player.lock();
 	if (!player) return;
+	m_isLocked = player->GetIsSkillLocked();
 	m_lastSkill = player->GetSkillGauge();
+	m_appearFrame = kLbAppearEnd;
+	if (m_isLocked)
+	{
+		m_appearFrame = 0;
+		m_lastSkill = 0;
+	}
 	m_rate = (std::min)(1.0f, static_cast<float>(m_lastSkill) / player->GetSkillCost());
 	m_lastHp = player->GetHp();
 	m_lastHealCount = player->GetHealCount();
@@ -178,7 +191,12 @@ void SkillButtonUI::Update()
 
 	++m_frame;
 
+	//使えない間は0にして、スキルの枠が出てから光らせる
+	m_isLocked = player->GetIsSkillLocked();
+	if (m_isLocked) m_appearFrame = 0;
+	else if (m_isVisible) m_appearFrame = (std::min)(kLbAppearEnd, m_appearFrame + 1);
 	int skill = player->GetSkillGauge();
+	if (m_appearFrame < kSkillFillStart) skill = 0;
 	const int cost = player->GetSkillCost();
 	m_rate = (std::min)(1.0f, static_cast<float>(skill) / cost);
 
@@ -204,7 +222,7 @@ void SkillButtonUI::Update()
 	m_lastHp = hp;
 
 	//LBを押している間(墨がにじむ動きの進み)
-	if (Input::GetInstance().IsPressed("LB")) m_lbRate = (std::min)(1.0f, m_lbRate + kInkInSpeed);
+	if (!m_isLocked && Input::GetInstance().IsPressed("LB")) m_lbRate = (std::min)(1.0f, m_lbRate + kInkInSpeed);
 	else m_lbRate = (std::max)(0.0f, m_lbRate - kInkOutSpeed);
 
 	//押した瞬間の光
@@ -213,6 +231,7 @@ void SkillButtonUI::Update()
 		if (Input::GetInstance().IsTriggered(kPressNames[i])) m_press[i] = 1.0f;
 		else m_press[i] = (std::max)(0.0f, m_press[i] - kPressDecay);
 	}
+	if (m_appearFrame < kLbAppearStart) m_press[kPressLB] = 0.0f;
 }
 
 void SkillButtonUI::Draw()
@@ -232,7 +251,7 @@ void SkillButtonUI::Draw()
 	DrawPlate(kCenterX, kCenterY + kSpace);
 	DrawDividers();
 	DrawKamon(1.0f - t);
-	DrawLbPlate(t);
+	if (m_appearFrame >= kLbAppearStart) DrawLbPlate(t);
 	DrawRbPlate();
 
 	//押した所の板が光る
@@ -450,7 +469,11 @@ void SkillButtonUI::DrawLbPlate(float t) const
 	const float s = Game::GetScale();
 	const float cx = Game::ScaleX(kCenterX - kLbPlateOffset);
 	const float cy = Game::ScaleY(kCenterY - kLbPlateOffset);
-	const float h = kLbPlateHalf * s;
+	//出現: 大きい状態から縮んで、少し行き過ぎて戻る
+	const float p = (std::min)(1.0f, (m_appearFrame - kLbAppearStart) / kLbAppearInFrame) - 1.0f;
+	const float backRate = 1.0f + 2.7f * p * p * p + 1.7f * p * p;
+	const float scale = kLbAppearPopScale + (1.0f - kLbAppearPopScale) * backRate;
+	const float h = kLbPlateHalf * scale * s;
 	const bool on = t > 0.5f;
 
 	//押している間は後ろに赤い光
@@ -469,7 +492,14 @@ void SkillButtonUI::DrawLbPlate(float t) const
 	DrawQuadrangleAA(cx, cy - h, cx + h, cy, cx, cy + h, cx - h, cy, GetColor(line.r, line.g, line.b), FALSE, (on ? kLbPlateOnLineW : kLbPlateLineW) * s);
 	//LBの印(普段は薄く)
 	const int iconAlpha = static_cast<int>(kLbPlateIconAlpha + (255 - kLbPlateIconAlpha) * t);
-	DrawButton(kCenterX - kLbPlateOffset, kCenterY - kLbPlateOffset, m_buttonLBHandle, kLbPlateIconScale * Pop(kPressLB), iconAlpha);
+	DrawButton(kCenterX - kLbPlateOffset, kCenterY - kLbPlateOffset, m_buttonLBHandle, kLbPlateIconScale * scale * Pop(kPressLB), iconAlpha);
+
+	//出現した瞬間の光
+	if (m_appearFrame >= kLbAppearEnd) return;
+	const float flash = static_cast<float>(kLbAppearEnd - m_appearFrame) / (kLbAppearEnd - kLbAppearStart);
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ADD, static_cast<int>(255 * flash));
+	DrawRotaGraphF(cx, cy, kLbPlateGlowScale * (2.0f - flash) * s, 0.0, m_glowHandle, TRUE);
+	SetDrawBlendMode(DX_BLENDMODE_PMA_ALPHA, 255);
 }
 
 void SkillButtonUI::DrawRbPlate() const

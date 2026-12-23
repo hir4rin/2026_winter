@@ -41,6 +41,7 @@ public:
 
 	bool IsTutorialReady()const;//待ち終わったチュートリアルがあるか
 	std::string TakeTutorial();//idを受け取って頼みを消す
+	bool IsTutorialLocked(const std::string& id)const;//そのチュートリアルをまだ開いていないか(遷移表に無ければfalse)
 
 	bool TakeEndingRequest();//エンディングを始める合図(受け取ったら消える)
 

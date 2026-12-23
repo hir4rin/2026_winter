@@ -1597,6 +1597,7 @@ void Player::UpdateRotAngle()
 bool Player::CanSkillAttack(bool changeGauge)
 {
 	//return true;//一旦true
+	if (m_isSkillLocked)return false;
 
 	bool canSkill = m_comboInfo.SkillGauge >= kSkillAttackGaugeCost;
 
@@ -1613,6 +1614,7 @@ bool Player::CanSkillAttack(bool changeGauge)
 
 bool Player::CanUltAttack()const
 {
+	if (m_isUltLocked)return false;
 	return m_comboInfo.UltGauge >= kMaxGaugeValue;
 }
 
