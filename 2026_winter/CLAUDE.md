@@ -3881,3 +3881,8 @@
 - シーンの敵に性格(personality)が入っておらず、書き出すと CSV の NoGuard / EasyBreak / GuardOnly が消えた。シーンにも入れたので、今は書き出しても消えない。
 - 復活地点は Unity に無く CSV だけ。`build_train_stage.py`(Blender)は前の高さのまま。
 - 確認: Debug・Release のビルド、当たり判定の高さ、作業用コピーで自動で歩かせて上り・下りとも床から離れないこと、敵が屋根に立つことを見た。**戦っての確認はまだ**。
+
+### 2026-12-25 ダッシュからジャンプ・壁走りして着地したらダッシュを続ける
+- `Player::m_isDashing`。`Player::ChangeState` だけで管理する: FastRun で true、Jump / Fall / WallRun / WallRunKick ではそのまま、それ以外(攻撃・回避・被弾・Idle・Move・WallStay・WallKick など)で false。
+- `PlayerStateFall` の着地で、スティック入力があり `m_isDashing` なら FastRun へ。`m_moveVel` は Jump などで0になるので、移る前に `m_targetVec * kRunSpeed` を入れる(入れないと0から加速し直す)。
+- 着地のたびに `DashStartEffect` が出る(FastRun の Enter)。

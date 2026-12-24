@@ -54,6 +54,14 @@ void PlayerStateFall::Update()
 		System::GetInstance().GetSoundManager().PlaySE("Land");
 		if (input.IsLeftStickInput())
 		{
+			//ダッシュから跳んでいたらダッシュを続ける
+			if (player->m_isDashing)
+			{
+				//最高速のまま着地する
+				player->m_rb.m_moveVel = player->m_targetVec * Game::kRunSpeed;
+				player->ChangeState(std::make_shared<PlayerStateFastRun>(m_owner));
+				return;
+			}
 			//入力があればWalk状態に遷移する
 			player->ChangeState(std::make_shared<PlayerStateMove>(m_owner));
 			return;

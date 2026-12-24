@@ -462,6 +462,7 @@ private:
 	std::shared_ptr<PlayerState> m_currentState;//プレイヤーの状態//攻撃中、移動中など//状態遷移の管理をするためのもの
 	std::shared_ptr<PlayerState> m_prevState;//前の状態
 
+	bool m_isDashing = false;//ダッシュの勢いが続いているか//着地でFastRunに戻す
 	bool m_isUltimating = false;//必殺技状態かどうか
 	bool m_isSkillLocked = false;//スキルを使えない(チュートリアル前)
 	bool m_isUltLocked = false;//必殺技を使えない(チュートリアル前)

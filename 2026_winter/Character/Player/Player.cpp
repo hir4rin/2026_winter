@@ -832,6 +832,19 @@ void Player::ChangeState(std::shared_ptr<PlayerState> newState)
 	{
 		m_rb.m_moveVel = Vector3(0, 0, 0);
 	}
+	//ダッシュの勢い//ジャンプ・落下・壁走りの間は残す
+	bool isKeepDash = std::dynamic_pointer_cast<PlayerStateJump>(newState) ||
+		std::dynamic_pointer_cast<PlayerStateFall>(newState) ||
+		std::dynamic_pointer_cast<PlayerStateWallRun>(newState) ||
+		std::dynamic_pointer_cast<PlayerStateWallRunKick>(newState);
+	if (std::dynamic_pointer_cast<PlayerStateFastRun>(newState))
+	{
+		m_isDashing = true;
+	}
+	else if (!isKeepDash)
+	{
+		m_isDashing = false;
+	}
 	//newStateの初期化
 	if (m_currentState)
 	{
