@@ -3827,7 +3827,7 @@
   - `SwordCharm.x` を書き出し、`../tools/FbxToMv1/convert.exe flat` で `data/Player_Weapon/SwordCharm.mv1`(flat でないと暗くて黒く見えた)。フレームは `CharmCord`(輪と上の紐、原点が付ける点)の子に `CharmTassel`(結び目から下、支点 y=-11.6)。
 - ゲーム: `AsyncData::PlayerCharmModel` で読む。`PlayerWeapon::DrawCharm` で柄頭(刀の先と反対の端。`CalcPommelLocal`、katana_blend は y=-23.2)に付け、2つの点(紐の下の端・房の先)を重力と減衰で動かす振り子にする。紐の向きにモデルを倒し、`CharmTassel` を `MV1SetFrameUserLocalMatrix` で房の向きへ。Update は1フレームに2回呼ばれることがあるので、揺れは Draw で1回だけ進める。値は .cpp 先頭の `kCharm〜`(重力 0.3・減衰 0.9)。
 - 確認用ツール `../tools/SwordCharm/charmshot.exe`(同じ揺れの計算でアニメを流して撮る)。画像は `../tools/SwordCharm/out/game_sheet.png`(立つ・走る・攻撃)。走ると柄頭の上まで跳ね上がることがある。柄や手を通り抜けることがある(当たりは無し)。
-- Debug・Release(x64)のビルドは通った。**ゲームの中での確認はまだ**(必殺技の長い刀に付いたとき、スローやヒットストップ中も普通の速さで揺れる)。
+- Debug・Release(x64)のビルドは通った。**ゲームの中での確認はまだ**(必殺技の長い刀に付いたとき。スロー中の揺れは 12/26 に直した)。
 
 ### 2026-12-22 操作UI(左下の十字)の X・Y のガビりを直した
 - 原因: `SkillButtonUI` の X・Y は 64px の `X.png`・`Y.png`(丸は直径約25px)を約1.5倍に**拡大**して描いていた(A・B は 128px を縮めて描くのできれい)。
@@ -3886,3 +3886,9 @@
 - `Player::m_isDashing`。`Player::ChangeState` だけで管理する: FastRun で true、Jump / Fall / WallRun / WallRunKick ではそのまま、それ以外(攻撃・回避・被弾・Idle・Move・WallStay・WallKick など)で false。
 - `PlayerStateFall` の着地で、スティック入力があり `m_isDashing` なら FastRun へ。`m_moveVel` は Jump などで0になるので、移る前に `m_targetVec * kRunSpeed` を入れる(入れないと0から加速し直す)。
 - 着地のたびに `DashStartEffect` が出る(FastRun の Enter)。
+
+### 2026-12-26 房飾りの揺れをタイムスケールに合わせた
+- 揺れの計算を `PlayerWeapon::DrawCharm` から `UpdateCharm(timeScale)` に分けた。`Player::ApplyPos` の最後(押し戻しの後)で1フレームに1回だけ呼ぶ(`Update` は1フレームに2回呼ばれるので入れない)。`DrawCharm` は描くだけ。
+- 渡すのは `m_trailTimeScale`(全体 × プレイヤーのタイムスケール。刀の軌跡と同じ)。スロー・ヒットストップではその分ゆっくり揺れ、更新が止まるポーズ・フォトモードでは止まる。
+- 前の位置との差で速さを出すのをやめて、速度(`m_charmMidVel / m_charmTipVel`)を持つ。上限は `kCharmMaxSpeed`(60)。
+- 確認: Debug・Release(x64)のビルド。計算だけを取り出して前と比べ、等速では同じ動き・0倍では止まる・0.5/0.2/0.1倍では1フレームの動きが小さくなることを見た。**ゲームの画面での確認はまだ**。`../tools/SwordCharm/charmshot.exe` は前の計算のまま(等速なら同じ)。

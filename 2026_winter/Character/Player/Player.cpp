@@ -1586,6 +1586,7 @@ void Player::ApplyPos()
 
 	BloodWingUpdate();
 	m_weapon->Update();//武器の更新
+	m_weapon->UpdateCharm(m_trailTimeScale);//房飾りの揺れ
 }
 
 void Player::UpdateRotAngle()

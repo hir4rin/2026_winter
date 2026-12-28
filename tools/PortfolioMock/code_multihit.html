@@ -1,0 +1,34 @@
+<!DOCTYPE html><html lang="ja"><meta charset="utf-8">
+<!-- ポートフォリオ15枚目のコード画像。#1 普通の多段 / #2 上昇。中身は PlayerStateAttackBase.cpp のまま -->
+<style>body{margin:0;background:#1e1e1e}pre{margin:0;padding:10px 14px;font:20px/25px "BIZ UDGothic","MS Gothic",monospace;color:#dcdcdc;tab-size:4}
+.c{color:#57a64a}.k{color:#569cd6}.f{color:#d8a0df}.t{color:#4ec9b0}.m{color:#dcdcaa}.n{color:#b5cea8}.v{color:#9cdcfe}</style>
+<pre id="p"></pre>
+<script id="s1" type="text/plain">//ノックバックは最後の一撃だけ//途中で吹っ飛ばすと残りが当たらないので
+bool isLastHit = (activeWindow == static_cast<int>(node.attackColStartFrames.size()) - 1);
+if (isLastHit)
+{
+	//CSVの値そのまま//単発の攻撃はここしか通らないので今まで通り
+	col.SetKnockBack(Vector3(node.knockBackXZ, node.knockBackY, 0), node.isKirimomi);
+}
+else
+{
+	//途中はその場で削るだけ
+	col.SetKnockBack(Vector3(0, 0, 0), false);
+}</script>
+<script id="s2" type="text/plain">//判定を有効//こっちは上昇中ずっとON//1ヒット目で敵をEnemyHitAirに入れる役
+m_attackCol->SetIsActive(true);//攻撃の当たり判定
+
+//追加のヒットはm_dropAttackColでCSVの区間ごとに出す//ノックバック0なのでダメージだけ
+if (m_dropAttackCol)
+{
+	bool isInWindow = UpdateDropAttackWindow(*m_dropAttackCol, node);
+	m_dropAttackCol->SetIsActive(isInWindow);
+}</script>
+<script>
+const src=document.getElementById('s'+(location.hash.slice(1)||'1')).textContent;
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const re=/(\/\/.*)|\b(bool|int|static_cast|true|false)\b|\b(if|else)\b|\b(Vector3|AttackCol)\b|\b(\w+)(?=\()|\b(\d+)\b|\b(isLastHit|activeWindow|node|col|isInWindow)\b/g;
+const cl=['c','k','f','t','m','n','v'];let o='',l=0,m;
+while(m=re.exec(src)){o+=esc(src.slice(l,m.index));const i=m.slice(1).findIndex(x=>x!==undefined);o+=`<span class=${cl[i]}>${esc(m[0])}</span>`;l=re.lastIndex}
+p.innerHTML=o+esc(src.slice(l));
+</script></html>

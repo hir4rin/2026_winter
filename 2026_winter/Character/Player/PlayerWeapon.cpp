@@ -1,6 +1,7 @@
 ﻿#include "PlayerWeapon.h"
 #include "DxLib.h"
 #include <cfloat>
+#include <cmath>
 #include <algorithm>
 #include "Player.h"
 #include "Main/System.h"
@@ -30,6 +31,8 @@ namespace
 	constexpr float kCharmGravity = 0.3f;//1フレームの重力
 	constexpr float kCharmDamping = 0.9f;//速さの残り具合
 	constexpr float kCharmResetDist = 60.0f;//これより離れたら置き直す(ワープしたとき)
+	constexpr float kCharmMaxSpeed = 60.0f;//揺れの速さの上限
+	constexpr float kCharmMinTimeScale = 0.001f;//これ以下なら止まっている扱い
 	constexpr const char* kCharmTasselFrameName = "CharmTassel";
 }
 
@@ -224,54 +227,86 @@ void PlayerWeapon::Draw(bool isSlashing)
 	m_ultLook.Draw(modelHandle);
 }
 
-void PlayerWeapon::DrawCharm()
+VECTOR PlayerWeapon::CalcCharmAttach() const
+{
+	VECTOR pommelLocal = m_pommelLocal;
+	if (GetCurrentModelHandle() == m_ultModelHandle) pommelLocal = m_ultPommelLocal;
+	return VTransform(pommelLocal, CalcWeaponMatrix());
+}
+
+VECTOR PlayerWeapon::NormalizeOr(const VECTOR& v, const VECTOR& other)
+{
+	if (VSize(v) < 0.0001f) return other;
+	return VNorm(v);
+}
+
+VECTOR PlayerWeapon::ClampCharmVel(const VECTOR& vel)
+{
+	const float speed = VSize(vel);
+	if (speed <= kCharmMaxSpeed) return vel;
+	return VScale(vel, kCharmMaxSpeed / speed);
+}
+
+void PlayerWeapon::UpdateCharm(float timeScale)
 {
 	if (m_charmHandle < 0)return;
-	const bool isUlt = GetCurrentModelHandle() == m_ultModelHandle;
-	VECTOR pommelLocal = m_pommelLocal;
-	VECTOR tipLocal = m_tipLocal;
-	if (isUlt)
-	{
-		pommelLocal = m_ultPommelLocal;
-		tipLocal = m_ultTipLocal;
-	}
-	const MATRIX weaponMat = CalcWeaponMatrix();
-	const VECTOR attach = VTransform(pommelLocal, weaponMat);
+	const VECTOR attach = CalcCharmAttach();
 	const VECTOR down = VGet(0.0f, -1.0f, 0.0f);
 	const float cordLen = kCharmCordLen * m_scale;
 	const float tasselLen = kCharmTasselLen * m_scale;
-	auto dirOr = [](const VECTOR& v, const VECTOR& other)
-		{
-			if (VSize(v) < 0.0001f) return other;
-			return VNorm(v);
-		};
 
 	//最初とワープしたときは真下に置く
 	if (!m_isCharmInit || VSize(VSub(m_charmMid, attach)) > kCharmResetDist)
 	{
 		m_charmMid = VAdd(attach, VScale(down, cordLen));
 		m_charmTip = VAdd(m_charmMid, VScale(down, tasselLen));
-		m_charmMidPrev = m_charmMid;
-		m_charmTipPrev = m_charmTip;
+		m_charmMidVel = VGet(0.0f, 0.0f, 0.0f);
+		m_charmTipVel = VGet(0.0f, 0.0f, 0.0f);
 		m_isCharmInit = true;
 	}
 
-	//重力で動かしてから長さを戻す
-	const VECTOR gravity = VScale(down, kCharmGravity);
-	const VECTOR midVel = VScale(VSub(m_charmMid, m_charmMidPrev), kCharmDamping);
-	const VECTOR tipVel = VScale(VSub(m_charmTip, m_charmTipPrev), kCharmDamping);
-	m_charmMidPrev = m_charmMid;
-	m_charmTipPrev = m_charmTip;
-	m_charmMid = VAdd(VAdd(m_charmMid, midVel), gravity);
-	m_charmTip = VAdd(VAdd(m_charmTip, tipVel), gravity);
-	const VECTOR cordDir = dirOr(VSub(m_charmMid, attach), down);
+	//重力で動かす
+	const bool isMoving = timeScale > kCharmMinTimeScale;
+	if (isMoving)
+	{
+		const VECTOR gravity = VScale(down, kCharmGravity * timeScale);
+		const float damping = std::pow(kCharmDamping, timeScale);
+		m_charmMidVel = VAdd(VScale(m_charmMidVel, damping), gravity);
+		m_charmTipVel = VAdd(VScale(m_charmTipVel, damping), gravity);
+		m_charmMid = VAdd(m_charmMid, VScale(m_charmMidVel, timeScale));
+		m_charmTip = VAdd(m_charmTip, VScale(m_charmTipVel, timeScale));
+	}
+
+	//長さを戻す
+	const VECTOR freeMid = m_charmMid;
+	const VECTOR freeTip = m_charmTip;
+	const VECTOR cordDir = NormalizeOr(VSub(m_charmMid, attach), down);
 	m_charmMid = VAdd(attach, VScale(cordDir, cordLen));
-	const VECTOR tasselDir = dirOr(VSub(m_charmTip, m_charmMid), down);
+	const VECTOR tasselDir = NormalizeOr(VSub(m_charmTip, m_charmMid), down);
 	m_charmTip = VAdd(m_charmMid, VScale(tasselDir, tasselLen));
 
+	//長さを戻した分を速度に足す
+	if (isMoving)
+	{
+		m_charmMidVel = ClampCharmVel(VAdd(m_charmMidVel, VScale(VSub(m_charmMid, freeMid), 1.0f / timeScale)));
+		m_charmTipVel = ClampCharmVel(VAdd(m_charmTipVel, VScale(VSub(m_charmTip, freeTip), 1.0f / timeScale)));
+	}
+}
+
+void PlayerWeapon::DrawCharm()
+{
+	if (m_charmHandle < 0 || !m_isCharmInit)return;
+	VECTOR tipLocal = m_tipLocal;
+	if (GetCurrentModelHandle() == m_ultModelHandle) tipLocal = m_ultTipLocal;
+	const MATRIX weaponMat = CalcWeaponMatrix();
+	const VECTOR attach = CalcCharmAttach();
+	const VECTOR down = VGet(0.0f, -1.0f, 0.0f);
+	const VECTOR cordDir = NormalizeOr(VSub(m_charmMid, attach), down);
+	const VECTOR tasselDir = NormalizeOr(VSub(m_charmTip, m_charmMid), down);
+
 	//房飾りの下を柄頭の向きに合わせて刀と一緒に回し、紐の向きへ倒す
-	const VECTOR pommelDirLocal = dirOr(VScale(tipLocal, -1.0f), down);
-	const VECTOR pommelDir = dirOr(VTransformSR(pommelDirLocal, weaponMat), down);
+	const VECTOR pommelDirLocal = NormalizeOr(VScale(tipLocal, -1.0f), down);
+	const VECTOR pommelDir = NormalizeOr(VTransformSR(pommelDirLocal, weaponMat), down);
 	MATRIX weaponRot = weaponMat;
 	weaponRot.m[3][0] = 0.0f;
 	weaponRot.m[3][1] = 0.0f;
@@ -285,7 +320,7 @@ void PlayerWeapon::DrawCharm()
 	//結び目から下を房の向きへ
 	if (m_charmTasselFrame >= 0)
 	{
-		const VECTOR localDir = dirOr(VTransformSR(tasselDir, MInverse(mat)), down);
+		const VECTOR localDir = NormalizeOr(VTransformSR(tasselDir, MInverse(mat)), down);
 		MATRIX local = CalcRotBetween(down, localDir);
 		local = MMult(local, MGetTranslate(m_charmTasselPos));
 		MV1SetFrameUserLocalMatrix(m_charmHandle, m_charmTasselFrame, local);
