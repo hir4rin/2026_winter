@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#08040c}
+img,div{position:absolute}
+.pv{left:96px;bottom:70px;font:900 62px "Noto Sans JP";color:#fff;letter-spacing:.12em;border-left:16px solid #e01a2c;padding-left:26px;line-height:1.15;text-shadow:0 0 18px #000,0 4px 8px #000}
+.full{left:0;top:0;width:1920px;height:1080px}
+</style></head><body><script>
+const M='../../ModelShot/out/',L='../../../2026_winter/data/UI/Title/logo.png';
+const logo=(x,y,w)=>`<img src="${L}" style="left:${x}px;top:${y}px;width:${w}px;filter:drop-shadow(0 0 34px #000) drop-shadow(0 0 10px #000)">`;
+const pv='<div class=pv>ゲームPV</div>';
+const T={
+// 夜の街＋顔のアップ
+A:`<img src="bg_city.jpg" style="left:-690px;top:-560px;width:3500px;filter:blur(3px) brightness(1.5) saturate(1.25)">
+<div class=full style="background:radial-gradient(circle at 72% 45%,#ff2a4a66,transparent 48%),linear-gradient(90deg,#0a0414cc 0,#0a041433 50%,transparent)"></div>
+<img src="${M}player_bust.png" style="left:850px;top:-40px;width:1130px;filter:contrast(1.08) brightness(1.08) drop-shadow(-5px 0 3px #ff3350) drop-shadow(0 0 40px #ff204088)">
+${logo(-10,70,1010)}${pv}`,
+// 赤い地＋鋼の王の影＋斬り込む姿
+B:`<div class=full style="background:radial-gradient(circle at 64% 38%,#ff3440 0,#b90d1c 38%,#3a0209 85%)"></div>
+<img src="${M}kingmech_bust.png" style="left:500px;top:-90px;width:1480px;-webkit-mask-image:linear-gradient(90deg,transparent 4%,#000 32%);filter:brightness(.16) sepia(1) saturate(5) hue-rotate(-45deg) contrast(1.2)">
+<img src="${M}player_Run_Attack_01_1.png" style="left:760px;top:170px;width:1150px;filter:contrast(1.08) brightness(1.15) drop-shadow(0 0 3px #fff) drop-shadow(0 0 3px #fff) drop-shadow(0 0 26px #000a)">
+<div class=full style="background:linear-gradient(90deg,#1a0004e6 0,#1a000499 34%,transparent 55%)"></div>
+${logo(-20,60,980)}${pv}`,
+// ゲームの画面そのまま＋ロゴ
+C:`<img src="bg_sword.jpg" style="left:-250px;top:-190px;width:2420px;filter:brightness(1.35) contrast(1.1) saturate(1.2)">
+<div class=full style="background:linear-gradient(90deg,#0a0414e6 0,#0a041499 30%,transparent 52%)"></div>
+${logo(-20,10,760)}${pv}`};
+document.body.innerHTML=T[location.hash.slice(1)];
+</script></body></html>

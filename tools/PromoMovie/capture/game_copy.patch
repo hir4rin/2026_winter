@@ -1,0 +1,521 @@
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/2026_winter.vcxproj 2026_winter/2026_winter.vcxproj
+--- 2026_winter/2026_winter.vcxproj	2026-12-23 21:15:31.241310700 +0900
++++ 2026_winter/2026_winter.vcxproj	2026-12-30 01:43:11.687608900 +0900
+@@ -143,6 +143,7 @@
+     </Link>
+   </ItemDefinitionGroup>
+   <ItemGroup>
++    <ClCompile Include="Main\TestDriver.cpp" />
+     <ClCompile Include="Character\Animation.cpp" />
+     <ClCompile Include="Character\Enemy\Bazooka\EnemyBazookaMissile.cpp" />
+     <ClCompile Include="Character\Enemy\Bazooka\EnemyBazookaMissileCol.cpp" />
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Battle/AttackTokenManager.cpp 2026_winter/Battle/AttackTokenManager.cpp
+--- 2026_winter/Battle/AttackTokenManager.cpp	2026-11-19 20:33:15.365384100 +0900
++++ 2026_winter/Battle/AttackTokenManager.cpp	2026-12-30 01:43:13.255928300 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "AttackTokenManager.h"
++#include "Main/TestDriver.h"
+ #include "../Character/Enemy/EnemyBase.h"
+ #include "Main/System.h"
+ #include <algorithm>
+@@ -44,7 +45,7 @@
+ }
+ 
+ bool AttackTokenManager::CanRequest(int cost) const
+-{
++{ if (TestDriver::noToken) return true;
+ 	//攻撃間隔中
+ 	if (m_globalInterval > 0.0f)return false;
+ 	//重さの上限を超える
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Battle/TrainingManager.h 2026_winter/Battle/TrainingManager.h
+--- 2026_winter/Battle/TrainingManager.h	2026-12-06 06:13:49.871261400 +0900
++++ 2026_winter/Battle/TrainingManager.h	2026-12-30 01:43:13.255928300 +0900
+@@ -39,7 +39,7 @@
+ 	//プレイヤーをスタートに戻す
+ 	void ReturnPlayerToStart();
+ 
+-private:
++public:
+ 	//敵1体分の置き場所
+ 	struct Slot
+ 	{
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Camera/CameraManager.cpp 2026_winter/Camera/CameraManager.cpp
+--- 2026_winter/Camera/CameraManager.cpp	2026-12-23 21:15:31.624837000 +0900
++++ 2026_winter/Camera/CameraManager.cpp	2026-12-30 01:43:11.638465500 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "CameraManager.h"
++#include "Main/TestDriver.h"
+ #include "Camera.h"
+ #include "LockOnManager.h"
+ #include "Character/Player/Player.h"
+@@ -762,7 +763,7 @@
+ }
+ 
+ void CameraManager::ApplyAirAttackCamera(Vector3& pos, Vector3& target)
+-{
++{ if (TestDriver::noAirCam) return;
+ 	//空中攻撃時のカメラ変更
+ 
+ 	auto player = m_context->m_player.lock();
+@@ -855,7 +856,7 @@
+ }
+ 
+ void CameraManager::OnPlayerAttackHit()
+-{
++{ if (TestDriver::noBattleCam) return;
+ 	if (!m_currentState)return;
+ 	//PlayerCamera以外(LockOnCamera、UltCamera、演出カメラなど)の時は遷移しない
+ 	if (m_currentState->GetCameraType() != CameraStateBase::Type::PlayerCamera)return;
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Camera/CameraManager.h 2026_winter/Camera/CameraManager.h
+--- 2026_winter/Camera/CameraManager.h	2026-12-23 21:15:31.639383300 +0900
++++ 2026_winter/Camera/CameraManager.h	2026-12-30 01:43:11.639388000 +0900
+@@ -132,7 +132,7 @@
+ 	//空中攻撃中は下から見上げる。pos/targetを書き換える
+ 	void ApplyAirAttackCamera(Vector3& pos, Vector3& target);
+ 
+-private:
++public:
+ 	//ロックオン状態とカメラのステートがずれていたら遷移する
+ 	void SyncLockOnState();
+ 	//RTを押したら、次のチェックポイントを見るカメラにする
+@@ -146,7 +146,7 @@
+ 	//カメラが前のフレームの動きから急に変わったら記録する
+ 	void CheckCameraJump(const Vector3& target);
+ 	static const char* GetCameraTypeName(int type);
+-private:
++public:
+ 	std::weak_ptr<Stage> m_stage;
+ 	float m_collisionDist = -1.0f;//補正後の注視点からの距離(-1なら補正なし)
+ 	float m_collisionSnap = 0.0f;//このフレームに当たり判定で一瞬で寄った距離
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Camera/CameraState/BattleSmoothCamera.cpp 2026_winter/Camera/CameraState/BattleSmoothCamera.cpp
+--- 2026_winter/Camera/CameraState/BattleSmoothCamera.cpp	2026-12-06 20:11:30.940248400 +0900
++++ 2026_winter/Camera/CameraState/BattleSmoothCamera.cpp	2026-12-30 01:43:11.635766200 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "BattleSmoothCamera.h"
++#include "Main/TestDriver.h"
+ #include "../Camera/CameraManager.h"
+ #include "PlayerFollowCamera.h"
+ #include "Character/Player/Player.h"
+@@ -42,7 +43,7 @@
+ 	//遷移元のカメラ位置(m_pos)から、近いほうの45度を決める
+ 	DecideRotateSide();
+ 	//近いほうが壁で、逆サイドが空いていたら逆サイドへ
+-	if (IsWallHit(m_rotateAngle) && !IsWallHit(-m_rotateAngle))
++	if (!TestDriver::noFlip && IsWallHit(m_rotateAngle) && !IsWallHit(-m_rotateAngle))
+ 	{
+ 		m_rotateAngle = -m_rotateAngle;
+ 	}
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Camera/CameraState/CameraStateBase.cpp 2026_winter/Camera/CameraState/CameraStateBase.cpp
+--- 2026_winter/Camera/CameraState/CameraStateBase.cpp	2026-11-05 20:01:31.468997400 +0900
++++ 2026_winter/Camera/CameraState/CameraStateBase.cpp	2026-12-30 01:43:11.595981200 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "CameraStateBase.h"
++#include "Main/TestDriver.h"
+ #include <algorithm>
+ #include <cmath>
+ #include "Main/System.h"
+@@ -186,7 +187,7 @@
+ 	m_startPos = startPos;
+ 	m_startTarget = startTarget;
+ 	m_blendElapsed = 0.0f;
+-	m_activeBlend = GetBlendSetting();
++	m_activeBlend = GetBlendSetting(); if (TestDriver::noBlend) { m_activeBlend.duration = 0.0f; m_activeBlend.fovDuration = 0.0f; m_activeBlend.isChase = false; }
+ 	m_isChaseArrived = false;
+ 
+ 	//ブレンド開始直後の見た目が飛ばないように、初期値をそのまま今の表示値にする
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Character/CharacterBase.h 2026_winter/Character/CharacterBase.h
+--- 2026_winter/Character/CharacterBase.h	2026-12-23 21:15:31.823630400 +0900
++++ 2026_winter/Character/CharacterBase.h	2026-12-30 01:43:11.299992600 +0900
+@@ -111,7 +111,7 @@
+ 	void OnTriggerEnter(Collider& other)override;
+ 	void OnTriggerExit(Collider& other)override;
+ 
+-protected:
++public:
+ 	void UpdateAngleAndPos();//回転角度と座標の更新//
+ 	void ApplyPos()override;
+ 
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Character/Enemy/EnemyBase.h 2026_winter/Character/Enemy/EnemyBase.h
+--- 2026_winter/Character/Enemy/EnemyBase.h	2026-12-22 22:46:32.470591000 +0900
++++ 2026_winter/Character/Enemy/EnemyBase.h	2026-12-30 01:43:11.318447200 +0900
+@@ -419,7 +419,7 @@
+ 
+ 	std::shared_ptr<EnemyBase> GetSharedPtr() { return std::dynamic_pointer_cast<EnemyBase>(shared_from_this()); }
+ 	std::weak_ptr<EnemyBase> GetWeakPtr() { return GetSharedPtr(); }
+-protected:
++public:
+ 	void ApplyPos()override;//座標の適用//
+ 
+ 	void DieByStolenWeapon();//奪った武器で死ぬ//血殺 → 地上はその場で・空中は落ちて着地で
+@@ -498,7 +498,7 @@
+ 	//性格の値をm_statusに上書きする//空欄は元のまま
+ 	void ApplyPersonality();
+ 
+-private:
++public:
+ 	//ステートの文字色
+ 	unsigned int GetDebugCategoryColor(EnemyStateBase::DebugCategory category);
+ 
+@@ -513,7 +513,7 @@
+ 	void DebugExecuteAttack(int index);//indexの攻撃を出す
+ 	void UpdateDebugLoopAttack();//Idleに戻ったら選んだ攻撃をもう一度出す
+ 
+-protected:
++public:
+ 	std::shared_ptr<EnemyStateBase> m_currentState;
+ 	std::shared_ptr<EnemyStateBase> m_prevState;
+ 
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Character/Enemy/Kingmech/BossEnemyKingmech.h 2026_winter/Character/Enemy/Kingmech/BossEnemyKingmech.h
+--- 2026_winter/Character/Enemy/Kingmech/BossEnemyKingmech.h	2026-12-15 18:37:42.371800900 +0900
++++ 2026_winter/Character/Enemy/Kingmech/BossEnemyKingmech.h	2026-12-30 01:49:35.684860000 +0900
+@@ -50,7 +50,7 @@
+     void HideForFinisher();//割れた後に消す(先のフェーズがあるとき)
+     bool IsFinisherAnimStopped()const { return m_finisherCut.isActive; }
+     bool HasMissile()const { return !m_missiles.empty(); }//飛んでいるミサイルがあるか
+-protected:
++public:
+     void ApplyPos()override;
+     int SelectAttackIndex()override;//出す攻撃を選ぶ(無ければ-1)//ボス用の分岐
+     bool IsAttackFlowState(const std::shared_ptr<EnemyStateBase>& state)const override;//ミサイルのターンも攻撃中
+@@ -64,7 +64,7 @@
+     std::shared_ptr<EnemyStateBase> NextAfterParry()override;//弾きが終わった
+     std::shared_ptr<EnemyStateBase> NextOnPlayerFound()override;//プレイヤーを見つけた
+     std::shared_ptr<EnemyStateBase> NextAfterRecover()override;//被弾・ダウン・ガードなどから立ち直った
+-private:
++public:
+     //真っ二つの面
+     struct FinisherCut
+     {
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Character/Player/Player.cpp 2026_winter/Character/Player/Player.cpp
+--- 2026_winter/Character/Player/Player.cpp	2026-12-26 03:20:11.695152000 +0900
++++ 2026_winter/Character/Player/Player.cpp	2026-12-30 01:43:11.386966900 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "Player.h"
++#include "Main/TestDriver.h"
+ #include "PlayerState.h"
+ #include "Character/Player/State/Attack/PlayerStateWeaponUse.h"
+ #include "Character/Player/State/Locomotion/PlayerStateIdle.h"
+@@ -321,7 +322,7 @@
+ #endif
+ 
+ 	//デバッグ用//F8を押した瞬間だけComboChain.csvを読み込み直してコンボノードを更新する
+-	bool isReloadPressed = CheckHitKey(KEY_INPUT_F8) != 0;
++	bool isReloadPressed = CheckHitKey(KEY_INPUT_F8) != 0 || TestDriver::f8;
+ 	if (isReloadPressed && !m_wasReloadPressed)
+ 	{
+ 		DataManager::GetInstance().ReloadComboRawData();
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Character/Player/Player.h 2026_winter/Character/Player/Player.h
+--- 2026_winter/Character/Player/Player.h	2026-12-25 02:57:16.593583600 +0900
++++ 2026_winter/Character/Player/Player.h	2026-12-30 01:43:11.401214600 +0900
+@@ -399,7 +399,7 @@
+ 	bool HasStolenWeapon()const;//PlayerStateGuardBreakAttack が見る
+ 	std::shared_ptr<StolenWeapon> GetStolenWeapon()const { return m_stolenWeapon; }//カメラが奪った敵を見るのに使う
+ 	void ReturnStolenWeapon();//使う前に終わったとき//持っていれば ReturnToOwner
+-private:
++public:
+ 	/// <summary>
+ 	/// 状態を変更する関数
+ 	/// </summary>
+@@ -439,7 +439,7 @@
+ 
+ 	std::shared_ptr<StolenWeapon> m_stolenWeapon;//奪った武器(1本)
+ 
+-private:
++public:
+ 	//コンボチェーン
+ 	std::vector<ComboNode> m_comboChain = {};//コンボのデータ
+ 	ComboInfo m_comboInfo = {};//コンボの情報//現在のコンボの段数などを管理するためのもの
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Collision/Collider.h 2026_winter/Collision/Collider.h
+--- 2026_winter/Collision/Collider.h	2026-11-19 20:33:15.388611400 +0900
++++ 2026_winter/Collision/Collider.h	2026-12-30 01:43:10.819367700 +0900
+@@ -143,10 +143,10 @@
+ 
+ 	void ColUpdate();//当たり判定の更新//
+ 
+-protected:
++public:
+ 	//座標の更新
+ 	virtual void ApplyPos() = 0;
+-protected:
++public:
+ 	std::unique_ptr<ColliderShape> m_shape;//当たり判定の形状
+ 	RigidBody m_rb;//剛体
+ 	Vector3 m_offset;//当たり判定の中心からのオフセット
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Main/Application.cpp 2026_winter/Main/Application.cpp
+--- 2026_winter/Main/Application.cpp	2026-12-15 20:16:29.478732900 +0900
++++ 2026_winter/Main/Application.cpp	2026-12-30 01:49:35.673155800 +0900
+@@ -1,4 +1,8 @@
+ ﻿#include "Application.h"
++#include "TestDriver.h"
++#include "Input.h"
++#include "Scene/LoadingScene.h"
++#include "Stage/StageInfo.h"
+ #include "EffekseerForDXLib.h"
+ #include "Game.h"
+ #include "Scene/TitleScene.h"
+@@ -46,7 +50,7 @@
+ bool Application::Init()
+ {
+ 	//ウィンドウモード設定
+-	ChangeWindowMode(true);
++	ChangeWindowMode(true);SetNotSoundFlag(TRUE);SetDoubleStartValidFlag(TRUE);SetWindowVisibleFlag(FALSE);
+ 	//タイトル変更
+ 	SetMainWindowText("-忍-");
+ 	//アイコンの変更
+@@ -135,7 +139,7 @@
+ void Application::Run()
+ {
+ 	SceneController sceneController;
+-	sceneController.ResetScene<TitleScene>();
++	Input::GetInstance().Init();if(TestDriver::IsTitle())sceneController.ResetScene<TitleScene>();else sceneController.ResetScene<LoadingScene>((StageType)TestDriver::Stage());
+ 
+ 	while (ProcessMessage() != -1)
+ 	{
+@@ -158,12 +162,13 @@
+ 		m_wasF2Pressed = CheckHitKey(KEY_INPUT_F2) != 0;
+ 
+ 		//ここにゲームの処理を書く
++		if (!TestDriver::Tick()) break;
+ 		sceneController.Update();
+ 		//サウンドのフェード(どのシーンでも進める)
+ 		System::GetInstance().GetSoundManager().Update();
+ 		FrameProfiler::GetInstance().Mark("Update");
+ 
+-		sceneController.Draw();
++		sceneController.Draw();TestDriver::AfterDraw();
+ 		FrameProfiler::GetInstance().Mark("Draw(rest)");
+ 		imguiApp::GetInstance().DrawDebugWindowSelector();
+ 		if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::FrameTime))FrameProfiler::GetInstance().DrawDebugWindow();
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Main/Input.cpp 2026_winter/Main/Input.cpp
+--- 2026_winter/Main/Input.cpp	2026-12-20 01:00:19.351407600 +0900
++++ 2026_winter/Main/Input.cpp	2026-12-30 01:43:11.649966500 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "Input.h"
++#include "TestDriver.h"
+ #include "Dxlib.h"
+ #include <algorithm>
+ 
+@@ -188,10 +189,9 @@
+ 	else
+ 	{
+ 		//生の入力をそのまま保存する
+-		m_inputData = m_rawInputData;
++		for (auto& [n, v] : m_inputData) v = TestDriver::buttons.count(n) && TestDriver::buttons[n];
++		m_rightStickInput = {}; m_rightStickInput.x = TestDriver::stickX;
+ 	}
+-
+-
+ }
+ 
+ void Input::InputRightStick()
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Scene/SceneMain.cpp 2026_winter/Scene/SceneMain.cpp
+--- 2026_winter/Scene/SceneMain.cpp	2026-12-24 00:34:10.894844100 +0900
++++ 2026_winter/Scene/SceneMain.cpp	2026-12-30 01:45:06.510612800 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "SceneMain.h"
++#include "Main/TestDriver.h"
+ #include "Scene/SceneController.h"
+ #include "DxLib.h"
+ #include <cmath>
+@@ -90,7 +91,7 @@
+ 	m_trainingSettings(trainingSettings)
+ {	m_updateFunc = static_cast<UpdateFunc_t>(&SceneMain::NormalUpdate);
+ 	m_drawFunc = static_cast<DrawFunc_t>(&SceneMain::NormalDraw);
+-	Init();
++	Init();TestDriver::scene=this;
+ 	//トレーニングを作り直したときは暗いところから明ける
+ 	if (m_trainingSettings)
+ 	{
+@@ -100,7 +101,7 @@
+ }
+ 
+ SceneMain::~SceneMain()
+-{
++{TestDriver::scene=nullptr;
+ 	//プレイヤー・ステージのコライダーをマネージャーから外してからモデルを解放する
+ 	CollisionManager::GetInstance().Terminate();
+ 	//ステージのモデルを消す前に血の準備を片付ける
+@@ -542,7 +543,7 @@
+ }
+ 
+ void SceneMain::NormalDraw()
+-{
++{TestDriver::ApplyCam();
+ 	if (m_skyBox) m_skyBox->Draw();
+ 	m_stageColorGrade.DrawBackground();
+ 
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Scene/SceneMain.h 2026_winter/Scene/SceneMain.h
+--- 2026_winter/Scene/SceneMain.h	2026-12-24 00:34:10.893844700 +0900
++++ 2026_winter/Scene/SceneMain.h	2026-12-30 01:43:10.840558700 +0900
+@@ -39,7 +39,7 @@
+ 
+ 	void Update() override;
+ 	void Draw() override;
+-private:
++public:
+ 	void Init();
+ 
+ 	//状態ごとの更新(m_updateFuncで切り替える)
+@@ -69,7 +69,7 @@
+ 	//死んだときに引き継ぐものをまとめる
+ 	RespawnInfo MakeRespawnInfo()const;
+ 
+-private:
++public:
+ 	int m_frameCount;
+ 	int m_fadeFrame;//フェードの経過フレーム
+ 
+--- 2026_winter/Scene/TitleScene.cpp
++++ 2026_winter/Scene/TitleScene.cpp
+@@ -22,7 +22,7 @@
+ 	//演出の合図(シーンの始まりから)
+ 	constexpr int kSlashFrame = 85;//斬り口の光が走り始める
+ 	constexpr int kImpactFrame = kSlashFrame + 4;//上がずれる・揺れ・白い光
+-	constexpr int kPressFrame = kImpactFrame + 51;
++	constexpr int kPressFrame = 9999+kImpactFrame + 51;
+ 	constexpr int kAfterBgmFrame = kImpactFrame + 20;//斬った後の曲(少し無音をはさむ)
+ 
+ 	constexpr float kShakePower = 9.0f;//タイトルカメラでは設計解像度のピクセル
+@@ -78,8 +78,10 @@
+ 	System::GetInstance().GetSoundManager().StopSE("TitleWind");
+ }
+ 
++static int s_layer = -1;
+ void TitleScene::Update()
+ {
++	if (m_frame >= 160) { s_layer = (s_layer + 1) % 5; if (s_layer != 0) return; }
+ 	m_frame++;
+ 	UpdateDirection();
+ 	(this->*m_updateFunc)();
+@@ -169,6 +171,14 @@
+ 
+ void TitleScene::NormalDraw()
+ {
++	//PVの終わり用: 161コマ目から、1コマを5枚(街・人物の黒地/白地・UIの黒地/白地)に分けて撮る
++	if (s_layer >= 0)
++	{
++		if (s_layer == 0) { m_city->Draw(); m_uiManager->DrawBack(); return; }
++		DrawBox(0, 0, Game::GetScreenWidth(), Game::GetScreenHeight(), s_layer % 2 ? 0 : 0xffffff, TRUE);
++		if (s_layer < 3) m_player->Draw(); else m_uiManager->Draw();
++		return;
++	}
+ 	m_city->Draw();
+ 	m_uiManager->DrawBack();
+ 	m_player->Draw();
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Sound/SoundManager.cpp 2026_winter/Sound/SoundManager.cpp
+--- 2026_winter/Sound/SoundManager.cpp	2026-12-16 19:26:29.701696000 +0900
++++ 2026_winter/Sound/SoundManager.cpp	2026-12-30 01:45:06.512626200 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "SoundManager.h"
++#include "Main/TestDriver.h"
+ #include "DxLib.h"
+ #include <cassert>
+ #include <algorithm>
+@@ -322,7 +323,7 @@
+ }
+ 
+ void SoundManager::PlaySE(const std::string& name)
+-{
++{ TestDriver::Se(name);
+     auto it = m_sounds.find(name);
+     if (it == m_sounds.end() || it->second < 0) return;
+ 
+@@ -359,7 +360,7 @@
+ {
+ 	auto it = m_sounds.find(name);
+ 	if (it == m_sounds.end())return false;
+-	return it->second >= 0;
++	return true;
+ }
+ 
+ void SoundManager::PlayBgm(const std::string& name)
+@@ -400,7 +401,7 @@
+     PlayBgm(name);
+ }
+ void SoundManager::PlaySELoop(const std::string& name)
+-{
++{TestDriver::Se("LOOP:"+name);
+ 	auto it = m_sounds.find(name);
+ 	if (it == m_sounds.end() || it->second < 0) return;
+ 	//すでに再生中なら、再生しない
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/Stage/TunnelEnding.h 2026_winter/Stage/TunnelEnding.h
+--- 2026_winter/Stage/TunnelEnding.h	2026-12-10 20:11:15.623722200 +0900
++++ 2026_winter/Stage/TunnelEnding.h	2026-12-30 01:45:06.510612800 +0900
+@@ -18,7 +18,7 @@
+ 
+ 	void Update();
+ 
+-private:
++public:
+ 	enum class Phase
+ 	{
+ 		Wait,//倒した余韻
+@@ -62,7 +62,7 @@
+ 	std::shared_ptr<EndingCamera> GetCamera()const;
+ 	static Stage::FogSetting LerpFog(const Stage::FogSetting& a, const Stage::FogSetting& b, float t);
+ 
+-private:
++public:
+ 	std::weak_ptr<Stage> m_stage;
+ 	std::weak_ptr<Player> m_player;
+ 	std::weak_ptr<CameraManager> m_cameraManager;
+diff -ruN --strip-trailing-cr -x x64 -x data -x var -x .vs -x Log -x '*.txt' -x '*.csv' -x '*.py' -x '*.ps1' -x '*.ini' -x '*.user' -x '*.md' -x TestDriver.h -x TestDriver.cpp -x PvScenes.inl 2026_winter/UI/UIManager.cpp 2026_winter/UI/UIManager.cpp
+--- 2026_winter/UI/UIManager.cpp	2026-12-15 20:16:29.715240400 +0900
++++ 2026_winter/UI/UIManager.cpp	2026-12-30 01:45:06.511619200 +0900
+@@ -1,4 +1,5 @@
+ ﻿#include "UIManager.h"
++#include "Main/TestDriver.h"
+ #include "DxLib.h"
+ #include "UI/Effect/KessatsuUI.h"
+ #include "UI/HUD/PlayerHUD.h"
+@@ -38,37 +39,37 @@
+ 	//必殺技中の「血殺」の文字
+ 	Add(std::make_shared<KessatsuUI>());
+ 	//RTで次の目的地を見ている間の画面効果(画面を写すので、ほかのUIより先に描く)
+-	Add(std::make_shared<LookNextFxUI>(cameraManager));
++	if(TestDriver::hud)Add(std::make_shared<LookNextFxUI>(cameraManager));
+ 	//ボスが吠えたときの画面効果
+ 	Add(std::make_shared<RoarFxUI>());
+ 	//HPが低いときの墨(ほかのUIより先に描く)
+-	Add(std::make_shared<LowHpInkUI>(player));
++	if(TestDriver::hud)Add(std::make_shared<LowHpInkUI>(player));
+ 	//被弾したときの赤い縁
+-	Add(std::make_shared<DamageEdgeUI>(player));
++	if(TestDriver::hud)Add(std::make_shared<DamageEdgeUI>(player));
+ 	//画面に付く血(HUDより先に描く)
+ 	Add(std::make_shared<ScreenBloodUI>());
+ 	//HP・スキル・必殺技ゲージ
+-	Add(std::make_shared<PlayerHUD>(player));
++	if(TestDriver::hud)Add(std::make_shared<PlayerHUD>(player));
+ 	//左下のスキルのボタン(LB＋X / LB＋Y)
+-	Add(std::make_shared<SkillButtonUI>(player));
++	if(TestDriver::hud)Add(std::make_shared<SkillButtonUI>(player));
+ 	//雑魚の敵のHPバー
+-	Add(std::make_shared<EnemyHpUI>(enemyManager));
++	if(TestDriver::hud)Add(std::make_shared<EnemyHpUI>(enemyManager));
+ 	//ロックオンのレティクル
+-	Add(std::make_shared<LockOnReticleUI>(player));
++	if(TestDriver::hud)Add(std::make_shared<LockOnReticleUI>(player));
+ 	//RTで次の目的地を見ている間の注視点の紋
+-	Add(std::make_shared<LookNextUI>(cameraManager));
++	if(TestDriver::hud)Add(std::make_shared<LookNextUI>(cameraManager));
+ 	//暗殺対象の頭の上のUI
+-	Add(std::make_shared<AssasinTargetUI>(player));
++	if(TestDriver::hud)Add(std::make_shared<AssasinTargetUI>(player));
+ 	//確殺対象の体の中心のUI
+-	Add(std::make_shared<PartBrokenKillUI>(player));
++	if(TestDriver::hud)Add(std::make_shared<PartBrokenKillUI>(player));
+ 	//ガードブレイクのチャンス中のUI
+-	Add(std::make_shared<GuardBreakChanceUI>(player));
++	if(TestDriver::hud)Add(std::make_shared<GuardBreakChanceUI>(player));
+ 	//トドメのムービーの黒帯・フラッシュ
+ 	Add(std::make_shared<FinisherUI>());
+ 	//ボスのHPバー(撃破の演出がトドメの黒帯の上に出るように後に描く)
+-	Add(std::make_shared<BossHpUI>(enemyManager));
++	if(TestDriver::hud)Add(std::make_shared<BossHpUI>(enemyManager));
+ 	//エンディングのクレジット・ロゴ
+-	Add(std::make_shared<EndingUI>());
++	if(TestDriver::hud)Add(std::make_shared<EndingUI>());
+ 
+ 	//登録したUIのハンドルを生成する
+ 	InitAll();

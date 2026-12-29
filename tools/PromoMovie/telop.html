@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent}
+body{font-family:"Noto Serif JP";color:#fff}
+.v{position:absolute;right:110px;top:150px;writing-mode:vertical-rl;display:flex;flex-direction:column;align-items:flex-start}
+.w{font-weight:900;font-size:168px;line-height:1;letter-spacing:.04em;padding:0 26px 0 0;border-right:14px solid #d0142f;text-shadow:0 0 26px #000,0 0 8px #000,0 4px 10px #000}
+.s{position:absolute;right:228px;top:8px;font-weight:700;font-size:42px;letter-spacing:.2em;white-space:nowrap;text-shadow:0 0 12px #000,0 0 6px #000,0 0 3px #000}
+.h{position:absolute;left:150px;top:470px;font-weight:700;font-size:58px;line-height:1.75;letter-spacing:.16em;text-shadow:0 0 22px #000a,0 0 8px #000c}
+</style></head><body><script>
+// 右に縦書き(大きい字＋小さい字)か、左に横書き
+const T={dodge:['躱す','紙一重で、時が止まる'],run:['駆ける','壁を走り、壁を蹴る'],cut:['斬る','群れを断つ、連撃と忍術'],kill:['仕留める','背後から、一太刀で'],steal:['奪う','崩した敵の武器で討つ'],ult:['解き放つ','血を纏う必殺技'],boss:['鋼の王','キングメック'],
+in2:'闇を抜けた先は、<br>夜の機巧都市。',
+in1:'紅い雨が降りしきる、<br>夜の機巧都市。'};
+const t=T[location.hash.slice(1)];
+document.body.innerHTML=Array.isArray(t)?`<div class=v><div class=w>${t[0]}</div><div class=s>${t[1]}</div></div>`:`<div class=h>${t}</div>`;
+</script></body></html>

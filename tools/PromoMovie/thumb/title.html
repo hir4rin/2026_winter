@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#000}
+img,div,canvas{position:absolute;left:0;top:0}
+.f{width:1920px;height:1080px}
+.t{width:1920px;height:1080px;transform-origin:0 0}
+.red{-webkit-mask-size:100% 100%}
+</style></head><body><script>
+// タイトル画面を派手にしたサムネイル
+const UI='../../../2026_winter/data/UI/';
+const CX=566,CY=465,ANG=29.2;               // ロゴの斬り口の真ん中と角度
+let sd=11;const rnd=()=>(sd=(sd*16807)%2147483647)/2147483647;
+// 血しぶき: 画像, 中心, 大きさ, 角度, 色
+const sp=(f,x,y,w,a,c)=>`<div style="left:${x-w/2}px;top:${y-w/2}px;width:${w}px;height:${w}px;transform:rotate(${a}deg);background:${c};-webkit-mask:url(${UI}${f}.png) center/100% 100%"></div>`;
+const streak=(f,h,w,c,bl,dx=0)=>`<div style="left:${CX-w/2+dx}px;top:${CY-h/2}px;width:${w}px;height:${h}px;transform-origin:${w/2-dx}px 50%;transform:rotate(${ANG}deg);background:${c};-webkit-mask:url(${UI}${f}.png) center/100% 100%;"></div>`;
+const wrap=(h,st)=>`<div class=f style="${st}">${h}</div>`;
+const rays=`<div style="left:${CX-1900}px;top:${CY-1900}px;width:3800px;height:3800px;background:repeating-conic-gradient(from 8deg,#ff3a3a00 0deg,#ff4a3acc 1.1deg,#ff3a3a00 2.6deg,#ff3a3a00 7deg,#ff7a4a77 8deg,#ff3a3a00 9.4deg,#ff3a3a00 13deg);-webkit-mask:radial-gradient(circle,#0000 5%,#000 14%,#0006 34%,#0000 56%);mix-blend-mode:screen;opacity:.6"></div>`;
+document.body.innerHTML=
+`<img class=f src="title_city.jpg" style="transform:scale(1.12);filter:brightness(1.9) contrast(1.15) saturate(1.7)">
+<div class=f style="background:radial-gradient(circle at ${CX}px ${CY}px,#ffb06a 0,#ff4a2acc 12%,#b0102a99 27%,#5a082a55 45%,transparent 66%);mix-blend-mode:screen"></div>${rays}`
++wrap(sp('ScreenBlood/splat_0',1010,640,1500,28,'#c80a1c')+sp('ScreenBlood/splat_2',300,250,1300,207,'#a80818')+sp('ScreenBlood/spray_1',1250,300,1500,-18,'#e01a2c')+sp('ScreenBlood/spray_0',250,800,1100,150,'#c80a1c'),'filter:drop-shadow(0 4px 4px #0008)')
++wrap(sp('ScreenBlood/spray_2',1330,900,900,30,'#ff2a36')+sp('ScreenBlood/spray_0',1500,130,900,-30,'#e81a2c'),'')
++wrap(streak('bloodUI/slash_streak',330,3000,'#ff1428','',250),'mix-blend-mode:screen;filter:blur(26px)')
++wrap(streak('bloodUI/slash_streak',150,2900,'#ff2434','',250),'filter:drop-shadow(0 0 16px #ff2030)')
++`<img class=t src="title_player.png" style="transform:translate(-400px,-270px) scale(1.25);filter:brightness(1.35) contrast(1.12) saturate(1.35) drop-shadow(-2px -1px 1px #ff8a5a) drop-shadow(-4px 0 10px #ff2a2a) drop-shadow(0 0 40px #ff1a3088)">`
++`<img class=t src="title_logo.png" style="transform:translate(-540px,-185px) scale(1.4);-webkit-mask:linear-gradient(90deg,#0000 20%,#000 21%,#000 62%,#0000 63%);filter:brightness(1.12) contrast(1.08) drop-shadow(0 0 3px #fff) drop-shadow(0 0 6px #100) drop-shadow(0 0 30px #100008) drop-shadow(0 0 20px #100008)">`
++wrap(streak('bloodUI/slash_streak',90,2500,'#ff4a4a','',250),'-webkit-mask:linear-gradient(90deg,#000 48%,#0000 60%);mix-blend-mode:screen;filter:blur(14px)')
++wrap(streak('PartBrokenKill/blade',22,2300,'#fff','',200),'-webkit-mask:linear-gradient(90deg,#000 48%,#0000 60%);filter:drop-shadow(0 0 8px #ff6a5a) drop-shadow(0 0 22px #ff2020)')
++`<canvas id=c width=1920 height=1080 style="mix-blend-mode:screen"></canvas>
+<div class=f style="background:radial-gradient(ellipse at 45% 46%,transparent 52%,#0a0008cc 100%)"></div>`;
+// 火の粉: 斬り口から外へ飛ぶ
+const g=c.getContext('2d');g.lineCap='round';
+for(let i=0;i<360;i++){
+ const u=rnd()*1900-520,a=ANG*Math.PI/180,x0=CX+u*Math.cos(a),y0=CY+u*Math.sin(a);
+ const d=Math.pow(rnd(),1.6)*620*(rnd()<.5?-1:1),x=x0+d*(.55+rnd()*.4)+60,y=y0-d*.8,big=rnd()<.09;
+ const L=(big?70:26)*(.5+rnd()),th=Math.atan2(y-y0,x-x0+140),w=big?4+rnd()*5:1.2+rnd()*2.4;
+ const q=g.createLinearGradient(x,y,x-L*Math.cos(th),y-L*Math.sin(th));q.addColorStop(0,'#fff3c8');q.addColorStop(.25,'#ffa23a');q.addColorStop(1,'#ff300000');
+ g.strokeStyle=q;g.lineWidth=w;g.shadowColor='#ff6a1a';g.shadowBlur=big?26:12;g.beginPath();g.moveTo(x,y);g.lineTo(x-L*Math.cos(th),y-L*Math.sin(th));g.stroke();}
+</script></body></html>

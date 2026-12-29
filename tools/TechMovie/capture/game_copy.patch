@@ -1,0 +1,347 @@
+--- 2026_winter.vcxproj
++++ 2026_winter.vcxproj
+@@ -143,6 +143,7 @@
+     </Link>
+   </ItemDefinitionGroup>
+   <ItemGroup>
++    <ClCompile Include="Main\TestDriver.cpp" />
+     <ClCompile Include="Character\Animation.cpp" />
+     <ClCompile Include="Character\Enemy\Bazooka\EnemyBazookaMissile.cpp" />
+     <ClCompile Include="Character\Enemy\Bazooka\EnemyBazookaMissileCol.cpp" />
+--- Battle/AttackTokenManager.cpp
++++ Battle/AttackTokenManager.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "AttackTokenManager.h"
++#include "Main/TestDriver.h"
+ #include "../Character/Enemy/EnemyBase.h"
+ #include "Main/System.h"
+ #include <algorithm>
+@@ -44,7 +45,7 @@
+ }
+ 
+ bool AttackTokenManager::CanRequest(int cost) const
+-{
++{ if (TestDriver::noToken) return true;
+ 	//攻撃間隔中
+ 	if (m_globalInterval > 0.0f)return false;
+ 	//重さの上限を超える
+--- Battle/TrainingManager.h
++++ Battle/TrainingManager.h
+@@ -39,7 +39,7 @@
+ 	//プレイヤーをスタートに戻す
+ 	void ReturnPlayerToStart();
+ 
+-private:
++public:
+ 	//敵1体分の置き場所
+ 	struct Slot
+ 	{
+--- Camera/CameraManager.cpp
++++ Camera/CameraManager.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "CameraManager.h"
++#include "Main/TestDriver.h"
+ #include "Camera.h"
+ #include "LockOnManager.h"
+ #include "Character/Player/Player.h"
+@@ -762,7 +763,7 @@
+ }
+ 
+ void CameraManager::ApplyAirAttackCamera(Vector3& pos, Vector3& target)
+-{
++{ if (TestDriver::noAirCam) return;
+ 	//空中攻撃時のカメラ変更
+ 
+ 	auto player = m_context->m_player.lock();
+@@ -855,7 +856,7 @@
+ }
+ 
+ void CameraManager::OnPlayerAttackHit()
+-{
++{ if (TestDriver::noBattleCam) return;
+ 	if (!m_currentState)return;
+ 	//PlayerCamera以外(LockOnCamera、UltCamera、演出カメラなど)の時は遷移しない
+ 	if (m_currentState->GetCameraType() != CameraStateBase::Type::PlayerCamera)return;
+--- Camera/CameraManager.h
++++ Camera/CameraManager.h
+@@ -132,7 +132,7 @@
+ 	//空中攻撃中は下から見上げる。pos/targetを書き換える
+ 	void ApplyAirAttackCamera(Vector3& pos, Vector3& target);
+ 
+-private:
++public:
+ 	//ロックオン状態とカメラのステートがずれていたら遷移する
+ 	void SyncLockOnState();
+ 	//RTを押したら、次のチェックポイントを見るカメラにする
+@@ -146,7 +146,7 @@
+ 	//カメラが前のフレームの動きから急に変わったら記録する
+ 	void CheckCameraJump(const Vector3& target);
+ 	static const char* GetCameraTypeName(int type);
+-private:
++public:
+ 	std::weak_ptr<Stage> m_stage;
+ 	float m_collisionDist = -1.0f;//補正後の注視点からの距離(-1なら補正なし)
+ 	float m_collisionSnap = 0.0f;//このフレームに当たり判定で一瞬で寄った距離
+--- Camera/CameraState/BattleSmoothCamera.cpp
++++ Camera/CameraState/BattleSmoothCamera.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "BattleSmoothCamera.h"
++#include "Main/TestDriver.h"
+ #include "../Camera/CameraManager.h"
+ #include "PlayerFollowCamera.h"
+ #include "Character/Player/Player.h"
+@@ -42,7 +43,7 @@
+ 	//遷移元のカメラ位置(m_pos)から、近いほうの45度を決める
+ 	DecideRotateSide();
+ 	//近いほうが壁で、逆サイドが空いていたら逆サイドへ
+-	if (IsWallHit(m_rotateAngle) && !IsWallHit(-m_rotateAngle))
++	if (!TestDriver::noFlip && IsWallHit(m_rotateAngle) && !IsWallHit(-m_rotateAngle))
+ 	{
+ 		m_rotateAngle = -m_rotateAngle;
+ 	}
+--- Camera/CameraState/CameraStateBase.cpp
++++ Camera/CameraState/CameraStateBase.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "CameraStateBase.h"
++#include "Main/TestDriver.h"
+ #include <algorithm>
+ #include <cmath>
+ #include "Main/System.h"
+@@ -186,7 +187,7 @@
+ 	m_startPos = startPos;
+ 	m_startTarget = startTarget;
+ 	m_blendElapsed = 0.0f;
+-	m_activeBlend = GetBlendSetting();
++	m_activeBlend = GetBlendSetting(); if (TestDriver::noBlend) { m_activeBlend.duration = 0.0f; m_activeBlend.fovDuration = 0.0f; m_activeBlend.isChase = false; }
+ 	m_isChaseArrived = false;
+ 
+ 	//ブレンド開始直後の見た目が飛ばないように、初期値をそのまま今の表示値にする
+--- Character/CharacterBase.h
++++ Character/CharacterBase.h
+@@ -111,7 +111,7 @@
+ 	void OnTriggerEnter(Collider& other)override;
+ 	void OnTriggerExit(Collider& other)override;
+ 
+-protected:
++public:
+ 	void UpdateAngleAndPos();//回転角度と座標の更新//
+ 	void ApplyPos()override;
+ 
+--- Character/Enemy/EnemyBase.h
++++ Character/Enemy/EnemyBase.h
+@@ -419,7 +419,7 @@
+ 
+ 	std::shared_ptr<EnemyBase> GetSharedPtr() { return std::dynamic_pointer_cast<EnemyBase>(shared_from_this()); }
+ 	std::weak_ptr<EnemyBase> GetWeakPtr() { return GetSharedPtr(); }
+-protected:
++public:
+ 	void ApplyPos()override;//座標の適用//
+ 
+ 	void DieByStolenWeapon();//奪った武器で死ぬ//血殺 → 地上はその場で・空中は落ちて着地で
+@@ -498,7 +498,7 @@
+ 	//性格の値をm_statusに上書きする//空欄は元のまま
+ 	void ApplyPersonality();
+ 
+-private:
++public:
+ 	//ステートの文字色
+ 	unsigned int GetDebugCategoryColor(EnemyStateBase::DebugCategory category);
+ 
+@@ -513,7 +513,7 @@
+ 	void DebugExecuteAttack(int index);//indexの攻撃を出す
+ 	void UpdateDebugLoopAttack();//Idleに戻ったら選んだ攻撃をもう一度出す
+ 
+-protected:
++public:
+ 	std::shared_ptr<EnemyStateBase> m_currentState;
+ 	std::shared_ptr<EnemyStateBase> m_prevState;
+ 
+--- Character/Player/Player.cpp
++++ Character/Player/Player.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "Player.h"
++#include "Main/TestDriver.h"
+ #include "PlayerState.h"
+ #include "Character/Player/State/Attack/PlayerStateWeaponUse.h"
+ #include "Character/Player/State/Locomotion/PlayerStateIdle.h"
+@@ -321,7 +322,7 @@
+ #endif
+ 
+ 	//デバッグ用//F8を押した瞬間だけComboChain.csvを読み込み直してコンボノードを更新する
+-	bool isReloadPressed = CheckHitKey(KEY_INPUT_F8) != 0;
++	bool isReloadPressed = CheckHitKey(KEY_INPUT_F8) != 0 || TestDriver::f8;
+ 	if (isReloadPressed && !m_wasReloadPressed)
+ 	{
+ 		DataManager::GetInstance().ReloadComboRawData();
+--- Character/Player/Player.h
++++ Character/Player/Player.h
+@@ -399,7 +399,7 @@
+ 	bool HasStolenWeapon()const;//PlayerStateGuardBreakAttack が見る
+ 	std::shared_ptr<StolenWeapon> GetStolenWeapon()const { return m_stolenWeapon; }//カメラが奪った敵を見るのに使う
+ 	void ReturnStolenWeapon();//使う前に終わったとき//持っていれば ReturnToOwner
+-private:
++public:
+ 	/// <summary>
+ 	/// 状態を変更する関数
+ 	/// </summary>
+@@ -439,7 +439,7 @@
+ 
+ 	std::shared_ptr<StolenWeapon> m_stolenWeapon;//奪った武器(1本)
+ 
+-private:
++public:
+ 	//コンボチェーン
+ 	std::vector<ComboNode> m_comboChain = {};//コンボのデータ
+ 	ComboInfo m_comboInfo = {};//コンボの情報//現在のコンボの段数などを管理するためのもの
+--- Collision/Collider.h
++++ Collision/Collider.h
+@@ -143,10 +143,10 @@
+ 
+ 	void ColUpdate();//当たり判定の更新//
+ 
+-protected:
++public:
+ 	//座標の更新
+ 	virtual void ApplyPos() = 0;
+-protected:
++public:
+ 	std::unique_ptr<ColliderShape> m_shape;//当たり判定の形状
+ 	RigidBody m_rb;//剛体
+ 	Vector3 m_offset;//当たり判定の中心からのオフセット
+--- Main/Application.cpp
++++ Main/Application.cpp
+@@ -1,4 +1,8 @@
+ ﻿#include "Application.h"
++#include "TestDriver.h"
++#include "Input.h"
++#include "Scene/LoadingScene.h"
++#include "Stage/StageInfo.h"
+ #include "EffekseerForDXLib.h"
+ #include "Game.h"
+ #include "Scene/TitleScene.h"
+@@ -46,7 +50,7 @@
+ bool Application::Init()
+ {
+ 	//ウィンドウモード設定
+-	ChangeWindowMode(true);
++	ChangeWindowMode(true);SetNotSoundFlag(TRUE);SetDoubleStartValidFlag(TRUE);SetWindowVisibleFlag(FALSE);
+ 	//タイトル変更
+ 	SetMainWindowText("-忍-");
+ 	//アイコンの変更
+@@ -135,7 +139,7 @@
+ void Application::Run()
+ {
+ 	SceneController sceneController;
+-	sceneController.ResetScene<TitleScene>();
++	Input::GetInstance().Init();sceneController.ResetScene<LoadingScene>(StageType::Training);
+ 
+ 	while (ProcessMessage() != -1)
+ 	{
+@@ -158,12 +162,13 @@
+ 		m_wasF2Pressed = CheckHitKey(KEY_INPUT_F2) != 0;
+ 
+ 		//ここにゲームの処理を書く
++		if (!TestDriver::Tick()) break;
+ 		sceneController.Update();
+ 		//サウンドのフェード(どのシーンでも進める)
+ 		System::GetInstance().GetSoundManager().Update();
+ 		FrameProfiler::GetInstance().Mark("Update");
+ 
+-		sceneController.Draw();
++		sceneController.Draw();TestDriver::AfterDraw();
+ 		FrameProfiler::GetInstance().Mark("Draw(rest)");
+ 		imguiApp::GetInstance().DrawDebugWindowSelector();
+ 		if (imguiApp::GetInstance().IsDebugWindowVisible(imguiApp::DebugWindow::FrameTime))FrameProfiler::GetInstance().DrawDebugWindow();
+--- Main/Input.cpp
++++ Main/Input.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "Input.h"
++#include "TestDriver.h"
+ #include "Dxlib.h"
+ #include <algorithm>
+ 
+@@ -188,10 +189,9 @@
+ 	else
+ 	{
+ 		//生の入力をそのまま保存する
+-		m_inputData = m_rawInputData;
++		for (auto& [n, v] : m_inputData) v = TestDriver::buttons.count(n) && TestDriver::buttons[n];
++		m_rightStickInput = {}; m_rightStickInput.x = TestDriver::stickX;
+ 	}
+-
+-
+ }
+ 
+ void Input::InputRightStick()
+--- Scene/SceneMain.cpp
++++ Scene/SceneMain.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "SceneMain.h"
++#include "Main/TestDriver.h"
+ #include "Scene/SceneController.h"
+ #include "DxLib.h"
+ #include <cmath>
+@@ -90,7 +91,7 @@
+ 	m_trainingSettings(trainingSettings)
+ {	m_updateFunc = static_cast<UpdateFunc_t>(&SceneMain::NormalUpdate);
+ 	m_drawFunc = static_cast<DrawFunc_t>(&SceneMain::NormalDraw);
+-	Init();
++	Init();TestDriver::scene=this;
+ 	//トレーニングを作り直したときは暗いところから明ける
+ 	if (m_trainingSettings)
+ 	{
+@@ -100,7 +101,7 @@
+ }
+ 
+ SceneMain::~SceneMain()
+-{
++{TestDriver::scene=nullptr;
+ 	//プレイヤー・ステージのコライダーをマネージャーから外してからモデルを解放する
+ 	CollisionManager::GetInstance().Terminate();
+ 	//ステージのモデルを消す前に血の準備を片付ける
+--- Scene/SceneMain.h
++++ Scene/SceneMain.h
+@@ -39,7 +39,7 @@
+ 
+ 	void Update() override;
+ 	void Draw() override;
+-private:
++public:
+ 	void Init();
+ 
+ 	//状態ごとの更新(m_updateFuncで切り替える)
+@@ -69,7 +69,7 @@
+ 	//死んだときに引き継ぐものをまとめる
+ 	RespawnInfo MakeRespawnInfo()const;
+ 
+-private:
++public:
+ 	int m_frameCount;
+ 	int m_fadeFrame;//フェードの経過フレーム
+ 
+--- Sound/SoundManager.cpp
++++ Sound/SoundManager.cpp
+@@ -1,4 +1,5 @@
+ ﻿#include "SoundManager.h"
++#include "Main/TestDriver.h"
+ #include "DxLib.h"
+ #include <cassert>
+ #include <algorithm>
+@@ -322,7 +323,7 @@
+ }
+ 
+ void SoundManager::PlaySE(const std::string& name)
+-{
++{ TestDriver::Se(name);
+     auto it = m_sounds.find(name);
+     if (it == m_sounds.end() || it->second < 0) return;
+ 
+@@ -359,7 +360,7 @@
+ {
+ 	auto it = m_sounds.find(name);
+ 	if (it == m_sounds.end())return false;
+-	return it->second >= 0;
++	return true;
+ }
+ 
+ void SoundManager::PlayBgm(const std::string& name)

@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1080px;overflow:hidden;position:relative;font-family:"Noto Sans JP";font-weight:900;color:#16181c}
+.a{position:absolute;white-space:pre}
+</style></head><body><script>
+// YouTube のサムネイル。#1〜3 で3本。ゲーム画面の枠から人物(pose1〜3.png)が飛び出す
+const n=+location.hash.slice(1)||1;
+// 題名, 字の大きさ, 地の色, 枠の画面の位置, 明るさ, 人物の高さ, 中心y
+const [T,s,c,p,b,h,y]={
+1:['操作感',250,'#F4C430','100% 0%',1.7,1040,560],
+2:['カメラ\n制御',190,'#2FA9B8','100% 40%',1.15,1165,620],
+3:['バトル\n設計',190,'#E8572E','50% 30%',1.15,1061,560]}[n];
+const o=[[5,0],[-5,0],[0,5],[0,-5]].map(v=>`drop-shadow(${v[0]}px ${v[1]}px 0 #fff)`).join(' ');
+document.body.style.background=c;
+document.body.insertAdjacentHTML('beforeend',`
+<div class="a" style="left:700px;top:120px;width:1130px;height:700px;border:16px solid #fff;transform:rotate(3deg);overflow:hidden;background:#fff"><div style="position:absolute;inset:-12px;background:url(shot${n}.png) ${p}/${n==3?108:n==1?150:110}% auto;filter:brightness(${b}) blur(${n==2?0:3}px)"></div></div>
+<img class="a" src="pose${n}.png" style="height:${h}px;left:${n==2?665:1180}px;top:${y}px;transform:translate(-50%,-50%);filter:brightness(1.18) contrast(1.05) ${o}">
+<div class="a" style="left:60px;bottom:70px;font-size:${s}px;letter-spacing:-.03em;line-height:1.08;color:#fff;-webkit-text-stroke:34px #16181c;paint-order:stroke fill">${T}</div>
+<div class="a" style="left:60px;top:60px;font-size:60px;line-height:1">技術紹介 ${n}</div>`);
+</script></body></html>

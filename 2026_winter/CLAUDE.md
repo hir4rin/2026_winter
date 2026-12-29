@@ -3892,3 +3892,19 @@
 - 渡すのは `m_trailTimeScale`(全体 × プレイヤーのタイムスケール。刀の軌跡と同じ)。スロー・ヒットストップではその分ゆっくり揺れ、更新が止まるポーズ・フォトモードでは止まる。
 - 前の位置との差で速さを出すのをやめて、速度(`m_charmMidVel / m_charmTipVel`)を持つ。上限は `kCharmMaxSpeed`(60)。
 - 確認: Debug・Release(x64)のビルド。計算だけを取り出して前と比べ、等速では同じ動き・0倍では止まる・0.5/0.2/0.1倍では1フレームの動きが小さくなることを見た。**ゲームの画面での確認はまだ**。`../tools/SwordCharm/charmshot.exe` は前の計算のまま(等速なら同じ)。
+
+### 2026-12-29 中ボス用のモデル ButcherDemon.mv1 を作った
+- 元は Unity Asset Store の「3D Butcher Demon Character」(Garshasp・無料)。`data/Enemy/ButcherDemon/ButcherDemon.mv1`(高さ約257・約16000ポリゴン・フレーム70・アニメ93)、テクスチャは `Texture/ButcherDemon_BaseColor.png`(2048)。**まだゲームのコードからは使っていない**(敵のクラス・CSV・武器は無し)。
+- アニメは海賊のボスと同じ60個(`BossAnim.controller`)＋ `Enemy_Launch`・`Jump_Combat_Loop_0`。アニメ名も海賊と同じなので `BossEnemyPirateAnim.csv` がそのまま使える(Launch / AirFall の key だけ足す)。
+- Kingmech のアニメも31個足した(63番目から。名前は Kingmech の mv1 と同じ): `Attack1`〜`5`・`Roar`・`Run`・`Walk_F / B`・`Turn90L / R`・`Turn180`・`KnockStart / Loop / End / Death`・`GetHit_*` 8個・`Death1 / 2`・`JumpStart / Loop / End`・`Idle2 / 3`。素手の攻撃なので武器なしでも合う。外した9個: 銃を撃つ5個、床に埋まる起動ポーズ2個、下半身ごと横を向く `Walk_L / R`(横歩きは海賊の Strafe を使う)。
+- 骨は Rigify の形: 腰 `DEF-spine`(5)、頭 `DEF-spine.006`(57)、右手 `DEF-hand.R`(39)、左腕 `DEF-upper_arm.L`(14)。
+- 作り方: `../tools/ButcherDemon/README.md`。
+- 腕が長いので、膝をつく・倒れるアニメ(Knock_Down 系・Get_Up_Combat・処刑される側など)は指先が床より最大60ほど下に入る。足は沈まない。
+- 確認: 全アニメで骨の値が壊れていないこと、腰の XZ が動かないこと、Unity と骨の位置が合うこと(平均0.04cm)、DxLib で撮った見た目。**ゲームでの確認はまだ**。
+- 12/30 使う技を4つに決定: ① `Sword And Shield Attack`(両手で跳んで叩きつけ) ② `Combo_Attack_03_04`(回って跳び、片手で叩きつけ) ③ `Combo_Attack_Wave_05_04`(横なぎ。担いだ姿勢で溜める) ④ `Attack3`(踏みつけ)。どれも溜めと隙を長く、振りは速く。見本の動画は `Videos\ButcherDemon\技の見本.mp4`(5技のうち4番は使わない)。武器は下。
+- 12/30 武器は石のハンマーに決定: `data/Enemy/ButcherDemon/StoneHammer.mv1`(約8250ポリゴン。元は Unity の `Assets/StoneGolem` のハンマーを1.7倍)。**右手の骨 `DEF-hand.R` の行列(`MV1GetFrameLocalWorldMatrix`)をそのまま `MV1SetMatrix` に入れれば正しく持つ**(ずらし・回転・大きさの設定は要らない)。頭は骨から見て -Z の側。
+- 技の3つ(`Sword And Shield Attack`・`Combo_Attack_03_04`・`Combo_Attack_Wave_05_04`)は、ハンマーが床で止まるように書き出しのときに右腕と手首を直している(`ButcherDemonTool.FixHammer`)。ほかのアニメは直していないので、立ち・歩きは Kingmech の `Idle3`・`Walk_F` を使う。
+
+### 2026-12-30 PV を作り直した(`Videos\プロモーション\忍_PV_v2.mp4`)
+- ゲーム本体は変えていない。コピーに自動操作を入れて撮った(作り方は `tools/PromoMovie/README.md`)。
+- 分かったこと: 列車のエンディング(トンネルを抜けて街が見える所)は、操作を止めた瞬間の向きのまま立つので、横を向いていることがある。`TunnelEnding` で進む向きに `SetFacing` すれば前を向く(**ゲームは未修正**)。
