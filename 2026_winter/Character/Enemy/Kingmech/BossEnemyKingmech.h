@@ -79,6 +79,11 @@ private:
     void DrawFinisherCut();
     void DrawFinisherHalf(float sign, const MATRIX& baseMat);//sign:+1でnormalの側、-1で反対側
     void UpdateAttackEffect();//攻撃のアニメに合わせてエフェクトを出す
+    //目の光//登場演出で光ってから死ぬまで
+    void LightEyes();
+    void UpdateEyes();//頭についていかせる
+    void StopEyes();
+    Vector3 GetEyePos(float side)const;//side=+1/-1で左右の目、0で真ん中
     float GetModelFacingRotY()const;//モデルが向いている向き(Y軸回転)//エフェクトの+Zを前に合わせる
     std::shared_ptr<KingmechGatling> m_gatling;//右腕のガトリング
     std::weak_ptr<StolenWeapon> m_stolenGatling;//奪われたガトリング(持ち主はプレイヤー)
@@ -96,6 +101,8 @@ private:
     std::weak_ptr<EnemyStateBase> m_effectAttackState;//エフェクトを見ている攻撃のステート//変わったら出し直す
     bool m_isAttackEffectPlayed = false;//この攻撃のエフェクトを出したか
     int m_dashTrailHandle = -1;//ボスについていくダッシュの土煙//ぶつかったら離す
+
+    int m_eyeHandles[2] = { -1, -1 };//目の光のエフェクト
 
     bool m_wasReloadPressed = false;//前のフレームにF8を押していたか//デバッグ用の攻撃データ読み込み直しを押した瞬間だけ行うため
     bool m_wasIPressed = false;//前のフレームにIを押していたか//デバッグ用のアニメCSV読み込み直し

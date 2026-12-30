@@ -46,6 +46,8 @@ enum class AsyncData : int
 	BossPirateSwordModel,//海賊のボスの剣(カトラス)
 	KingmechModel,//新しいボス(Kingmech)//ToiletMech の頭をゴーレムの兜に替えたもの
 	KingmechGatlingModel,//Kingmechの右腕のガトリング(切り落として投げ返す)
+	ButcherModel,//中ボス(ButcherDemon)
+	ButcherHammerModel,//中ボスの石のハンマー
 	BossAttackHadouEffect,
 	BossAttackFireEffect,
 	BossSummonEffect,
@@ -102,6 +104,8 @@ enum class AsyncData : int
 	UltBloodAbsorbEffect,//必殺技(LT2回)の溜めで周りの血を刀へ吸い込む
 	GuardBreakFlashEffect,//ガードブレイクの紫の閃光
 	GuardBreakShardsEffect,//ガードブレイクで飛び散るガラス片
+	ArmorBreakFlashEffect,//アーマーが割れたときの白い閃光
+	ArmorBreakShardsEffect,//アーマーが割れて飛び散る黒い破片
 	HitWindEffect,//斬ったときの風(敵を巻く白い弧)
 	SkillHitEffect,//スキル攻撃が当たったときの風(赤黒)
 	JumpKickEffect,//地上からジャンプしたときの風の三日月と踏み跡の光

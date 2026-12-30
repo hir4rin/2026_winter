@@ -258,6 +258,7 @@ void EnemyBazooka::OnAttackFire()
 
 	Vector3 startPos = m_weapon->GetMuzzlePos();
 	Vector3 targetPos = player->GetRigidBody().GetPos();//撃った瞬間の足元//追尾しない
+	targetPos.y = m_rb.GetPos().y;//高さは自分の足元//ジャンプ中でも地面に落とす
 
 	auto missile = std::make_shared<EnemyBazookaMissile>(GetWeakPtr(), startPos, targetPos);
 	missile->Init();

@@ -321,6 +321,12 @@ public:
 	void EndGuardRim()const;
 	//ガードブレイク(EnemyGuardBreak の Enter で呼ぶ)//紫の閃光とガラス片を出し、ガードの光を止める
 	void StartGuardBreakEffect();
+
+	//スーパーアーマー//黒く染まっている間は怯まない//EnemyManagerがUpdateの後とDrawの前後で呼ぶ
+	virtual bool IsArmor()const { return false; }//今アーマーが付いているか
+	void UpdateArmorLook();
+	void BeginArmorLook()const;
+	void EndArmorLook()const;
 	bool GetIsExecuted()const { return m_isExecuted; }//確殺・暗殺が始まったかどうか//trueなら確殺・暗殺の対象にしない
 	bool GetIsPlayerFound()const { return m_isPlayerFound; }//プレイヤーを発見したかどうか//trueなら暗殺の対象にしない
 	void SetIsPlayerFound(bool isPlayerFound) { m_isPlayerFound = isPlayerFound; }
@@ -338,6 +344,8 @@ public:
 
 	//PatrollStateに設定
 	void SetPatrolState() { ChangeState(std::make_shared<EnemyPatrol>(GetSharedPtr())); }
+	//落下のStateに設定//上から降ってくる敵
+	void SetDropState() { ChangeState(std::make_shared<EnemyAirFall>(GetSharedPtr())); }
 
 	std::shared_ptr<EnemyStateBase> GetCurrentState() { return m_currentState; }
 
@@ -422,6 +430,9 @@ public:
 protected:
 	void ApplyPos()override;//座標の適用//
 
+	static bool IsBreakAttack(const AttackData& data);//ガード・アーマーを割れる攻撃か
+	void PlayBreakEffect(AsyncData flash, AsyncData shards, float height, float scale);//割れる閃光と破片を出す(ガードブレイク・アーマー)
+	void StartArmorBreakEffect();//アーマーが割れるエフェクト・音//黒を一瞬で消す
 	void DieByStolenWeapon();//奪った武器で死ぬ//血殺 → 地上はその場で・空中は落ちて着地で
 
 	//ここでやりたいこと
@@ -533,6 +544,7 @@ protected:
 	float m_airCount = 0.0f;//空中にいる時間//AirStayのときに使う
 	float m_guardRimRate = 0.0f;//ガードのふちの光のかかり具合(0～1)
 	float m_guardRimTimer = 0.0f;//ふちの光の明滅用
+	float m_armorRate = 0.0f;//アーマーで黒く染まっている具合(0～1)
 	bool m_isLifeZero = false;//体力が0になったか
 	HitType m_hitType = HitType::None;//空中にいるかどうか
 

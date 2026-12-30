@@ -52,6 +52,7 @@ void ModelShaderManager::Init()
 	m_lightConstantBuffer = CreateShaderConstantBuffer(sizeof(StageLightConstant));
 	m_colorGradeBuffer = CreateShaderConstantBuffer(sizeof(ColorGradeConstant));
 	m_guardRimBuffer = CreateShaderConstantBuffer(sizeof(GuardRimConstant));
+	m_armorBuffer = CreateShaderConstantBuffer(sizeof(ArmorConstant));
 	m_afterImagePixelShader = LoadShaderWithMacro(kAfterImagePixelShaderPath, kPixelShaderTarget, { {nullptr,nullptr} }, false);
 	m_afterImageBuffer = CreateShaderConstantBuffer(sizeof(AfterImageConstant));
 	m_atmosphereBuffer = CreateShaderConstantBuffer(sizeof(AtmosphereConstant));
@@ -69,6 +70,7 @@ void ModelShaderManager::Init()
 	SetStageLights({}, 0.0f, 0.0f, 0.0f);//明かりの数を0で入れておく(明かりの無いステージでも CharacterLook が b4 を読むため)
 	ClearColorGrade();
 	ClearGuardRim();
+	ClearArmor();
 	ClearAtmosphere();
 }
 
@@ -95,6 +97,8 @@ void ModelShaderManager::Terminate()
 	if (m_guardRimBuffer != -1)DeleteShaderConstantBuffer(m_guardRimBuffer);
 	m_guardRimBuffer = -1;
 	m_isGuardRim = false;
+	if (m_armorBuffer != -1)DeleteShaderConstantBuffer(m_armorBuffer);
+	m_armorBuffer = -1;
 	if (m_afterImagePixelShader != -1)DeleteShader(m_afterImagePixelShader);
 	m_afterImagePixelShader = -1;
 	if (m_afterImageBuffer != -1)DeleteShaderConstantBuffer(m_afterImageBuffer);
@@ -133,6 +137,7 @@ void ModelShaderManager::ResetSceneState()
 	SetStageLights({}, 0.0f, 0.0f, 0.0f);
 	ClearColorGrade();
 	ClearGuardRim();
+	ClearArmor();
 	ClearAtmosphere();
 }
 
@@ -173,6 +178,24 @@ void ModelShaderManager::ClearGuardRim()
 	buffer->color = { 0.0f, 0.0f, 0.0f, 0.0f };
 	UpdateShaderConstantBuffer(m_guardRimBuffer);
 	m_isGuardRim = false;
+}
+
+void ModelShaderManager::SetArmor(float rate, float footY, float height, const COLOR_F& rimColor, float rimPower, float texture)
+{
+	if (!m_isInit || m_armorBuffer == -1)return;
+	auto* buffer = static_cast<ArmorConstant*>(GetBufferShaderConstantBuffer(m_armorBuffer));
+	buffer->param = { rate, footY, height, rimPower };
+	buffer->rimColor = { rimColor.r, rimColor.g, rimColor.b, texture };
+	UpdateShaderConstantBuffer(m_armorBuffer);
+}
+
+void ModelShaderManager::ClearArmor()
+{
+	if (m_armorBuffer == -1)return;
+	auto* buffer = static_cast<ArmorConstant*>(GetBufferShaderConstantBuffer(m_armorBuffer));
+	buffer->param = { 0.0f, 0.0f, 1.0f, 1.0f };
+	buffer->rimColor = { 0.0f, 0.0f, 0.0f, 0.0f };
+	UpdateShaderConstantBuffer(m_armorBuffer);
 }
 
 void ModelShaderManager::DrawAfterImage(int modelHandle, const COLOR_F& color, float rimPower, float rimRate, float baseRate)
@@ -223,6 +246,7 @@ void ModelShaderManager::DrawModel(int modelHandle)
 	BindStageLights();
 	SetShaderConstantBuffer(m_colorGradeBuffer, DX_SHADERTYPE_PIXEL, kColorGradeSlot);
 	SetShaderConstantBuffer(m_guardRimBuffer, DX_SHADERTYPE_PIXEL, kGuardRimSlot);
+	SetShaderConstantBuffer(m_armorBuffer, DX_SHADERTYPE_PIXEL, kArmorSlot);
 	SetShaderConstantBuffer(m_atmosphereBuffer, DX_SHADERTYPE_PIXEL, kAtmosphereSlot);
 	DrawModelWithShader(modelHandle, m_litPixelShader, m_litBumpPixelShader);
 }

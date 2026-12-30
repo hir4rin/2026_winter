@@ -45,6 +45,10 @@ void TrainingManager::Respawn()
 	{
 		m_slots.push_back({ static_cast<int>(EnemyType::BossEnemyKingmech), kSpawnCenter });
 	}
+	else if (typeItem == EnemyTypeItem::MidBoss)
+	{
+		m_slots.push_back({ static_cast<int>(EnemyType::BossEnemyButcher), kSpawnCenter });
+	}
 	else
 	{
 		const Vector3* offsets = kOneSlots;

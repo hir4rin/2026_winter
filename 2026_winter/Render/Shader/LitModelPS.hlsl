@@ -65,6 +65,14 @@ cbuffer GuardRimBuffer : register(b8)
 	float4 g_GuardRimParam;	// x:ふちの細さ(大きいほど細い)
 };
 
+// スーパーアーマー(ModelShaderManager が b9 に入れる)
+// 足元から黒く染めて、ふちを白く光らせる
+cbuffer ArmorBuffer : register(b9)
+{
+	float4 g_ArmorParam;	// x:かかり具合(0なら使わない) y:足元の高さ z:染める高さ w:ふちの細さ(大きいほど細い)
+	float4 g_ArmorRimColor;	// rgb:ふちの色×強さ a:残す質感(0なら真っ黒)
+};
+
 #define LIGHTTYPE_DIRECTIONAL 3
 
 
@@ -117,6 +125,20 @@ float4 main(PS_INPUT input) : SV_TARGET
 	{
 		float nv = saturate(dot(normal, toCamera));
 		color += pow(1.0f - nv, g_GuardRimParam.x) * g_GuardRimColor.rgb;
+	}
+
+	// スーパーアーマー(真っ黒にはせず、元の質感を少し残す)
+	if (g_ArmorParam.x > 0.0f)
+	{
+		const float kEdge = 0.15f;	// 染まる境目のぼかし
+		float height = saturate((input.WorldPosition.y - g_ArmorParam.y) / g_ArmorParam.z);
+		float dye = saturate((g_ArmorParam.x * (1.0f + kEdge) - height) / kEdge);
+		float3 base = saturate(color);
+		float luma = dot(base, float3(0.299f, 0.587f, 0.114f));
+		float3 black = lerp(float3(luma, luma, luma), base, 0.3f) * g_ArmorRimColor.a;	// 色味も少しだけ残す
+		float nv = saturate(abs(dot(normal, toCamera)));	// 布の裏側が真っ白にならないように abs
+		black += pow(1.0f - nv, g_ArmorParam.w) * g_ArmorRimColor.rgb;
+		color = lerp(color, black, dye);
 	}
 
 	// 色変え(フォグの色も一緒に変える)

@@ -10,7 +10,6 @@
 #include "Sound/SoundManager.h"
 #include "Main/System.h"
 #include "Character/Enemy/State/Locomotion/EnemyIdle.h"
-#include "EffekseerForDXLib.h"
 #include <cmath>
 
 namespace
@@ -26,13 +25,6 @@ namespace
 	constexpr float kRoarFrame = 220.0f;//吠える//曲を鳴らす
 	constexpr float kEndFrame = 285.0f;//戦闘開始
 	constexpr int kStageBgmFadeFrame = 30;//ステージの曲を止める
-
-	//目(head の骨から見た位置。骨のXが上・Yが後ろ・Zが横。モデルの単位)//tools/BossAppear/headshot で決めた
-	constexpr float kEyeUp = -16.4f;
-	constexpr float kEyeFront = -21.0f;//仮面の少し前
-	constexpr float kEyeSide = 9.0f;
-	const char* kHeadFrameName = "head";
-	constexpr float kEyeEffectScale = 30.0f;//1/20で作っている(20で等倍)
 
 	//カメラの揺れ
 	constexpr float kEyeShakePower = 3.0f;
@@ -86,16 +78,13 @@ void KingmechAppear::Update()
 	if (!owner)return;
 	owner->m_rb.m_vel = Vector3(0, 0, 0);
 	m_frame += 1.0f;
-	UpdateEyePos();
 
 	auto& sound = System::GetInstance().GetSoundManager();
 	//目が光る
 	if (m_step == 0 && m_frame >= kEyeFrame)
 	{
 		m_step = 1;
-		auto& effect = EffectManager::GetInstance();
-		m_eyeHandles[0] = effect.Play(AsyncData::KingmechEyeGlowEffect, GetEyePos(1.0f), 0.0f, kEyeEffectScale);
-		m_eyeHandles[1] = effect.Play(AsyncData::KingmechEyeGlowEffect, GetEyePos(-1.0f), 0.0f, kEyeEffectScale);
+		owner->LightEyes();//死ぬまで光り続ける
 		sound.PlaySE(sound.HasSE("BossBoot") ? "BossBoot" : "FinisherCharge");//起動の音が無ければ仮の音
 		if (auto player = owner->m_player.lock())
 		{
@@ -116,7 +105,7 @@ void KingmechAppear::Update()
 		m_step = 3;
 		ChangeAnim(kRoarAnim, false);
 		EffectManager::GetInstance().Play(AsyncData::KingmechDustEffect, owner->m_rb.m_pos, 0.0f, kRoarDustScale);
-		System::GetInstance().GetBattleMgr()->RequestRoarFx(GetEyePos(0.0f));
+		System::GetInstance().GetBattleMgr()->RequestRoarFx(owner->GetEyePos(0.0f));
 		sound.PlaySE("BossRoar");
 		sound.ChangeBgm("Boss", 0);
 		if (auto player = owner->m_player.lock())
@@ -136,7 +125,6 @@ void KingmechAppear::Update()
 
 void KingmechAppear::Exit()
 {
-	StopEyes();
 	//途中で抜けても止まったままにしない
 	if (!m_isFinished)
 	{
@@ -178,45 +166,11 @@ void KingmechAppear::ChangeCamera(bool isRise)
 	camera->ChangeState(std::make_shared<BossAppearCamera>(camera, owner));
 }
 
-Vector3 KingmechAppear::GetEyePos(float side) const
-{
-	auto owner = GetBoss();
-	if (!owner)return Vector3();
-	const int head = MV1SearchFrame(owner->m_modelHandle, kHeadFrameName);
-	if (head < 0)return owner->m_rb.m_pos;
-	const MATRIX mat = MV1GetFrameLocalWorldMatrix(owner->m_modelHandle, head);
-	const VECTOR pos = VTransform(VGet(kEyeUp, kEyeFront, kEyeSide * side), mat);
-	return Vector3(pos.x, pos.y, pos.z);
-}
-
-void KingmechAppear::UpdateEyePos()
-{
-	for (int i = 0; i < 2; i++)
-	{
-		if (m_eyeHandles[i] < 0)continue;
-		float side = 1.0f;
-		if (i == 1)side = -1.0f;
-		const Vector3 pos = GetEyePos(side);
-		SetPosPlayingEffekseer3DEffect(m_eyeHandles[i], pos.x, pos.y, pos.z);
-	}
-}
-
-void KingmechAppear::StopEyes()
-{
-	for (int& handle : m_eyeHandles)
-	{
-		if (handle < 0)continue;
-		StopEffekseer3DEffect(handle);
-		handle = -1;
-	}
-}
-
 void KingmechAppear::Finish()
 {
 	auto owner = GetBoss();
 	if (!owner)return;
 	m_isFinished = true;
-	StopEyes();
 	System::GetInstance().GetBattleMgr()->SetIsEventPlaying(false);
 	if (auto player = owner->m_player.lock())
 	{

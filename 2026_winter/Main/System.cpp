@@ -33,6 +33,8 @@ namespace
 	const std::string kBossPirateSwordModelPath = "data/Enemy/BossPirate/PirateSword.mv1";//海賊のボスの剣//Unity の Pirate_Sword.FBX から作った
 	const std::string kKingmechModelPath = "data/Enemy/ToiletMech/ToiletMech.mv1";//新しいボス(Kingmech)//tools/ToiletMech で作った
 	const std::string kKingmechGatlingModelPath = "data/Enemy/ToiletMech/KingmechGatling.mv1";//Kingmechのガトリング//tools/KingmechGatling で作った
+	const std::string kButcherModelPath = "data/Enemy/ButcherDemon/ButcherDemon.mv1";//中ボス//tools/ButcherDemon で作った
+	const std::string kButcherHammerModelPath = "data/Enemy/ButcherDemon/StoneHammer.mv1";//中ボスの石のハンマー
 
 	//部位破壊で落ちるパーツのモデル//原点はそれぞれのボーンの付け根
 	const std::string kEnemyPartLeftArmModelPath = "data/Enemy/Part/Swordman/LeftArm.mv1";
@@ -77,6 +79,8 @@ namespace
 	//ガードブレイク
 	const std::string kGuardBreakFlashEffectPath = "data/Effect/GuardBreak/GuardBreakFlash.efk";
 	const std::string kGuardBreakShardsEffectPath = "data/Effect/GuardBreak/GuardBreakShards.efk";
+	const std::string kArmorBreakFlashEffectPath = "data/Effect/GuardBreak/ArmorBreakFlash.efk";
+	const std::string kArmorBreakShardsEffectPath = "data/Effect/GuardBreak/ArmorBreakShards.efk";
 	//斬ったときの風
 	const std::string kHitWindEffectPath = "data/Effect/Hit/HitWind.efk";
 	const std::string kSkillHitEffectPath = "data/Effect/Hit/SkillHit.efk";
@@ -180,6 +184,8 @@ void System::LoadCommon()
 	m_asyncHandles[AsyncData::UltBloodAbsorbEffect] = LoadEffekseerEffect(kUltBloodAbsorbEffectPath.c_str());
 	m_asyncHandles[AsyncData::GuardBreakFlashEffect] = LoadEffekseerEffect(kGuardBreakFlashEffectPath.c_str());
 	m_asyncHandles[AsyncData::GuardBreakShardsEffect] = LoadEffekseerEffect(kGuardBreakShardsEffectPath.c_str());
+	m_asyncHandles[AsyncData::ArmorBreakFlashEffect] = LoadEffekseerEffect(kArmorBreakFlashEffectPath.c_str());
+	m_asyncHandles[AsyncData::ArmorBreakShardsEffect] = LoadEffekseerEffect(kArmorBreakShardsEffectPath.c_str());
 	m_asyncHandles[AsyncData::HitWindEffect] = LoadEffekseerEffect(kHitWindEffectPath.c_str());
 	m_asyncHandles[AsyncData::SkillHitEffect] = LoadEffekseerEffect(kSkillHitEffectPath.c_str());
 	m_asyncHandles[AsyncData::PlayerDamageEffect] = LoadEffekseerEffect(kPlayerDamageEffectPath.c_str());
@@ -259,7 +265,7 @@ void System::BeginLoadStage(StageType type, bool isAsync)
 		LoadStageModel(AsyncData::TrainingRoomModel, kTrainingRoomModelPath);
 		LoadStageModel(AsyncData::TrainingRoomColModel, kTrainingRoomColModelPath);
 		//設定メニューでどの敵でも出せるように全部読む
-		for (int i = 0; i <= static_cast<int>(EnemyType::BossEnemyKingmech); ++i)
+		for (int i = 0; i <= static_cast<int>(EnemyType::BossEnemyButcher); ++i)
 		{
 			LoadEnemy(static_cast<EnemyType>(i));
 		}
@@ -377,6 +383,14 @@ void System::LoadEnemy(EnemyType type)
 		LoadStageEffect(AsyncData::KingmechEyeGlowEffect, kKingmechEyeGlowEffectPath);
 		LoadStageEffect(AsyncData::KingmechDustEffect, kKingmechDustEffectPath);
 		break;
+	case EnemyType::BossEnemyButcher:
+		LoadStageModel(AsyncData::ButcherModel, kButcherModelPath);
+		LoadStageModel(AsyncData::ButcherHammerModel, kButcherHammerModelPath);
+		//風圧・地割れ・土煙はKingmechのものを使う
+		LoadStageEffect(AsyncData::KingmechSweepWindEffect, kKingmechSweepWindEffectPath);
+		LoadStageEffect(AsyncData::KingmechGroundPunchEffect, kKingmechGroundPunchEffectPath);
+		LoadStageEffect(AsyncData::KingmechDustEffect, kKingmechDustEffectPath);
+		break;
 	default:
 		break;
 	}
@@ -431,6 +445,8 @@ void System::Terminate()
 	MV1DeleteModel(m_asyncHandles[AsyncData::BossPirateSwordModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::KingmechModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::KingmechGatlingModel]);
+	MV1DeleteModel(m_asyncHandles[AsyncData::ButcherModel]);
+	MV1DeleteModel(m_asyncHandles[AsyncData::ButcherHammerModel]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::BossAttackHadouEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::BossAttackFireEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::BossSummonEffect]);
@@ -485,6 +501,8 @@ void System::Terminate()
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::UltBloodAbsorbEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::GuardBreakFlashEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::GuardBreakShardsEffect]);
+	DeleteEffekseerEffect(m_asyncHandles[AsyncData::ArmorBreakFlashEffect]);
+	DeleteEffekseerEffect(m_asyncHandles[AsyncData::ArmorBreakShardsEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::HitWindEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::SkillHitEffect]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::PlayerDamageEffect]);

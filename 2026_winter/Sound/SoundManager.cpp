@@ -212,6 +212,7 @@ void SoundManager::Init()
 	const SeEntry bossSes[] = {
 		{ "BossBoot", "BossBoot.wav", kBossSEVolumeRate },//登場 目が光る
 		{ "BossRoar", "BossRoar.wav", kBossSEVolumeRate },//登場の咆哮・技6
+		{ "BossStep", "BossStep.wav", kBossSEVolumeRate },//中ボスの足音
 		{ "BossSwing", "BossSwing.wav", kBossSEVolumeRate },//技0 横なぎ(攻撃CSV)
 		{ "BossStomp", "BossStomp.wav", kBossSEVolumeRate },//技2 踏みつけ(攻撃CSV)
 		{ "BossPunch", "BossPunch.wav", kBossSEVolumeRate },//技3 地面パンチ(攻撃CSV)

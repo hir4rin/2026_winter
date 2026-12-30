@@ -48,6 +48,11 @@ public:
 	void SetGuardRim(const COLOR_F& color, float power);
 	void ClearGuardRim();
 
+	//DrawModelで描くモデルを足元から黒く染めて、ふちを光らせる(スーパーアーマー用)
+	//rateはかかり具合(0～1)、footYは足元の高さ、heightは染める高さ、rimColorは色×強さ、textureは残す質感(0なら真っ黒)
+	void SetArmor(float rate, float footY, float height, const COLOR_F& rimColor, float rimPower, float texture);
+	void ClearArmor();
+
 	//残像を一色で描く(加算は呼ぶ側でマテリアルに設定する)//colorのaは濃さ
 	void DrawAfterImage(int modelHandle, const COLOR_F& color, float rimPower, float rimRate, float baseRate);
 
@@ -168,6 +173,14 @@ private:
 	};
 	static constexpr int kGuardRimSlot = 8;//LitModelPS.hlsl の register(b8)
 
+	//LitModelPS.hlsl の ArmorBuffer と同じ並び
+	struct ArmorConstant
+	{
+		FLOAT4 param;//x:かかり具合 y:足元の高さ z:染める高さ w:ふちの細さ
+		FLOAT4 rimColor;//rgb:色×強さ a:残す質感
+	};
+	static constexpr int kArmorSlot = 9;//LitModelPS.hlsl の register(b9)
+
 	//AfterImagePS.hlsl の AfterImageBuffer と同じ並び
 	struct AfterImageConstant
 	{
@@ -188,6 +201,7 @@ private:
 	bool m_isColorGrade = false;
 	int m_guardRimBuffer = -1;
 	bool m_isGuardRim = false;
+	int m_armorBuffer = -1;
 	int m_afterImagePixelShader = -1;
 	int m_afterImageBuffer = -1;
 	int m_lightConstantBuffer = -1;

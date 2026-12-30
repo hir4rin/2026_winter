@@ -27,14 +27,10 @@ private:
     std::shared_ptr<BossEnemyKingmech> GetBoss()const;
     void ChangeAnim(const char* key, bool isLoop, float blendFrame = -1.0f);
     void ChangeCamera(bool isRise);//false:目のアップ true:起き上がりを見上げる
-    Vector3 GetEyePos(float side)const;//side=+1/-1で左右の目
-    void UpdateEyePos();
-    void StopEyes();
     void Finish();
 
 private:
     float m_frame = 0.0f;//経過フレーム(実フレーム)
     int m_step = 0;//進んだ段(目・起き上がり・吠える)
-    int m_eyeHandles[2] = { -1, -1 };//目の光のエフェクト
     bool m_isFinished = false;
 };

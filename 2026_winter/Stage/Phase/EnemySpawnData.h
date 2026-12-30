@@ -15,6 +15,7 @@ enum class EnemyType : int
 	BossEnemyPirateR1,//第二ラウンド(背中の腕あり)
 	BossEnemyPirateR0,//第一ラウンド(腕なし)
 	BossEnemyKingmech,//新しいボス(Kingmech)
+	BossEnemyButcher,//中ボス(石のハンマーのデーモン)
 };
 
 /// <summary>
@@ -25,6 +26,7 @@ enum class EnemyInitialState : int
 	Idle,//すぐに戦闘を始める(今までの敵と同じ)
 	Patrol,//巡回ルートを回りながらプレイヤーを探す(ルートが無ければWatchになる)
 	Watch,//その場に立ったまま、向いている方向でプレイヤーを探す
+	Drop,//配置した場所の真上から降ってくる
 };
 
 /// <summary>

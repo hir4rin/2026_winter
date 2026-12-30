@@ -57,7 +57,7 @@ public:
 	//指定したアニメーションの総フレーム数を返す
 	float GetAnimTotalFrame(const std::string& name);
 	//現在のアニメーションのフレーム数を返す
-	float GetNowAnimFrame();
+	float GetNowAnimFrame()const;
 	//指定したアニメーションの現在のフレーム数を返す
 	float GetNowAnimFrame(const std::string& name);
 	//現在のアニメーションの実効の最終フレームを返す//endFrameの指定がなければ総フレーム数

@@ -1,0 +1,51 @@
+#key,animName,animSpeed
+#立ち・移動//歩きの速さは足が滑らないようにmoveSpeedと合わせる,,
+Idle,Idle3,0.5
+Walk,Walk_F,0.5
+WalkMain,Walk_F,1
+Run,Walk_F,1
+RunMain,Walk_F,1
+StrafeRight,Sword And Shield Strafe (1),0.5
+StrafeLeft,Sword And Shield Strafe,0.5
+CautionLMain,Sword And Shield Strafe,1
+CautionRRMain,Sword And Shield Strafe (1),1
+Back,Walk_B,1
+#攻撃,,
+Attack,Sword And Shield Attack,1
+SpinSlam,Combo_Attack_03_04,1
+Sweep,Combo_Attack_Wave_05_04,1
+Stomp,Attack3,1
+Roar,Roar,1
+#被弾・ダウン//海賊のものはハンマーが床に埋まるのでKingmechのもの,,
+Hit,GetHit_F,1
+HitF,GetHit_F,1
+HitB,GetHit_B,1
+HitL,GetHit_L,1
+HitR,GetHit_R,1
+HitLargeF,GetHit_F2,0.5
+HitLargeB,GetHit_B2,0.5
+HitLargeL,GetHit_L2,0.5
+HitLargeR,GetHit_R2,0.5
+Kirimomi,GetHit_F2,1
+KnockDownStart,KnockStart,1
+KnockDownLoop,KnockLoop,1
+KnockDownEnd,KnockEnd,1
+Death,Death2,0.6
+HitDeath,Death2,0.6
+#ガードはしない//共通のステートが名前を探すので入れておく,,
+BlockStart,Block_Start,1
+BlockLoop,Block_Loop,1
+BlockHit,Block_Hit,1
+BlockBreak,Block_Hit_Break,1
+BlockEnd,Block_End,1
+#暗殺・確殺でやられる側,,
+Execute01Victim,Execution_Target_01,1
+Execute02Victim,Execution_Target_02,1
+Execute03Victim,Execution_Target_03,1
+FootPlantVictim,Ninja_Chudan_Attack_FootPlantJumpSlash_Victim,1
+RunSlashFinisher,Ninja_Chudan_Attack_RunSlashFinisher_Victim,1
+StabBehindVictim,Ninja_Chudan_Attack_StabBehind_Victim,1
+StabChestVictim,Ninja_Chudan_Attack_StabChest_Victim,1
+fromAvobeVictim,Ninja_fromAbove_Attack_StabDown_Victim,1
+fromAvobeForwardVictim,Ninja_fromAbove_Attack_StabDown_ForwardFacing_Victim,1
+SneakStabBehindVictim,Ninja_Sneak_Attack_StabBehind_Victim,1

@@ -2,6 +2,7 @@
 #include "../../EnemyBase.h"
 #include "Main/System.h"
 #include "Main/Game.h"
+#include "Sound/SoundManager.h"
 
 namespace
 {
@@ -42,6 +43,8 @@ void EnemyAirFall::Update()
 	//着地したら立ち直った後の行動へ(初期はIdle)
 	if (owner->IsFloor())
 	{
+		System::GetInstance().GetSoundManager().PlaySE("Land");//着地の音
+
 		//死亡予定ならDie
 		if (owner->m_isDieOut)
 		{

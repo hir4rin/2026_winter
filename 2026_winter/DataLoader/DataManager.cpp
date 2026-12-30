@@ -38,6 +38,9 @@ namespace
     //Kingmech
     const std::string kBossEnemyKingmechAnimPath = "data/Enemy/CSV/Kingmech/BossEnemyKingmechAnim.csv";
     const std::string kBossEnemyKingmechAttackPath = "data/Enemy/CSV/Kingmech/BossEnemyKingmechAttack.csv";
+    //中ボス(ButcherDemon)
+    const std::string kBossEnemyButcherAnimPath = "data/Enemy/CSV/ButcherDemon/BossEnemyButcherAnim.csv";
+    const std::string kBossEnemyButcherAttackPath = "data/Enemy/CSV/ButcherDemon/BossEnemyButcherAttack.csv";
 
     //壁ゾーン
     const std::string kWallZoneDirectory = "data/Stage/WallZones/";//後ろに"Stage001.csv"のようにステージ番号をつける
@@ -161,6 +164,8 @@ void DataManager::LoadAll()
     LoadBossEnemyPirateR1AttackRawData();
     LoadAnimData(kBossEnemyKingmechAnimPath, m_bossEnemyKingmechAnimData);
     LoadBossEnemyKingmechAttackRawData();
+    LoadAnimData(kBossEnemyButcherAnimPath, m_bossEnemyButcherAnimData);
+    LoadBossEnemyButcherAttackRawData();
     LoadAnimData(kBossArmAnimPath, m_bossArmAnimData);
     LoadEnemyStatusRawData();
     LoadEnemyPersonalityRawData();
@@ -254,6 +259,18 @@ void DataManager::ReloadBossEnemyKingmechAnimData()
 void DataManager::LoadBossEnemyKingmechAttackRawData()
 {
     LoadRawCsv(kBossEnemyKingmechAttackPath, m_bossEnemyKingmechAttackRawData);
+}
+
+void DataManager::ReloadBossEnemyButcherAnimData()
+{
+    //LoadAnimDataは追加するだけなので、消した行が残らないように空にしてから読む
+    m_bossEnemyButcherAnimData = AnimData();
+    LoadAnimData(kBossEnemyButcherAnimPath, m_bossEnemyButcherAnimData);
+}
+
+void DataManager::LoadBossEnemyButcherAttackRawData()
+{
+    LoadRawCsv(kBossEnemyButcherAttackPath, m_bossEnemyButcherAttackRawData);
 }
 
 void DataManager::LoadRawCsv(const std::string& filePath, std::vector<std::vector<std::string>>& rawData)
@@ -788,6 +805,7 @@ bool DataManager::StringToEnemyType(const std::string& str, EnemyType& outType)
     if (str == "BossEnemyPirateR1") { outType = EnemyType::BossEnemyPirateR1; return true; }
     if (str == "BossEnemyPirateR0") { outType = EnemyType::BossEnemyPirateR0; return true; }
     if (str == "BossEnemyKingmech") { outType = EnemyType::BossEnemyKingmech; return true; }
+    if (str == "BossEnemyButcher") { outType = EnemyType::BossEnemyButcher; return true; }
     return false;
 }
 
@@ -796,6 +814,7 @@ bool DataManager::StringToEnemyInitialState(const std::string& str, EnemyInitial
     if (str == "Idle") { outState = EnemyInitialState::Idle; return true; }
     if (str == "Patrol") { outState = EnemyInitialState::Patrol; return true; }
     if (str == "Watch") { outState = EnemyInitialState::Watch; return true; }
+    if (str == "Drop") { outState = EnemyInitialState::Drop; return true; }
     return false;
 }
 

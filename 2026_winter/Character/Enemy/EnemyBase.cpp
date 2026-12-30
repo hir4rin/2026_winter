@@ -63,6 +63,14 @@ namespace
 	constexpr float kGuardRimFadeInFrame = 6.0f;//出るまでのフレーム数(実フレーム)
 	constexpr float kGuardRimFadeOutFrame = 12.0f;//消えるまでのフレーム数(実フレーム)
 
+	//スーパーアーマー
+	const COLOR_F kArmorRimColor = GetColorF(1.6f, 1.65f, 1.7f, 1.0f);//ふちの色×強さ//ガードより強い白、明滅はしない
+	constexpr float kArmorRimPower = 4.5f;//ふちの細さ(大きいほど細い)//太いと体まで白くなって黒く見えない
+	constexpr float kArmorTexture = 0.15f;//残す質感(0なら真っ黒)
+	constexpr float kArmorFadeInFrame = 10.0f;//足元から染まるフレーム数(実フレーム)
+	constexpr float kArmorFadeOutFrame = 15.0f;//引くフレーム数(実フレーム)
+	constexpr float kArmorBreakEffectScale = 26.0f;//割れるエフェクトの大きさ//ガードブレイクより大きく
+
 	//ガードブレイク
 	constexpr float kGuardBreakEffectHeight = 100.0f;//閃光・ガラス片を出す高さ(足元から)
 	constexpr float kGuardBreakEffectScale = 20.0f;//エフェクトの大きさ(1/20で作っている)
@@ -1019,9 +1027,9 @@ void EnemyBase::EndGuardRim()const
 	ModelShaderManager::GetInstance().ClearGuardRim();
 }
 
-void EnemyBase::StartGuardBreakEffect()
+void EnemyBase::PlayBreakEffect(AsyncData flash, AsyncData shards, float height, float scale)
 {
-	//紫の閃光とガラス片(+Zをプレイヤーから敵へ向けるので、破片は敵の向こう側へ多く飛ぶ)
+	//閃光と破片(+Zをプレイヤーから敵へ向けるので、破片は敵の向こう側へ多く飛ぶ)
 	float rotY = 0.0f;
 	if (auto player = m_player.lock())
 	{
@@ -1030,17 +1038,66 @@ void EnemyBase::StartGuardBreakEffect()
 		if (toEnemy.Magnitude() <= 0.0f)toEnemy = player->GetTargetVec();
 		rotY = atan2f(toEnemy.x, toEnemy.z);
 	}
-	const Vector3 effectPos(m_rb.m_pos.x, m_rb.m_pos.y + kGuardBreakEffectHeight, m_rb.m_pos.z);
-	const AsyncData effects[] = { AsyncData::GuardBreakFlashEffect, AsyncData::GuardBreakShardsEffect };
+	const Vector3 effectPos(m_rb.m_pos.x, m_rb.m_pos.y + height, m_rb.m_pos.z);
+	const AsyncData effects[] = { flash, shards };
 	for (const auto effect : effects)
 	{
-		const int handle = EffectManager::GetInstance().Play(effect, effectPos, rotY, kGuardBreakEffectScale);
+		const int handle = EffectManager::GetInstance().Play(effect, effectPos, rotY, scale);
 		//チャンスのスローがかかっても、閃光と破片はふつうの速さで出す
 		EffectManager::GetInstance().SetOwnSpeed(handle, kGuardBreakEffectSpeed);
 	}
+}
+
+void EnemyBase::StartGuardBreakEffect()
+{
+	//紫の閃光とガラス片
+	PlayBreakEffect(AsyncData::GuardBreakFlashEffect, AsyncData::GuardBreakShardsEffect, kGuardBreakEffectHeight, kGuardBreakEffectScale);
 
 	//ガードのふちの光はここで止める(ゆっくり消さない)
 	m_guardRimRate = 0.0f;
+}
+
+void EnemyBase::UpdateArmorLook()
+{
+	if (IsArmor() && !m_isLifeZero)
+	{
+		m_armorRate = (std::min)(m_armorRate + 1.0f / kArmorFadeInFrame, 1.0f);
+	}
+	else
+	{
+		m_armorRate = (std::max)(m_armorRate - 1.0f / kArmorFadeOutFrame, 0.0f);
+	}
+}
+
+void EnemyBase::BeginArmorLook()const
+{
+	if (m_armorRate <= 0.0f)return;
+	//足元から頭の上まで染める
+	const float height = m_status.bodyColOffsetY + m_status.bodyColHeight + m_status.bodyColRadius;
+	ModelShaderManager::GetInstance().SetArmor(m_armorRate, m_rb.m_pos.y, height, kArmorRimColor, kArmorRimPower, kArmorTexture);
+}
+
+void EnemyBase::EndArmorLook()const
+{
+	if (m_armorRate <= 0.0f)return;
+	ModelShaderManager::GetInstance().ClearArmor();
+}
+
+bool EnemyBase::IsBreakAttack(const AttackData& data)
+{
+	//溜め攻撃・スキル強の打ち上げ・スキル弱の各段の最後の一撃
+	return data.attackType == AttackType::ChargeAttack ||
+		data.comboIndex == ComboIndex::SkillAttack0 ||
+		(data.attackType == AttackType::SkillLightAttack && data.isLastHit);
+}
+
+void EnemyBase::StartArmorBreakEffect()
+{
+	//白い閃光と黒い破片//体の真ん中から出す
+	const float height = (m_status.bodyColOffsetY + m_status.bodyColHeight + m_status.bodyColRadius) * 0.5f;
+	PlayBreakEffect(AsyncData::ArmorBreakFlashEffect, AsyncData::ArmorBreakShardsEffect, height, kArmorBreakEffectScale);
+	System::GetInstance().GetSoundManager().PlaySE("GuardParry");//割れる音
+	m_armorRate = 0.0f;//ゆっくり消さない
 }
 
 bool EnemyBase::IsAttackFlowState(const std::shared_ptr<EnemyStateBase>& state) const

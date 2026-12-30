@@ -13,6 +13,8 @@ public:
 
 private:
 	void DrawCredit(int index, int frame);
+	//日本語(2バイトの文字)が入っているか
+	static bool HasJapanese(const char* text);
 	//1行分。delay:この行が出始めるフレーム
 	void DrawCreditLine(const char* text, float centerX, float y, int font, int frame, int delay, int seed);
 	//文字を赤く、色ずれ・横のにじみつきで描く
@@ -35,6 +37,7 @@ private:
 private:
 	int m_roleFont = -1;
 	int m_nameFont = -1;
+	int m_nameFontJp = -1;//日本語が入る行
 	int m_logoHandle = -1;//完成形
 	int m_redHandle = -1;//赤い忍
 	int m_steelHandle = -1;//鋼の忍

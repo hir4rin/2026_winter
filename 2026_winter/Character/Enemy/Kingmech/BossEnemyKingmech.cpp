@@ -67,6 +67,13 @@ namespace
 	constexpr float kGroundPunchEffectFrame = 29.0f;//地面パンチ//左手が地面に着く
 	constexpr float kDashImpactFrame = 22.0f;//ダッシュアタック//ぶつかる(判定の始まり)
 	const char* kPunchHandFrameName = "hand_l";//地面パンチの手
+
+	//目(head の骨から見た位置。骨のXが上・Yが後ろ・Zが横。モデルの単位)//tools/BossAppear/headshot で決めた
+	constexpr float kEyeUp = -16.4f;
+	constexpr float kEyeFront = -21.0f;//仮面の少し前
+	constexpr float kEyeSide = 9.0f;
+	const char* kHeadFrameName = "head";
+	constexpr float kEyeEffectScale = 30.0f;//1/20で作っている(20で等倍)
 }
 
 
@@ -108,6 +115,7 @@ BossEnemyKingmech::~BossEnemyKingmech()
 	{
 		m_currentState->Exit();//状態を抜ける
 	}
+	StopEyes();
 	m_gatling.reset();
 	m_missiles.clear();//残りのミサイルは消す
 	MV1DeleteModel(m_modelHandle);
@@ -383,9 +391,59 @@ void BossEnemyKingmech::ApplyPos()
 	if (m_isFinisher)
 	{
 		CharacterBase::ApplyPos();
+		UpdateEyes();
 		return;
 	}
 	EnemyBase::ApplyPos();
+	UpdateEyes();//モデルの位置が決まった後
+}
+
+void BossEnemyKingmech::LightEyes()
+{
+	if (m_eyeHandles[0] >= 0)return;
+	auto& effect = EffectManager::GetInstance();
+	m_eyeHandles[0] = effect.Play(AsyncData::KingmechEyeGlowEffect, GetEyePos(1.0f), 0.0f, kEyeEffectScale);
+	m_eyeHandles[1] = effect.Play(AsyncData::KingmechEyeGlowEffect, GetEyePos(-1.0f), 0.0f, kEyeEffectScale);
+}
+
+void BossEnemyKingmech::UpdateEyes()
+{
+	//死んだら消す//トドメは真っ二つになるまで光らせる
+	if (m_isLifeZero || m_finisherCut.isActive || m_isFinisherHidden)
+	{
+		StopEyes();
+		return;
+	}
+	//登場演出が無いとき(ボス戦から再開など)は最初から光らせる//演出中は演出が光らせる
+	if (!IsAppearMoviePlaying())LightEyes();
+
+	for (int i = 0; i < 2; i++)
+	{
+		if (m_eyeHandles[i] < 0)continue;
+		float side = 1.0f;
+		if (i == 1)side = -1.0f;
+		const Vector3 pos = GetEyePos(side);
+		SetPosPlayingEffekseer3DEffect(m_eyeHandles[i], pos.x, pos.y, pos.z);
+	}
+}
+
+void BossEnemyKingmech::StopEyes()
+{
+	for (int& handle : m_eyeHandles)
+	{
+		if (handle < 0)continue;
+		StopEffekseer3DEffect(handle);
+		handle = -1;
+	}
+}
+
+Vector3 BossEnemyKingmech::GetEyePos(float side) const
+{
+	const int head = MV1SearchFrame(m_modelHandle, kHeadFrameName);
+	if (head < 0)return m_rb.m_pos;
+	const MATRIX mat = MV1GetFrameLocalWorldMatrix(m_modelHandle, head);
+	const VECTOR pos = VTransform(VGet(kEyeUp, kEyeFront, kEyeSide * side), mat);
+	return Vector3(pos.x, pos.y, pos.z);
 }
 
 bool BossEnemyKingmech::StartAppearMovie()

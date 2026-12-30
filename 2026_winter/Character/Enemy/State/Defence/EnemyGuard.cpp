@@ -89,11 +89,8 @@ GuardHitResult EnemyGuard::OnGuardHit()
 	const auto& data = owner->m_attackData;
 	const bool isSkillLight = data.attackType == AttackType::SkillLightAttack;
 
-	//溜め攻撃・スキル強の打ち上げ・スキル弱の各段の最後の一撃でガードブレイク
-	const bool isBreak = data.attackType == AttackType::ChargeAttack ||
-		data.comboIndex == ComboIndex::SkillAttack0 ||
-		(isSkillLight && data.isLastHit);
-	if (isBreak)
+	//ガードブレイク//アーマーと同じ条件
+	if (EnemyBase::IsBreakAttack(data))
 	{
 		System::GetInstance().GetSoundManager().PlaySE("GuardParry");//割れる音//斬った音も一緒に鳴る
 		owner->m_guardInfo.GurardGauge = 0.0f;//一旦ここ(毎回リセットしたくなったらExitでする

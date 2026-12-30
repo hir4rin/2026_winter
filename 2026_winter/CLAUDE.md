@@ -3894,7 +3894,7 @@
 - 確認: Debug・Release(x64)のビルド。計算だけを取り出して前と比べ、等速では同じ動き・0倍では止まる・0.5/0.2/0.1倍では1フレームの動きが小さくなることを見た。**ゲームの画面での確認はまだ**。`../tools/SwordCharm/charmshot.exe` は前の計算のまま(等速なら同じ)。
 
 ### 2026-12-29 中ボス用のモデル ButcherDemon.mv1 を作った
-- 元は Unity Asset Store の「3D Butcher Demon Character」(Garshasp・無料)。`data/Enemy/ButcherDemon/ButcherDemon.mv1`(高さ約257・約16000ポリゴン・フレーム70・アニメ93)、テクスチャは `Texture/ButcherDemon_BaseColor.png`(2048)。**まだゲームのコードからは使っていない**(敵のクラス・CSV・武器は無し)。
+- 元は Unity Asset Store の「3D Butcher Demon Character」(Garshasp・無料)。`data/Enemy/ButcherDemon/ButcherDemon.mv1`(高さ約257・約16000ポリゴン・フレーム70・アニメ93)、テクスチャは `Texture/ButcherDemon_BaseColor.png`(2048)。ゲームの敵のクラスは 12/30 の「中ボスをゲームに入れた」。
 - アニメは海賊のボスと同じ60個(`BossAnim.controller`)＋ `Enemy_Launch`・`Jump_Combat_Loop_0`。アニメ名も海賊と同じなので `BossEnemyPirateAnim.csv` がそのまま使える(Launch / AirFall の key だけ足す)。
 - Kingmech のアニメも31個足した(63番目から。名前は Kingmech の mv1 と同じ): `Attack1`〜`5`・`Roar`・`Run`・`Walk_F / B`・`Turn90L / R`・`Turn180`・`KnockStart / Loop / End / Death`・`GetHit_*` 8個・`Death1 / 2`・`JumpStart / Loop / End`・`Idle2 / 3`。素手の攻撃なので武器なしでも合う。外した9個: 銃を撃つ5個、床に埋まる起動ポーズ2個、下半身ごと横を向く `Walk_L / R`(横歩きは海賊の Strafe を使う)。
 - 骨は Rigify の形: 腰 `DEF-spine`(5)、頭 `DEF-spine.006`(57)、右手 `DEF-hand.R`(39)、左腕 `DEF-upper_arm.L`(14)。
@@ -3908,3 +3908,92 @@
 ### 2026-12-30 PV を作り直した(`Videos\プロモーション\忍_PV_v2.mp4`)
 - ゲーム本体は変えていない。コピーに自動操作を入れて撮った(作り方は `tools/PromoMovie/README.md`)。
 - 分かったこと: 列車のエンディング(トンネルを抜けて街が見える所)は、操作を止めた瞬間の向きのまま立つので、横を向いていることがある。`TunnelEnding` で進む向きに `SetFacing` すれば前を向く(**ゲームは未修正**)。
+
+### 2026-12-30 中ボスをゲームに入れた(`BossEnemyButcher`)
+- **試し方**: トレーニング → 敵の種類「中ボス」・敵の動き「通常」。ステージにはまだ置いていない(置くときの type は `BossEnemyButcher`)。名前「石槌の鬼」は仮。
+- 新しいステートは足していない。`Character/Enemy/ButcherDemon/BossEnemyButcher` と、ハンマー `Part/ButcherHammer`(右手の行列をそのまま入れるだけ)。
+- 動き: 遠い=`EnemyChase` で歩く / 280以内=横なぎか踏みつけ / 400〜1000=回転からの叩きつけで跳ぶ / 正面から120度より後ろ・220以内=踏みつけ / 3回攻撃したら次は大技。回り込み(Caution)・後ずさり(Back)・ガードはしない。
+- 技は4つとも `EnemyAttackPre`→`EnemyAttack`→`EnemyAttackEnd`。違いは `data/Enemy/CSV/ButcherDemon/BossEnemyButcherAttack.csv` の行だけ。跳ぶ距離・大技の回数は `BossEnemyButcher.cpp` の定数(CSV の attackRange を長くすると Chase が遠くで止まるため)。
+- 攻撃判定は今までの敵と同じ見えない球1つ(`AttackCol`)。ハンマーには付いていかないので、頭が来る位置に CSV で合わせた。`AdjustAttackTarget` で、踏み込み先を判定の中心がプレイヤーに重なる所まで手前にしている(真上まで進むとハンマーが通り過ぎる)。
+- 被弾: 溜め〜後隙は怯まない、それ以外は怯む(吹き飛ばない)。殴られ続けてもクールタイムが明けたら攻撃を返す。HP2000(仮)、0になったら普通に倒れる。大きさは1.4倍(約360)。
+- アニメの CSV は、立ち・歩き・被弾・ダウン・死亡を Kingmech のものにした(海賊のものはハンマーが床に埋まる)。
+- F8 で攻撃 CSV と EnemyStatus、I でアニメ CSV を読み直せる。
+- 確認: Debug・Release(x64)のビルド。ゲームのコピーを自動操作で動かし、4技が当たる瞬間・大技の順番・怯み・反撃・死亡・HPバー・メニューの表示を見た。**手で遊んだ手応えの調整と、音・回避できるかの確認はまだ**。
+- まだ: HP0の確殺、登場演出、工業区画への配置。
+
+### 2026-12-30 中ボスの大技にスーパーアーマーを付けた
+- **決定**: 体が黒く染まる＋白いふち(元の質感を少し残す)・付くのは大技(index 0)だけ・崩せる条件はガードブレイクと同じ・崩した報酬はダウンだけ。
+- **見た目**(ユーザーOK): `LitModelPS.hlsl` の `ArmorBuffer`(b9)。高さで足元から頭へ染める(10F)、終わると頭から引く(15F)。ハンマーも一緒。値は `EnemyBase.cpp` の `kArmor〜`(ふちの細さ `kArmorRimPower`・残す質感 `kArmorTexture`)。`EnemyManager` が `UpdateArmorLook`・`BeginArmorLook/EndArmorLook` を呼ぶ。ほかの敵にも付けるときは `IsArmor()` を上書きする。
+- **アーマーの間**: 溜めの始まり〜叩きつけの判定の終わり(`BossEnemyButcher::IsArmor`)。ダメージは入るが止まらない。
+- **崩す**: `EnemyBase::IsBreakAttack`(溜め攻撃・スキル強の打ち上げ・スキル弱の各段の最後の一撃。`EnemyGuard` のガードブレイクもこれを使う) → `StartArmorBreakEffect`(白い閃光と黒い破片。音はガードブレイクと同じ) → `EnemyKnockDown`(第2引数 true でアニメを流す)。ダウンは `knockDownTime`=120F＋起き上がり(全部で約210F)、その間は殴ってもダメージだけ。
+- **ほかの3技**: 溜めと後隙は殴れば怯む、振っている間は怯まない。溜めを2回止められたら(`kInterruptMax`)次は大技(ハメ防止)。攻撃の回数は後隙の前(`NextAfterAttack`)で数えるようにした(後隙で怯むと数えられないため)。
+- 自動操作で確認: 溜め攻撃・スキル強・スキル弱の1段目の最後の一撃で崩れる(スキル弱の途中の当たりでは止まらない)、弱では止まらない、溜め中に2回止めると大技。まだ: 手で遊んだ手応え、必殺技で崩れるか(今は崩れない)、雑魚のアーマー。
+- (追記)**割れるエフェクト**: `data/Effect/GuardBreak/ArmorBreakFlash.efk`(白い閃光)・`ArmorBreakShards.efk`(黒い面＋白いふちの破片80枚＋小さい黒い破片30枚)。ガードブレイクの2つを `tools/EfkXml` で書き換えた物で、`.efkefc` も同じフォルダ。破片の画像 `Texture/AB_Shard.png` は `../EffectTools/ArmorBreak/gen_shard.ps1` で作る。破片は体に隠れないよう Zオフセット130。再生は `EnemyBase::PlayBreakEffect`(ガードブレイクと共通)、大きさは `kArmorBreakEffectScale`(26)。ガードブレイクの紫は変えていない。
+
+### 2026-12-30 中ボスに音とエフェクトを付けた
+- 全部今ある素材(Kingmech のもの)を使った。`BossEnemyButcher::UpdateMotionEffect`(アニメの更新の後)で、ステートとアニメのフレームに合わせて出す。値は .cpp 先頭。
+
+| 場面 | 音 | エフェクト・揺れ |
+|---|---|---|
+| 大技の溜め始め | BossRoar(割れたら10Fで消す) | 黒く染まる(前から) |
+| 大技 | BossSwing → BossPunch | GroundPunch(16)＋土煙(7)＋大きい揺れ |
+| 回転からの叩きつけ | BossSwing → BossPunch | GroundPunch(10)＋小さい揺れ |
+| 横なぎ | BossSwing | SweepWind(14) |
+| 踏みつけ | BossStomp | 土煙(9)＋小さい揺れ |
+| 歩き | BossStep(6・31F) | なし |
+| ダウン・死亡 | BossStomp(11F・12F) | 土煙(10)＋小さい揺れ |
+
+- 当たる瞬間は攻撃CSVの `seFrame`(CSVの音と同じ)。振る音はその8F前(`kSwingLeadFrame`)。叩きつけの場所は当たり判定の真ん中の床。
+- 大技の土煙は大きいと後隙のボスが隠れるので小さくしてある。
+- 自動操作で確認: 音が鳴るフレーム、エフェクトの場所、風の向き。まだ: 実際に聞いた音(音量・合っているか)、手で遊んだときの揺れの強さ。
+
+### 2026-12-31 チャプター0のフェーズ1〜3の敵を変えた
+- `Enemies004.csv`: フェーズ1 = 剣1(3→1)、2 = 剣3(銃1＋剣1→剣3)、3 = 銃2(剣2→銃2。銃兵はここで初登場)。4〜6はそのまま。グループ・性格(1・2 = NoGuard、3 = EasyBreak)もそのままなので `PhaseStage004.csv` は変えていない。
+- 考え方(ユーザー): 新しい敵を初めて出すときは数を絞る。ほかのチャプターもこれから見直す。
+- 扉は2か所のまま: 3両目の入口はフェーズ3、5両目の入口はフェーズ5で開く。
+- Unity の `TrainStageScene.unity` も同じ配置にした(Unity を閉じた状態でシーンのファイルを直接書き換えた)。
+- 確認: ゲームのコピーでフェーズ1〜3を出して、種類・数・位置・性格と、物に埋まっていないことを見た。まだ: 通して遊ぶ(フェーズ2の3体の強さ、フェーズ3の銃兵で部位破壊を覚えられるか)。
+
+### 2026-12-31 チャプター1のフェーズ6を剣2＋バズーカ1にした
+- `Enemies006.csv` のフェーズ6(中庭): 剣3(Idle) → 剣2(Patrol)＋バズーカ1(Watch、奥の真ん中)。バズーカ兵はここで初登場。ほかのフェーズはそのまま。
+- 巡回: 南側 (-2050, z4050↔4700)、西側 (-2350, z4800↔4350)。どちらも端で60F待つ。
+- **同じグループに Idle(最初から発見済み)の敵がいると、`UpdateGroupAlert` で全員すぐ気づく**ので、バズーカ兵も Watch にした。巡回・見張りの敵と Idle の敵は同じグループに混ぜないこと。
+- Unity は `GameDataSync.Apply` で `TutorialStageScene` に読み込み直した(Check で全部「同じ」)。`TutorialStageTool.BuildCourtyard` の中は前の配置のまま(作り直さない)。
+- 確認(ゲームのコピー): 剣2体が往復し、x=-1450 のプレイヤーには気づかない。x=-1750 に立つと1体が見つけて3体とも戦い出し、バズーカも撃つ。まだ: 通して遊ぶ。
+- **見つけた問題**: x=-1750 でロケットに当たると、街の溝(中庭の東の端 x=-1050 の先)まで飛ばされて落ちる。敵は端で止まって追ってこない。登り直しになる。→ 下の壁で直した。
+- **見えない壁**: `Gates/Stage006.csv` に `CourtyardEdge_Wall`(モデルなし、x=-1050〜-950、z3750〜5350、高さ10m、closePhase 6・openPhase 7)を足した。フェーズ6の間だけ中庭と溝の境目をふさぐ。扉と同じなのでカメラも当たって寄る(ユーザーの了承済み)。ロケットは通る。コードの変更なし。
+  - **Unity の `GateAssetTool.ExportTutorialGates` で書き出し直すと消える**(手で足した行)。
+  - 確認(ゲームのコピー): x=-1750 でロケットに当たっても x=-1091 で止まり、中庭に残る。フェーズ7では壁が無く通れる。
+  - **気になる点**: 壁に背中がつく(x=-1091)と、カメラが寄りきってプレイヤーが画面から消える(一人称のようになる)。1.5m離れると普通に映る。直すなら、この壁だけカメラ用の箱(`Gate::m_camHandle`)を作らない設定を足す。未決定。
+- **ロケットの着弾点の高さをバズーカ兵の足元にした**(`EnemyBazooka::OnAttackFire`。x・z は撃った瞬間のプレイヤー、y は `m_rb.GetPos().y`)。前はプレイヤーの y も使っていたので、ジャンプ中に撃たれると予告の円と着弾点が空中に出ていた。
+  - バズーカ兵とプレイヤーの床の高さが違う場所では、円が埋まるか浮く(真下の床を探すとコードが増えるので、ユーザーの判断でこの形)。配置は同じ高さの床にすること。
+  - 確認(ゲームのコピー): プレイヤーが高さ 2.5m の空中にいるときに撃たせて、円が地面に出て、地面で爆発した。Debug・Release(x64)ともビルドは通った。
+
+### 2026-12-31 チャプター2の広場に、上から降ってくるフェーズ2を足した
+- フェーズ1(剣2・銃1)を全滅させると、フェーズ2で剣2＋バズーカ1(グループ A2)が広場の真上から降ってくる。全滅で3になり、広場の出口の扉が開く。
+- **前の2以降は番号が1つずつ後ろにずれた**(ボスは 13 → 14)。`Enemies005.csv`・`PhaseStage005.csv`・`Checkpoints/Stage005.csv`・`Gates/Stage005.csv` を直した。これより前のログと `tools/CyberStage/ステージ1_設計.md` のフェーズ番号はずれる前のもの。
+- 新しい initialState `Drop`(`EnemyInitialState::Drop`): `CreateEnemy` で配置した場所の `kDropHeight`(1200、EnemyManager.cpp 先頭)上に出し、`EnemyBase::SetDropState()` で `EnemyAirFall` へ。着地したら戦い始める。配置の y は床の高さを書く。
+- Unity: `EnemySpawnInitialState` に `Drop`、`GateAssetTool` の CyberGates の番号も直した。`GameDataSync.Apply` で `CyberStage1Scene` に読み込み直し、Check で全部「同じ」。
+- 確認(ゲームのコピー): 3体が降りて着地 → 戦う → 全滅で3 → 出口が開いて縦穴に入れる。Debug・Release(x64)ともビルドは通った。まだ: 通して遊ぶ、降りている間に攻撃を当てたとき。
+- **着地の音**: `EnemyAirFall` の着地で `Land`(プレイヤーの着地と同じ音)を鳴らす。空中コンボの後の落下・段差から落ちたときも鳴る(ユーザーの了承済み)。ゲームのコピーの記録で、降ってきた3体と、浮いてから落ちた1体の着地で鳴らす処理が呼ばれるのを確認した。耳ではまだ聞いていない。
+- 着地のエフェクト・カメラは無い(土煙は付けないことにした)。着地してから動き出すまで約2秒(Idle)。
+
+### 2026-12-31 チャプター2のフェーズ8を中ボスに、フェーズ10を減らした
+- フェーズ8(工業区画): 剣4・銃2 → 中ボス `BossEnemyButcher` 1体(-2150,-100,28100、Idle、グループ D)。倒すと縦穴の扉が開く。
+- フェーズ10(閉じた部屋): 剣4 → 剣2(銃1・バズーカ1はそのまま)。部屋の外の通路の剣は谷と同じ F だったので `E2` に分けた(前は残して進むと谷の出口が開かなかった)。
+- Unity: `EnemySpawnType` に `BossEnemyButcher` を足し、`GameDataSync.Apply` で `CyberStage1Scene` に読み込み直した(Check で全部「同じ」)。ゲームのコードは変えていない。
+- 確認(ゲームのコピー): エリアに入ると中ボスが歩いて来て攻撃する。倒すと9へ。部屋の4体で11へ。通路の剣が残っていても谷の8体で13へ進む。
+- **見つけた問題(未対応)**: 中ボスとプレイヤーの間に車(工業区画の左の白いバン)があり、距離が400〜1000だと、車に向かって跳ぶ叩きつけと大技を繰り返して、回り込まない(当たらない)。プレイヤーが車の裏に立ち続けると安全地帯になる。`SelectAttackIndex` が間の壁を見ていないため。
+- 中ボスの登場演出・HP0の確殺はまだ。曲もステージの曲のまま。
+
+### 2026-12-31 Kingmech の目の光を死ぬまで出す
+- 目の光(`EyeGlow`)を `KingmechAppear` から `BossEnemyKingmech` に移した(`LightEyes / UpdateEyes / StopEyes / GetEyePos`。位置・大きさの値も `BossEnemyKingmech.cpp` 先頭)。12/15 の「195F で目を消す」は無くなった。
+- `ApplyPos` の最後で頭の骨に合わせて動かす。登場演出では今まで通り 40F で光り、演出が無いとき(ボス戦から再開・トレーニング)は最初から光る。
+- 消えるのはトドメで真っ二つになったとき・普通に倒れたとき(`m_isLifeZero`)・ボスが消えたとき。
+- 確認(ゲームのコピー): 登場演出 → 戦闘、ボス戦から再開で、目が光って頭についてくる。トドメは頭が下を向くので目は画面に映らない。Debug・Release(x64)ともビルドは通った。まだ: 手で遊ぶ確認。戦闘中は距離があるので光は小さく見える(大きくするなら `kEyeEffectScale` 30)。
+
+### 2026-12-31 列車のエンディングに声のクレジット(COEIROINK)を足した
+- プレイヤーの声は COEIROINK の「アンジーさん」、ウミは「つくよみちゃん」。`EndingUI::DrawCredit` の `kCredits` に `Voice (Player)` / `COEIROINK:アンジーさん` と `Voice (Umi)` / `COEIROINK:つくよみちゃん` を足して4枚にした(`TunnelEnding.cpp` の `kCreditNum` も 4)。そのぶんロゴが 516F(約8.6秒)遅く出る。
+- 規約(https://coeiroink.com/terms): クレジット必須で「COEIROINK:声の名前」。別のキャラに声を当てるときは、どのキャラが誰の声か分かるように書く。グロテスクな作品はゾーニング(注意書きなど)が必須。アンジーさんは法人の商用だけ「要相談」。つくよみちゃん公式のゲーム向けのクレジットの決まりはまだ読めていない(https://tyc.rei-yumesaki.net/about/terms/credit/ )。
+- `DrawCreditLine` を日本語(2バイトの文字)でも切れないように直した。日本語が入る行は `m_nameFontJp`(游明朝・`kNameFontSizeJp` 25)で描く(Times New Roman だと□になる)。
+- 確認: Debug・Release(x64)のビルドは通った。ゲームのコピーでクレジットだけを描いて撮り、X から文字に変わる途中と出そろった所を見た。**エンディングを通しての確認はまだ**(曲の長さとの合い方も)。

@@ -17,7 +17,7 @@ public:
 	//設定メニューの値(番号はメニューの選択肢の順)
 	struct Settings
 	{
-		int enemyType = 0;//刀 / 銃 / バズーカ / 混ぜる / ボス(Kingmech)
+		int enemyType = 0;//刀 / 銃 / バズーカ / 混ぜる / ボス(Kingmech) / 中ボス
 		int enemyCount = 0;//1 / 3 / 5
 		int enemyAi = 0;//立っているだけ / ガードし続ける / 攻撃してくる / ふつう
 		int enemyHp = 0;//ふつう / 無限
@@ -27,7 +27,7 @@ public:
 		int gauge = 1;//無限 / ふつう
 		bool operator==(const Settings&)const = default;
 	};
-	enum class EnemyTypeItem { Swordman, Gunner, Bazooka, Mix, Boss, Num };
+	enum class EnemyTypeItem { Swordman, Gunner, Bazooka, Mix, Boss, MidBoss, Num };
 	enum class EnemyCountItem { One, Three, Five, Num };
 
 	void Init(std::weak_ptr<EnemyManager> enemyManager, std::weak_ptr<Player> player, const Settings& settings);

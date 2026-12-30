@@ -68,7 +68,7 @@ namespace
 	constexpr float kPullBackFrame = 48.0f;//後ろへ引くフレーム数
 
 	//クレジット
-	constexpr int kCreditNum = 2;//EndingUIの kCredits の数と合わせる
+	constexpr int kCreditNum = 4;//EndingUIの kCredits の数と合わせる
 	constexpr int kCreditStartFrame = 60;//カメラが引いてから最初のクレジットまで
 	constexpr int kCreditLength = 216;//1枚が出ている長さ(EndingUIと同じにする)
 	constexpr int kCreditGap = 42;//次の1枚まで

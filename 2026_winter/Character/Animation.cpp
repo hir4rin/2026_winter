@@ -269,7 +269,7 @@ float Animation::GetAnimTotalFrame(const std::string& name)
 	return totalAnimCount;
 }
 
-float Animation::GetNowAnimFrame()
+float Animation::GetNowAnimFrame()const
 {
 	return m_currentAnimCount;
 }

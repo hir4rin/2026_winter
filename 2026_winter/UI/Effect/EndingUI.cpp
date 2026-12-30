@@ -14,6 +14,7 @@ namespace
 	const char* const kCreditFontName = "Times New Roman";
 	constexpr int kRoleFontSize = 26;
 	constexpr int kNameFontSize = 34;
+	constexpr int kNameFontSizeJp = 25;//游明朝は大きく出るので、英字の高さをそろえる
 	constexpr int kFontThick = 3;
 	constexpr int kFontSpace = 6;//字間
 	constexpr float kCreditX = 640.0f;
@@ -105,6 +106,7 @@ EndingUI::~EndingUI()
 {
 	DeleteFontToHandle(m_roleFont);
 	DeleteFontToHandle(m_nameFont);
+	DeleteFontToHandle(m_nameFontJp);
 	DeleteGraph(m_logoHandle);
 	DeleteGraph(m_redHandle);
 	DeleteGraph(m_steelHandle);
@@ -124,7 +126,9 @@ void EndingUI::Init()
 	m_roleFont = CreateFontToHandle(kCreditFontName, static_cast<int>(kRoleFontSize * scale), kFontThick, DX_FONTTYPE_ANTIALIASING_4X4);
 	m_nameFont = CreateFontToHandle(kCreditFontName, static_cast<int>(kNameFontSize * scale), kFontThick, DX_FONTTYPE_ANTIALIASING_4X4);
 	SetFontSpaceToHandle(static_cast<int>(kFontSpace * scale), m_roleFont);
+	m_nameFontJp = CreateFontToHandle(kUiFontName, static_cast<int>(kNameFontSizeJp * scale), kFontThick, DX_FONTTYPE_ANTIALIASING_4X4);
 	SetFontSpaceToHandle(static_cast<int>(kFontSpace * scale), m_nameFont);
+	SetFontSpaceToHandle(static_cast<int>(kFontSpace * scale), m_nameFontJp);
 
 	m_logoHandle = LoadGraph(kLogoPath);
 	m_redHandle = LoadGraph(kRedPath);
@@ -244,6 +248,9 @@ void EndingUI::DrawCredit(int index, int frame)
 	{
 		{ "Chapter 0", "YAMIJI NO TEKKAN" },
 		{ "Developed by", "TAIKI HIRAO" },
+		//COEIROINKの規約で「COEIROINK:声の名前」と書く
+		{ "Voice (Player)", "COEIROINK:アンジーさん" },
+		{ "Voice (Umi)", "COEIROINK:つくよみちゃん" },
 	};
 	constexpr int kCreditNum = static_cast<int>(sizeof(kCredits) / sizeof(kCredits[0]));
 	if (index >= kCreditNum || frame >= kCreditEndFrame)return;
@@ -252,7 +259,13 @@ void EndingUI::DrawCredit(int index, int frame)
 	const float roleY = Game::ScaleY(kRoleY);
 	const float nameY = Game::ScaleY(kNameY);
 	DrawCreditLine(kCredits[index][0], centerX, roleY, m_roleFont, frame, 0, index * 2);
-	DrawCreditLine(kCredits[index][1], centerX, nameY, m_nameFont, frame, kNameDelay, index * 2 + 1);
+	//Times New Roman には日本語の字が無い
+	int nameFont = m_nameFont;
+	if (HasJapanese(kCredits[index][1]))
+	{
+		nameFont = m_nameFontJp;
+	}
+	DrawCreditLine(kCredits[index][1], centerX, nameY, nameFont, frame, kNameDelay, index * 2 + 1);
 
 	//出始めと消え際に赤い四角
 	const float halfHeight = (nameY - roleY) + Game::ScaleY(20.0f);
@@ -264,6 +277,15 @@ void EndingUI::DrawCredit(int index, int frame)
 	}
 }
 
+bool EndingUI::HasJapanese(const char* text)
+{
+	for (const char* p = text; *p != '\0'; ++p)
+	{
+		if (IsDBCSLeadByte(static_cast<BYTE>(*p)))return true;
+	}
+	return false;
+}
+
 void EndingUI::DrawCreditLine(const char* text, float centerX, float y, int font, int frame, int delay, int seed)
 {
 	if (frame < kXAppearFrame + delay || frame >= kCreditHideFrame)return;
@@ -273,11 +295,19 @@ void EndingUI::DrawCreditLine(const char* text, float centerX, float y, int font
 	const float height = static_cast<float>(GetFontSizeToHandle(font));
 	const float startX = centerX - width * 0.5f;
 
-	for (int i = 0; i < length; ++i)
+	int glyphSize = 1;
+	for (int i = 0; i < length; i += glyphSize)
 	{
+		//日本語は2バイトで1文字
+		glyphSize = 1;
+		if (IsDBCSLeadByte(static_cast<BYTE>(text[i])) && i + 1 < length)
+		{
+			glyphSize = 2;
+		}
 		if (text[i] == ' ')continue;
 		const float x = startX + GetDrawStringWidthToHandle(text, i, font);
-		const char glyph[2] = { text[i], '\0' };
+		char glyph[3] = {};
+		memcpy(glyph, &text[i], glyphSize);
 		const float resolve = kResolveFrame + delay + i * kResolveStep + Random01(seed, i, 0) * kResolveRandom;
 		if (frame >= resolve)
 		{
@@ -285,7 +315,7 @@ void EndingUI::DrawCreditLine(const char* text, float centerX, float y, int font
 			continue;
 		}
 		//まだXのまま(少し大きく、ちらつく)
-		const float glyphWidth = static_cast<float>(GetDrawStringWidthToHandle(glyph, 1, font));
+		const float glyphWidth = static_cast<float>(GetDrawStringWidthToHandle(glyph, glyphSize, font));
 		const float xWidth = GetDrawStringWidthToHandle("X", 1, font) * kXScale;
 		const float xX = x + (glyphWidth - xWidth) * 0.5f;
 		const float xY = y - height * (kXScale - 1.0f) * 0.5f;

@@ -71,6 +71,14 @@ public:
 	/// </summary>
 	void ReloadBossEnemyKingmechAnimData();
 	/// <summary>
+	/// BossEnemyButcherAttack.csvを読み込み直す(デバッグ用)
+	/// </summary>
+	void ReloadBossEnemyButcherAttackRawData() { LoadBossEnemyButcherAttackRawData(); }
+	/// <summary>
+	/// BossEnemyButcherAnim.csvを読み込み直す(デバッグ用)
+	/// </summary>
+	void ReloadBossEnemyButcherAnimData();
+	/// <summary>
 	/// EnemyStatus.csv・EnemyPersonality.csvを読み込み直す(デバッグ用)
 	/// </summary>
 	void ReloadEnemyStatusRawData() { LoadEnemyStatusRawData(); LoadEnemyPersonalityRawData(); }
@@ -88,6 +96,8 @@ public:
 	const std::vector<std::vector<std::string>>& GetBossEnemyPirateR1AttackRawData() const { return m_bossEnemyPirateR1AttackRawData; }//ボス(海賊・第二ラウンド)の攻撃の生データ
 	const AnimData& GetBossEnemyKingmechAnimData() const { return m_bossEnemyKingmechAnimData; }
 	const std::vector<std::vector<std::string>>& GetBossEnemyKingmechAttackRawData() const { return m_bossEnemyKingmechAttackRawData; }//ボス(Kingmech)の攻撃の生データ
+	const AnimData& GetBossEnemyButcherAnimData() const { return m_bossEnemyButcherAnimData; }
+	const std::vector<std::vector<std::string>>& GetBossEnemyButcherAttackRawData() const { return m_bossEnemyButcherAttackRawData; }//中ボス(ButcherDemon)の攻撃の生データ
 	const AnimData& GetBossArmAnimData() const { return m_bossArmAnimData; }//ボスの背中の腕のアニメデータ
 	const std::vector<std::vector<std::string>>& GetEnemyStatusRawData() const { return m_enemyStatusRawData; }//敵のステータスの生データ(1行=1種類)//解釈はEnemyBase::InitializeStatus
 	const std::vector<std::vector<std::string>>& GetEnemyPersonalityRawData() const { return m_enemyPersonalityRawData; }//敵の性格の生データ//解釈はEnemyBase::ApplyPersonality
@@ -161,6 +171,7 @@ private:
 	void LoadBossEnemyPirateAttackRawData(); //ボス(海賊)の攻撃の生データを読み込む関数
 	void LoadBossEnemyPirateR1AttackRawData(); //ボス(海賊・第二ラウンド)の攻撃の生データを読み込む関数
 	void LoadBossEnemyKingmechAttackRawData(); //ボス(Kingmech)の攻撃の生データを読み込む関数
+	void LoadBossEnemyButcherAttackRawData(); //中ボス(ButcherDemon)の攻撃の生データを読み込む関数
 	void LoadRawCsv(const std::string& filePath, std::vector<std::vector<std::string>>& rawData);//#の行を飛ばして1行ずつ分割する
 	void LoadEnemyStatusRawData(); //敵のステータスの生データを読み込む関数
 	void LoadEnemyPersonalityRawData(); //敵の性格の生データを読み込む関数
@@ -206,6 +217,8 @@ private:
 	std::vector<std::vector<std::string>> m_bossEnemyPirateR1AttackRawData;//ボス(海賊・第二ラウンド)の攻撃の生データ
 	AnimData m_bossEnemyKingmechAnimData;//ボス(Kingmech)のアニメデータ
 	std::vector<std::vector<std::string>> m_bossEnemyKingmechAttackRawData;//ボス(Kingmech)の攻撃の生データ
+	AnimData m_bossEnemyButcherAnimData;//中ボス(ButcherDemon)のアニメデータ
+	std::vector<std::vector<std::string>> m_bossEnemyButcherAttackRawData;//中ボス(ButcherDemon)の攻撃の生データ
 	AnimData m_bossArmAnimData;//ボスの背中の腕のアニメデータ
 	std::vector<std::vector<std::string>> m_enemyStatusRawData;//敵のステータスの生データ
 	std::vector<std::vector<std::string>> m_enemyPersonalityRawData;//敵の性格の生データ

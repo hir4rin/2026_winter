@@ -7,6 +7,7 @@
 #include "Character/Enemy/BossPirate/BossEnemyPirateR1.h"
 #include "Character/Enemy/BossPirate/BossEnemyPirateR0.h"
 #include "Character/Enemy/Kingmech/BossEnemyKingmech.h"
+#include "Character/Enemy/ButcherDemon/BossEnemyButcher.h"
 #include "Character/Player/Player.h"
 #include "Main/Input.h"
 #include "Main/System.h"
@@ -16,6 +17,11 @@
 #include <algorithm>
 #include <unordered_set>
 #include <string>
+
+namespace
+{
+	constexpr float kDropHeight = 1200.0f;//降ってくる敵を出す高さ
+}
 
 EnemyManager::EnemyManager()
 {
@@ -65,6 +71,7 @@ void EnemyManager::Update()
 		enemy->SetDebugIdle(m_isDebugIdle);
 		enemy->Update();
 		enemy->UpdateGuardRim();
+		enemy->UpdateArmorLook();
 	}
 	//グループの敵がプレイヤーを見つけたら、同じグループの敵も気づく
 	UpdateGroupAlert();
@@ -131,7 +138,9 @@ void EnemyManager::Draw()
 	{
 		//ガード中はふちを光らせる(武器・部位も一緒に光る)
 		enemy->BeginGuardRim();
+		enemy->BeginArmorLook();//アーマー中は武器も一緒に黒く染める
 		enemy->Draw();
+		enemy->EndArmorLook();
 		enemy->EndGuardRim();
 	}
 }
@@ -226,26 +235,36 @@ bool EnemyManager::IsPhaseEnemiesAllDead() const
 
 std::shared_ptr<EnemyBase> EnemyManager::CreateEnemy(const EnemySpawnData& data)
 {
+	//上から降ってくる敵は真上に出す
+	Vector3 pos = data.position;
+	if (data.initialState == EnemyInitialState::Drop)
+	{
+		pos.y += kDropHeight;
+	}
+
 	std::shared_ptr<EnemyBase> enemy;
 	switch (data.type)
 	{
 	case EnemyType::Swordman:
-		enemy = std::make_shared<EnemySwordman>(m_player, data.position);
+		enemy = std::make_shared<EnemySwordman>(m_player, pos);
 		break;
 	case EnemyType::Gunner:
-		enemy = std::make_shared<EnemyGunner>(m_player, data.position);
+		enemy = std::make_shared<EnemyGunner>(m_player, pos);
 		break;
 	case EnemyType::Bazooka:
-		enemy = std::make_shared<EnemyBazooka>(m_player, data.position);
+		enemy = std::make_shared<EnemyBazooka>(m_player, pos);
 		break;
 	case EnemyType::BossEnemyPirateR1:
-		enemy = std::make_shared<BossEnemyPirateR1>(m_player, data.position);
+		enemy = std::make_shared<BossEnemyPirateR1>(m_player, pos);
 		break;
 	case EnemyType::BossEnemyPirateR0:
-		enemy = std::make_shared<BossEnemyPirateR0>(m_player, data.position);
+		enemy = std::make_shared<BossEnemyPirateR0>(m_player, pos);
 		break;
 	case EnemyType::BossEnemyKingmech:
-		enemy = std::make_shared<BossEnemyKingmech>(m_player, data.position);
+		enemy = std::make_shared<BossEnemyKingmech>(m_player, pos);
+		break;
+	case EnemyType::BossEnemyButcher:
+		enemy = std::make_shared<BossEnemyButcher>(m_player, pos);
 		break;
 	default:
 		return nullptr;
@@ -270,6 +289,9 @@ std::shared_ptr<EnemyBase> EnemyManager::CreateEnemy(const EnemySpawnData& data)
 		enemy->SetWatchPoint();
 		enemy->SetIsPlayerFound(false);
 		enemy->SetPatrolState();
+		break;
+	case EnemyInitialState::Drop:
+		enemy->SetDropState();//着地したら戦い始める
 		break;
 	}
 	return enemy;
