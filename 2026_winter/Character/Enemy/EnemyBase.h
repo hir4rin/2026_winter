@@ -521,10 +521,10 @@ private:
 	void DrawDebugWindowControl();//AIを止める・ステートを変える
 	void DrawDebugWindowAttack();//攻撃を選んで出す・攻撃のデータを変える
 	void DrawDebugWindowStatusEdit();//ステータスを変える
-	void DebugExecuteAttack(int index);//indexの攻撃を出す
 	void UpdateDebugLoopAttack();//Idleに戻ったら選んだ攻撃をもう一度出す
 
 protected:
+	virtual void DebugExecuteAttack(int index);//indexの攻撃を出す//専用のステートの技があるボスは上書きする
 	std::shared_ptr<EnemyStateBase> m_currentState;
 	std::shared_ptr<EnemyStateBase> m_prevState;
 

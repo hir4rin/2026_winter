@@ -17,6 +17,8 @@
 #include "imgui.h"
 #include "Character/Enemy/Kingmech/State/BossPartThrow.h"
 #include "Character/Enemy/Kingmech/State/KingmechMissileTurn.h"
+#include "Character/Enemy/Kingmech/State/KingmechArmorAoe.h"
+#include "Camera/CameraManager.h"
 #include "Character/Enemy/Kingmech/State/KingmechGatlingSupply.h"
 #include "Character/Enemy/Kingmech/State/KingmechFinisher.h"
 #include "Character/Enemy/Kingmech/State/KingmechAppear.h"
@@ -46,12 +48,16 @@ namespace
 
 
 	constexpr int kSlashAttackIndex = 0;
+	constexpr int kArmorAoeAttackIndex = 1;//アーマー地面パンチ//KingmechArmorAoeで出す
+	constexpr int kMissileTurnIndex = 100;//ミサイルのターン//攻撃CSVには無い番号
 	constexpr int kLandAttackIndex = 3;
 	constexpr int kDashAttackIndex = 4;
 	constexpr int kFireAttackIndex = 6;
 
-	constexpr int kLargeAttackInterval = 10;//この回数攻撃したら全体攻撃
-	constexpr int kMissileTurnInterval = 6;//この回数攻撃したらミサイルのターン
+	constexpr int kLargeAttackInterval = 3;//この回数攻撃したら必ずアーマー地面パンチ
+	constexpr int kArmorAoeRate = 33;//それより前に出す確率(%)
+	constexpr float kArmorBreakCoolTime = 120.0f;//割られた後は攻撃しない//ガトリングを奪うまで邪魔しない
+	constexpr float kMissileTurnHpRate = 0.5f;//HPがこの割合以下になったらミサイルのターン
 	constexpr int kGatlingSupplyInterval = 2;//ガトリングを失ってからこの回数攻撃したら補給
 	constexpr float kBackDot = -0.5f;//正面との内積がこれより小さければ背後(120度より後ろ)
 	constexpr float kRushMinDistance = 600.0f;//この距離より遠ければ突進
@@ -226,13 +232,9 @@ void BossEnemyKingmech::Update()
 				return;
 			}
 
-			const int attackIndex = SelectAttackIndex();
-			//攻撃できて攻撃権が取れたら予備動作へ
-			auto tokenMgr = System::GetInstance().GetBattleMgr()->GetAttackTokenMgr().lock();
-			if (attackIndex >= 0 && tokenMgr && tokenMgr->Request(*this))
+			if (auto attack = CreateNextAttack())
 			{
-				m_currentAttackIndex = attackIndex;
-				ChangeState(std::make_shared<EnemyAttackPre>(GetWeakPtr()));
+				ChangeState(attack);
 				return;
 			}
 		}
@@ -331,6 +333,65 @@ void BossEnemyKingmech::UpdateAttackEffect()
 	default:
 		break;
 	}
+}
+
+bool BossEnemyKingmech::IsArmor()const
+{
+	auto armorAoe = std::dynamic_pointer_cast<KingmechArmorAoe>(m_currentState);
+	if (!armorAoe)return false;
+	return armorAoe->IsArmor();
+}
+
+const EnemyAttackNode& BossEnemyKingmech::GetArmorAoeNode()const
+{
+	return GetAttackNode(kArmorAoeAttackIndex);
+}
+
+void BossEnemyKingmech::StartArmorAoe()
+{
+	m_attackCountSinceLarge = 0;
+	m_currentAttackIndex = kArmorAoeAttackIndex;
+	ChangeState(std::make_shared<KingmechArmorAoe>(GetWeakPtr()));
+}
+
+void BossEnemyKingmech::DebugExecuteAttack(int index)
+{
+	//アーマー地面パンチだけ専用のステート
+	if (index == kArmorAoeAttackIndex)
+	{
+		if (m_isLifeZero || m_isExecuted)return;
+		StartArmorAoe();
+		return;
+	}
+	EnemyBase::DebugExecuteAttack(index);
+}
+
+bool BossEnemyKingmech::CanArmorAoe()
+{
+
+	bool ans = false;
+
+	//出した直後は出さない
+	if (m_attackCountSinceLarge <= 0)return false;
+	//1,2回目は確率で、3回目は必ず
+	if (m_attackCountSinceLarge < kLargeAttackInterval && !Utility::IsHitRate(kArmorAoeRate))return false;
+	//割った報酬のガトリングが無い間は出さない
+	if (m_gatling->GetPhase() != KingmechGatling::Phase::Attached)return false;
+	//届く距離だけ
+	Vector3 toPlayer = TargetPlayerPos() - m_rb.m_pos;
+	toPlayer.y = 0.0f;
+
+	ans = toPlayer.Magnitude() <= GetArmorAoeNode().colRadius;
+	return ans;
+}
+
+void BossEnemyKingmech::ShakeCamera(float power, float time)
+{
+	auto player = m_player.lock();
+	if (!player)return;
+	auto camera = player->GetCameraManager().lock();
+	if (!camera)return;
+	camera->StartCameraShake(power, time);
 }
 
 float BossEnemyKingmech::GetModelFacingRotY()const
@@ -546,8 +607,12 @@ void BossEnemyKingmech::DrawDebugWindowExtra()
 	if (!canChange)ImGui::BeginDisabled();
 	if (ImGui::Button("Missile Turn"))
 	{
-		m_attackCountSinceMissile = 0;
 		ChangeState(std::make_shared<KingmechMissileTurn>(GetWeakPtr()));
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Armor AoE"))
+	{
+		StartArmorAoe();
 	}
 	ImGui::SameLine();
 	if (ImGui::Button("Gatling Supply"))
@@ -568,7 +633,32 @@ void BossEnemyKingmech::DrawDebugWindowExtra()
 		m_hp = 1;
 	}
 	if (!canChange)ImGui::EndDisabled();
-	ImGui::Text("Missile %d / %d  Supply %d / %d", m_attackCountSinceMissile, kMissileTurnInterval, m_attackCountSinceCut, kGatlingSupplyInterval);
+	const char* missileText = "Wait";
+	if (m_isMissileTurnDone)
+	{
+		missileText = "Done";
+	}
+	const float hpRate = static_cast<float>(m_hp) / static_cast<float>(m_status.hp);
+	ImGui::Text("Missile %s  HP %.0f%% / %.0f%%", missileText, hpRate * 100.0f, kMissileTurnHpRate * 100.0f);
+	ImGui::Text("Supply %d / %d", m_attackCountSinceCut, kGatlingSupplyInterval);
+	//アーマー地面パンチの条件//全部OKなら次のIdleの後に出る
+	Vector3 toPlayer = TargetPlayerPos() - m_rb.m_pos;
+	toPlayer.y = 0.0f;
+	const char* gatlingText = "NG";
+	if (m_gatling->GetPhase() == KingmechGatling::Phase::Attached)
+	{
+		gatlingText = "OK";
+	}
+	ImGui::Text("Armor AoE %d / %d  Gatling %s  Dist %.0f / %.0f", m_attackCountSinceLarge, kLargeAttackInterval,
+		gatlingText, toPlayer.Magnitude(), GetArmorAoeNode().colRadius);
+	if (IsArmor())
+	{
+		ImGui::Text("Armor ON");
+	}
+	else
+	{
+		ImGui::Text("Armor OFF");
+	}
 }
 
 
@@ -587,27 +677,31 @@ int BossEnemyKingmech::SelectAttackIndex()
 	const float distance = toPlayer.Magnitude();
 
 	//上から順に条件を見て、当てはまったらその攻撃
-	//何回か攻撃したら全体攻撃//ガトリングが無い間は出さない
-	//if (m_gatling->GetPhase() == KingmechGatling::Phase::Attached &&
-	//	m_attackCountSinceLarge >= kLargeAttackInterval &&
-	//	distance <= GetAttackNode(kLargeRangedAttackIndex).attackRange)
-	//{
-	//	return kLargeRangedAttackIndex;
-	//}
+	//HPが半分を切ったらミサイルのターン//1回だけ
+	const float hpRate = static_cast<float>(m_hp) / static_cast<float>(m_status.hp);
+	if (!m_isMissileTurnDone && hpRate <= kMissileTurnHpRate)
+	{
+		return kMissileTurnIndex;
+	}
+	//何回か攻撃したらアーマー地面パンチ
+	if (CanArmorAoe())
+	{
+		return kArmorAoeAttackIndex;
+	}
 	//背後にいたら薙ぎ払い
-	/*Vector3 front = m_targetVec;
+	Vector3 front = m_targetVec;
 	front.y = 0.0f;
 	if (distance > 0.0f && front.Magnitude() > 0.0f &&
-		distance <= GetAttackNode(kSweepAttackIndex).attackRange &&
+		distance <= GetAttackNode(kSlashAttackIndex).attackRange &&
 		front.Normalize().Dot(toPlayer.Normalize()) < kBackDot)
 	{
-		return kSweepAttackIndex;
-	}*/
+		return kSlashAttackIndex;
+	}
 	//遠かったら突進
-	//if (distance >= kRushMinDistance && distance <= kRushMaxDistance)
-	//{
-	//	return kRushAttackIndex;
-	//}
+	if (distance >= kRushMinDistance && distance <= kRushMaxDistance)
+	{
+		return kDashAttackIndex;
+	}
 
 	//どれにも当てはまらなければ、横斬りかコンボを半分ずつ(距離に入っているものだけ)
 	std::vector<int> candidates;
@@ -625,6 +719,31 @@ int BossEnemyKingmech::SelectAttackIndex()
 	return candidates[pick];
 }
 
+std::shared_ptr<EnemyStateBase> BossEnemyKingmech::CreateNextAttack()
+{
+	const int attackIndex = SelectAttackIndex();
+	if (attackIndex < 0)return nullptr;
+	//攻撃権が取れなければ攻撃しない
+	auto tokenMgr = System::GetInstance().GetBattleMgr()->GetAttackTokenMgr().lock();
+	if (!tokenMgr || !tokenMgr->Request(*this))return nullptr;
+
+	//回数は選ぶときではなく、出すと決まったここで戻す
+	if (attackIndex == kMissileTurnIndex)
+	{
+		m_isMissileTurnDone = true;
+		m_attackCountSinceLarge = 0;//ミサイルの直後に続けて出さない
+		return std::make_shared<KingmechMissileTurn>(GetWeakPtr());
+	}
+
+	m_currentAttackIndex = attackIndex;
+	if (attackIndex == kArmorAoeAttackIndex)
+	{
+		m_attackCountSinceLarge = 0;
+		return std::make_shared<KingmechArmorAoe>(GetWeakPtr());
+	}
+	return std::make_shared<EnemyAttackPre>(GetWeakPtr());
+}
+
 std::shared_ptr<EnemyStateBase> BossEnemyKingmech::NextAfterAttackEnd()
 {
 	//連撃が終わったら攻撃の回数を数える//全体攻撃なら0に戻す
@@ -637,12 +756,11 @@ std::shared_ptr<EnemyStateBase> BossEnemyKingmech::NextAfterAttackEnd()
 		}
 		else
 		{
-			++m_attackCountSinceLarge;
+			m_attackCountSinceLarge++;
 		}
-		++m_attackCountSinceMissile;
 		if (m_gatling->GetPhase() == KingmechGatling::Phase::Gone)
 		{
-			++m_attackCountSinceCut;
+			m_attackCountSinceCut++;
 		}
 	}
 
@@ -667,28 +785,16 @@ std::shared_ptr<EnemyStateBase> BossEnemyKingmech::NextAfterIdle()
 		m_attackCountSinceCut = 0;
 		return std::make_shared<KingmechGatlingSupply>(GetWeakPtr());
 	}
-	//何回か攻撃したらミサイルのターン
-	if (m_attackCountSinceMissile >= kMissileTurnInterval)
-	{
-		m_attackCountSinceMissile = 0;
-		return std::make_shared<KingmechMissileTurn>(GetWeakPtr());
-	}
 
 	//ボスはすぐ攻撃//出せる攻撃が無ければIdleのまま
-	//あとでSelectAttackIndexを変えないといけない
-	const int attackIndex = SelectAttackIndex();
-	auto tokenMgr = System::GetInstance().GetBattleMgr()->GetAttackTokenMgr().lock();
-	if (attackIndex >= 0 && tokenMgr && tokenMgr->Request(*this))
-	{
-		m_currentAttackIndex = attackIndex;
-		return std::make_shared<EnemyAttackPre>(GetWeakPtr());
-	}
+	if (auto attack = CreateNextAttack())return attack;
 	return std::make_shared<EnemyIdle>(GetWeakPtr());
 }
 
 std::shared_ptr<EnemyStateBase> BossEnemyKingmech::NextOnArrived()
 {
-	return EnemyBase::NextOnArrived();
+	if (auto attack = CreateNextAttack())return attack;
+	return std::make_shared<EnemyCaution>(GetWeakPtr());
 }
 
 std::shared_ptr<EnemyStateBase> BossEnemyKingmech::NextAfterCaution()
@@ -703,6 +809,9 @@ std::shared_ptr<EnemyStateBase> BossEnemyKingmech::NextAfterAttack()
 
 std::shared_ptr<EnemyStateBase> BossEnemyKingmech::NextAfterParry()
 {
+	//弾いた後はクールタイムに関係なく反撃する
+	m_attackCoolTime = 0.0f;
+	if (auto attack = CreateNextAttack())return attack;
 	return EnemyBase::NextAfterParry();
 }
 
@@ -720,6 +829,7 @@ bool BossEnemyKingmech::IsAttackFlowState(const std::shared_ptr<EnemyStateBase>&
 {
 	return EnemyBase::IsAttackFlowState(state) ||
 		std::dynamic_pointer_cast<KingmechMissileTurn>(state) ||
+		std::dynamic_pointer_cast<KingmechArmorAoe>(state) ||
 		std::dynamic_pointer_cast<KingmechGatlingSupply>(state);
 }
 
@@ -771,6 +881,14 @@ void BossEnemyKingmech::OnDamage(Collider& other, AttackData& data)
 		if (m_hp <= 0)
 		{
 			StartFinisher();
+			return;
+		}
+		//アーマーを割られたらガードブレイクと同じ//ガトリングを奪うチャンス
+		if (IsArmor() && IsBreakAttack(data))
+		{
+			StartArmorBreakEffect();
+			m_attackCoolTime = kArmorBreakCoolTime;
+			ChangeState(std::make_shared<EnemyGuardBreak>(GetWeakPtr()));
 		}
 		return;
 	}
@@ -786,7 +904,7 @@ void BossEnemyKingmech::OnDamage(Collider& other, AttackData& data)
 		//確定ヒット中は抽選しない
 		if (m_forceHitCount > 0)
 		{
-			--m_forceHitCount;
+			m_forceHitCount--;
 			isForceHit = true;
 		}
 		//ここから確率

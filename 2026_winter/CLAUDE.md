@@ -3997,3 +3997,30 @@
 - 規約(https://coeiroink.com/terms): クレジット必須で「COEIROINK:声の名前」。別のキャラに声を当てるときは、どのキャラが誰の声か分かるように書く。グロテスクな作品はゾーニング(注意書きなど)が必須。アンジーさんは法人の商用だけ「要相談」。つくよみちゃん公式のゲーム向けのクレジットの決まりはまだ読めていない(https://tyc.rei-yumesaki.net/about/terms/credit/ )。
 - `DrawCreditLine` を日本語(2バイトの文字)でも切れないように直した。日本語が入る行は `m_nameFontJp`(游明朝・`kNameFontSizeJp` 25)で描く(Times New Roman だと□になる)。
 - 確認: Debug・Release(x64)のビルドは通った。ゲームのコピーでクレジットだけを描いて撮り、X から文字に変わる途中と出そろった所を見た。**エンディングを通しての確認はまだ**(曲の長さとの合い方も)。
+
+### 2026-12-31 Kingmech の技選びに距離のルールを戻した
+- 11/05 からコメントアウトしていた `BossEnemyKingmech::SelectAttackIndex` の「背後にいたら薙ぎ払い」「遠かったら突進(600〜1500)」を戻した。番号が海賊ボスのままだったので `kSlashAttackIndex`(0)・`kDashAttackIndex`(4)に替えた。どちらでもなければ今まで通り4種からランダム。
+- 「何回か攻撃したら全体攻撃」と、近距離の候補の射程の if はコメントのまま(射程を見ると、追いかけないので300〜600で出せる技が無くなる)。
+- 攻撃CSVの0番(薙ぎ払い): `colRadius` 0→350、`colForwardOffset` 90→0(ボスのまわり全体に当てる。値は仮)。
+- 確認: Debug・Release(x64)のビルドは通った。**ゲームでの確認はまだ**(背後で薙ぎ払いが当たるか・避けられるか、600以上離れて突進が出るか、300〜600で棒立ちにならないか)。
+- 未決定: `kFireAttackIndex` は6(ミサイルの雨・Roar)。火炎放射は5番なので、付け間違いかもしれない。
+
+### 2026-12-31 Kingmech にアーマー地面パンチを足した(`KingmechArmorAoe`)
+- `Kingmech/State/KingmechArmorAoe.h/.cpp`(vcxproj/filters に登録)。`KingmechMissileTurn` と同じ形の専用ステート。Charge(拳を上げて止まる・90F)→ Slam(同じ Attack4 の続き)→ Recover(90F)。
+- **値は攻撃CSVの1番の行**(前は使っていなかった「範囲攻撃」)。溜め=`preTime`、止める姿勢=`preAnimEndFrame`(15)、範囲=`colRadius`(600)、攻撃力40、後隙=`attackEndTimeFrame`。F8 で読み直せる。
+- アーマー: `BossEnemyKingmech::IsArmor`(溜め始め〜判定の終わり)。見た目・割れる演出・割れる攻撃(`IsBreakAttack`)は中ボスと共通。割られたら `EnemyGuardBreak` へ移り、今まで通り Y でガトリングを奪える。割られた後120F(`kArmorBreakCoolTime`)は攻撃しない(無いと、奪う前の1発目の直後に次の技を始めた)。
+- 出す条件(`CanArmorAoe`、`NextAfterIdle` のミサイルのターンの後): 3回攻撃した(`kLargeAttackInterval`)・ガトリングが付いている・距離が `colRadius` 以内。そろわなければ回数はそのまま待つ。ミサイルのターンに入るときも回数を0に戻す。被弾から直接攻撃に移る所には入れていない(ミサイルのターンと同じ)。
+- 予告の円はミサイルの `MissileWarning` を大きくした物(中の円が叩きつける瞬間に外周へ届く速さにしている)。衝撃は `GroundPunch` の50倍。
+- ImGui(F2 → Enemy Debug): 「Armor AoE」ボタン、回数・ガトリング・距離の表示、Armor ON/OFF、State に段階。`DebugExecuteAttack` を virtual にして、一覧の1番の Execute・Loop・トレーニングの「攻撃してくる」でもこのステートが出る(Skip Pre は効かない)。
+- 自動操作で確認: 350で当たる・760で当たらない・弱攻撃では割れない・溜め攻撃で割れてガトリングを奪い投げ返すまで・3回で出る・6回目はミサイルのターンが先・ガトリング無しと900では出ない。Debug・Release(x64)のビルド。**まだ**: 手で遊んだ手応え(避けられるか・攻撃力)、音、スキルで割る、ステージ1の闘技場での見え方。
+- (追記)**大技の判定を `SelectAttackIndex` に移した**: クールタイムの確認の後、ミサイルのターン(`kMissileTurnIndex`=100。攻撃CSVには無い番号)→ アーマー地面パンチ(1)→ 背後 → 遠い → ランダム。`SelectAttackIndex` は番号を選ぶだけで、回数を0に戻す・ステートを作るのは `CreateNextAttack`(攻撃権を取ってから)。`EnemyChase` が毎フレーム確認のために呼ぶので、選ぶ所で回数を戻さないこと。
+  - `NextAfterIdle`・被弾中の反撃・`NextOnArrived` の3か所とも `CreateNextAttack` を使う。**殴って怯ませている間も大技が出る**ようになった。大技もクールタイムを待ち、攻撃権を取る。補給の判定は今まで通り別。
+  - 自動操作で確認: 待機から・怯みから・追跡から大技が出る、ガトリング無しと900では出ない。Debug・Release のビルド。
+- (追記)**ミサイルのターンは、HPが半分以下になったら1回だけ**にした(前は攻撃6回ごと)。`SelectAttackIndex` で `kMissileTurnHpRate`(0.5)と `m_isMissileTurnDone` を見る。フラグは `CreateNextAttack` で出すときに立てる。`m_attackCountSinceMissile` / `kMissileTurnInterval` は削除。上の「6回」の記述は古い。
+  - Enemy Debug の表示は `Missile Wait/Done  HP n% / 50%`。「Missile Turn」ボタンは何回でも出せて、フラグは変えない。Reset HP でもフラグは戻らない。
+  - 自動操作で確認: 1501では出ない・1500で出る・終わった後は出ない・殴って半分を切ると怯みから出る・満タンでは出ない(3回でアーマー地面パンチは出る)。ImGui の新しい表示は画面では見ていない。
+  - 攻撃CSVの6番「ミサイルの雨」は Roar の近接判定だけでミサイルは撃たない。ランダムの候補に残っている。
+- (追記)**弾いた後の反撃も `SelectAttackIndex` で選ぶ**(`BossEnemyKingmech::NextAfterParry`。クールタイムを0にして `CreateNextAttack`、攻撃権が取れないときだけ前の薙ぎ払い)。前は0番の薙ぎ払い固定で、弱攻撃を連打すると(ガード率30%)3回たまってもアーマー地面パンチが後回しになっていた(再現で約800F遅れ)。
+  - 弾いた後に突進・ミサイルのターン(HP半分以下)も出るようになった。連打の自動操作4本で、3回たまって弾いた5回とも次がアーマー地面パンチだった。
+- (追記)**アーマー地面パンチは、攻撃1・2回目は33%(`kArmorAoeRate`)、3回目からは必ず**(`CanArmorAoe`)。0回(出した直後)は出ない。ガトリング・距離の条件は同じ。1回目33%・2回目22%・3回目45%で、平均すると約2.1回ごと。
+  - `CanArmorAoe` は呼ぶたびに抽選するので、ImGui の表示などから毎フレーム呼ばないこと。10万回ずつ数えて 0%・32.9%・33.0%・100% を確認した。

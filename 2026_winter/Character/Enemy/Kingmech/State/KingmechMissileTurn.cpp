@@ -62,13 +62,13 @@ void KingmechMissileTurn::Update()
 		if (m_fireTimer <= 0.0f)
 		{
 			FireAtPlayer();
-			++m_shotCount;
+			m_shotCount++;
 			m_fireTimer = kFireInterval;
 			//1セット撃ち終わったら休憩//全部のセットが終わったら待つ
 			if (m_shotCount >= kShotNum)
 			{
 				m_shotCount = 0;
-				++m_setCount;
+				m_setCount++;
 				m_fireTimer = kSetRestTime;
 				if (m_setCount >= kSetNum)
 				{

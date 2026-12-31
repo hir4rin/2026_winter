@@ -373,7 +373,7 @@ std::shared_ptr<EnemyStateBase> BossEnemyPirateR1::NextAfterAttackEnd()
 		}
 		else
 		{
-			++m_attackCountSinceLarge;
+			m_attackCountSinceLarge++;
 		}
 	}
 	return EnemyBase::NextAfterAttackEnd();
@@ -425,7 +425,7 @@ void BossEnemyPirateR1::OnDamage(Collider& other, AttackData& data)
 		//確定ヒット中は抽選しない
 		if (m_forceHitCount > 0)
 		{
-			--m_forceHitCount;
+			m_forceHitCount--;
 			isForceHit = true;
 		}
 		//ここから確率
@@ -665,9 +665,9 @@ void BossEnemyPirateR1::SetUpBreakLeftArm()
 	//切り落とした腕のモデルを、本体の向きのまま左腕ボーンの付け根に置く
 	MATRIX partMat = MV1GetMatrix(m_modelHandle);
 	//パーツモデルの単位スケール差を補正する(回転・拡縮成分のみ)
-	for (int i = 0; i < 3; ++i)
+	for (int i = 0; i < 3; i++)
 	{
-		for (int j = 0; j < 3; ++j)
+		for (int j = 0; j < 3; j++)
 		{
 			partMat.m[i][j] *= m_status.leftArmModelScale;
 		}
@@ -689,9 +689,9 @@ void BossEnemyPirateR1::SetUpBreakHead()
 	//切り落とした頭のモデルを、本体の向きのまま頭ボーンの付け根に置く
 	MATRIX partMat = MV1GetMatrix(m_modelHandle);
 	//パーツモデルの単位スケール差を補正する(回転・拡縮成分のみ)
-	for (int i = 0; i < 3; ++i)
+	for (int i = 0; i < 3; i++)
 	{
-		for (int j = 0; j < 3; ++j)
+		for (int j = 0; j < 3; j++)
 		{
 			partMat.m[i][j] *= m_status.headModelScale;
 		}

@@ -387,7 +387,7 @@ std::shared_ptr<EnemyStateBase> BossEnemyButcher::NextAfterAttack()
 	}
 	else
 	{
-		++m_attackCountSinceLarge;
+		m_attackCountSinceLarge++;
 	}
 	return EnemyBase::NextAfterAttack();
 }
@@ -483,7 +483,7 @@ void BossEnemyButcher::OnDamage(Collider& other, AttackData& data)
 	//溜めを止められた回数を数える
 	if (std::dynamic_pointer_cast<EnemyAttackPre>(m_currentState))
 	{
-		++m_interruptCount;
+		m_interruptCount++;
 		m_attackCoolTime = kInterruptCoolTime;
 	}
 

@@ -189,7 +189,7 @@ void BossArm::DrawEditor()
 		if (m_debugAnimIndex >= animNum)m_debugAnimIndex = 0;
 		if (ImGui::BeginCombo("Anim", MV1GetAnimName(m_bossModelHandle, m_debugAnimIndex)))
 		{
-			for (int i = 0; i < animNum; ++i)
+			for (int i = 0; i < animNum; i++)
 			{
 				const bool isSelected = i == m_debugAnimIndex;
 				if (ImGui::Selectable(MV1GetAnimName(m_bossModelHandle, i), isSelected))m_debugAnimIndex = i;
@@ -272,7 +272,7 @@ MATRIX BossArm::CalcSpineMatrix() const
 
 	//ボスの体の向き(大きさを取り除いた回転)＋付け根の位置//ずらしはこの軸で行う
 	MATRIX body = MV1GetMatrix(m_bossModelHandle);
-	for (int i = 0; i < 3; ++i)
+	for (int i = 0; i < 3; i++)
 	{
 		VECTOR axis = VNorm(VGet(body.m[i][0], body.m[i][1], body.m[i][2]));
 		body.m[i][0] = axis.x;
@@ -320,7 +320,7 @@ MATRIX BossArm::LerpMatrix(const MATRIX& a, const MATRIX& b, float t) const
 {
 	MATRIX out = MGetIdent();
 	//軸ごとに向きと長さ(大きさ)を分けて補間する
-	for (int i = 0; i < 3; ++i)
+	for (int i = 0; i < 3; i++)
 	{
 		const VECTOR axisA = VGet(a.m[i][0], a.m[i][1], a.m[i][2]);
 		const VECTOR axisB = VGet(b.m[i][0], b.m[i][1], b.m[i][2]);
@@ -331,7 +331,7 @@ MATRIX BossArm::LerpMatrix(const MATRIX& a, const MATRIX& b, float t) const
 		out.m[i][2] = axis.z;
 	}
 	//位置
-	for (int i = 0; i < 3; ++i)
+	for (int i = 0; i < 3; i++)
 	{
 		out.m[3][i] = a.m[3][i] + (b.m[3][i] - a.m[3][i]) * t;
 	}

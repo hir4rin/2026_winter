@@ -255,6 +255,7 @@
     <ClCompile Include="Character\Enemy\Kingmech\State\BossPartThrow.cpp" />
     <ClCompile Include="Character\Enemy\Kingmech\State\KingmechAppear.cpp" />
     <ClCompile Include="Character\Enemy\Kingmech\State\KingmechGatlingSupply.cpp" />
+    <ClCompile Include="Character\Enemy\Kingmech\State\KingmechArmorAoe.cpp" />
     <ClCompile Include="Character\Enemy\Kingmech\State\KingmechMissileTurn.cpp" />
     <ClCompile Include="Character\Player\State\Attack\PlayerStateWeaponUse.cpp" />
     <ClCompile Include="Character\Player\StolenWeapon\StolenWeapon.cpp" />
@@ -509,6 +510,7 @@
     <ClInclude Include="Character\Enemy\Kingmech\State\BossPartThrow.h" />
     <ClInclude Include="Character\Enemy\Kingmech\State\KingmechAppear.h" />
     <ClInclude Include="Character\Enemy\Kingmech\State\KingmechGatlingSupply.h" />
+    <ClInclude Include="Character\Enemy\Kingmech\State\KingmechArmorAoe.h" />
     <ClInclude Include="Character\Enemy\Kingmech\State\KingmechMissileTurn.h" />
     <ClInclude Include="Character\Player\State\Attack\PlayerStateWeaponUse.h" />
     <ClInclude Include="Character\Player\StolenWeapon\StolenWeapon.h" />

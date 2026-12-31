@@ -23,7 +23,8 @@ public:
     bool HasDebugWindow()const override { return true; }//デバッグウィンドウを出す
     bool IsBoss()const override { return true; }
     const char* GetBossName()const override { return "キングメック"; }//仮の名前
-    void DrawDebugWindowExtra()override;//ミサイルのターンに行くボタン
+    void DrawDebugWindowExtra()override;//大技のボタンと出す条件
+    bool IsArmor()const override;//アーマー地面パンチの溜め〜叩きつけるまで
 
     void OnCollision(Collider& other)override;
     void OnDamage(Collider& other, AttackData& data)override;
@@ -52,6 +53,7 @@ public:
     bool HasMissile()const { return !m_missiles.empty(); }//飛んでいるミサイルがあるか
 protected:
     void ApplyPos()override;
+    void DebugExecuteAttack(int index)override;
     int SelectAttackIndex()override;//出す攻撃を選ぶ(無ければ-1)//ボス用の分岐
     bool IsAttackFlowState(const std::shared_ptr<EnemyStateBase>& state)const override;//ミサイルのターンも攻撃中
 
@@ -84,13 +86,18 @@ private:
     void UpdateEyes();//頭についていかせる
     void StopEyes();
     Vector3 GetEyePos(float side)const;//side=+1/-1で左右の目、0で真ん中
+    const EnemyAttackNode& GetArmorAoeNode()const;//攻撃CSVのアーマー地面パンチの行
+    std::shared_ptr<EnemyStateBase> CreateNextAttack();//選んだ攻撃のステートを作る//出せなければnullptr
+    bool CanArmorAoe();//アーマー地面パンチを出せるか
+    void StartArmorAoe();
+    void ShakeCamera(float power, float time);
     float GetModelFacingRotY()const;//モデルが向いている向き(Y軸回転)//エフェクトの+Zを前に合わせる
     std::shared_ptr<KingmechGatling> m_gatling;//右腕のガトリング
     std::weak_ptr<StolenWeapon> m_stolenGatling;//奪われたガトリング(持ち主はプレイヤー)
     std::vector<std::unique_ptr<KingmechMissile>> m_missiles;//飛んでいるミサイル
 
-    int m_attackCountSinceLarge = 0;//前の全体攻撃から何回攻撃したか
-    int m_attackCountSinceMissile = 0;//前のミサイルのターンから何回攻撃したか
+    int m_attackCountSinceLarge = 0;//前の大技(アーマー地面パンチ・ミサイル)から何回攻撃したか
+    bool m_isMissileTurnDone = false;//ミサイルのターンを出したか
     int m_attackCountSinceCut = 0;//ガトリングを失ってから何回攻撃したか
     Vector3 m_arenaCenter;//闘技場の中央//ミサイルのターンで移動する
     bool m_isFinisher = false;//トドメのムービー中
@@ -111,6 +118,7 @@ private:
 
     friend class BossPartThrow;
     friend class KingmechMissileTurn;
+    friend class KingmechArmorAoe;
     friend class KingmechGatlingSupply;
     friend class KingmechGatling;
     friend class KingmechFinisher;
