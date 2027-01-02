@@ -6,6 +6,8 @@
 #include "Collision/HitCol.h"
 #include "Character/Player/Player.h"
 #include "Character/Enemy/ButcherDemon/Part/ButcherHammer.h"
+#include "Character/Enemy/ButcherDemon/Part/ButcherMovieVictim.h"
+#include "Character/Enemy/ButcherDemon/State/ButcherAppear.h"
 #include "Render/ModelShaderManager.h"
 #include "Render/EffectManager.h"
 #include "Camera/CameraManager.h"
@@ -51,7 +53,7 @@ namespace
 	constexpr float kKnockDownFallFrame = 11.0f;//ダウンで体が床に着くフレーム
 	constexpr float kDieFallFrame = 12.0f;//死亡で体が床に着くフレーム
 	constexpr float kStepFrames[] = { 6.0f, 31.0f };//歩きで足が床に着くフレーム
-	constexpr int kRoarFadeFrame = 10;//アーマーが割れたら咆哮を消す長さ
+	constexpr int kVoiceFadeFrame = 10;//溜めの声を消す長さ
 }
 
 BossEnemyButcher::BossEnemyButcher(std::weak_ptr<Player> player, Vector3 startPos) :EnemyBase(player)
@@ -193,11 +195,7 @@ void BossEnemyButcher::UpdateMotionEffect()
 		m_isSwingPlayed = false;
 		m_isImpactPlayed = false;
 		m_prevStepFrame = m_anim.GetNowAnimFrame();//歩きの途中から始まることがある
-		//大技は溜め始めに吠える//アーマーが付いた合図
-		if (IsArmor() && std::dynamic_pointer_cast<EnemyAttackPre>(m_currentState))
-		{
-			System::GetInstance().GetSoundManager().PlaySE("BossRoar");
-		}
+		UpdateVoice();
 	}
 
 	if (std::dynamic_pointer_cast<EnemyAttack>(m_currentState))
@@ -234,6 +232,7 @@ void BossEnemyButcher::UpdateAttackEffect()
 	{
 		m_isSwingPlayed = true;
 		System::GetInstance().GetSoundManager().PlaySE("BossSwing");
+		StopAttackVoice();//当たる音に重ならないように
 	}
 
 	if (m_isImpactPlayed || frame < node.seFrame)return;
@@ -265,6 +264,57 @@ void BossEnemyButcher::UpdateAttackEffect()
 	default:
 		break;
 	}
+}
+
+void BossEnemyButcher::UpdateVoice()
+{
+	const bool isPre = std::dynamic_pointer_cast<EnemyAttackPre>(m_currentState) != nullptr;
+	const bool isChase = std::dynamic_pointer_cast<EnemyChase>(m_currentState) != nullptr;
+	auto& sound = System::GetInstance().GetSoundManager();
+
+	//溜めを止められた・アーマーを割られた
+	if (!std::dynamic_pointer_cast<EnemyAttack>(m_currentState))
+	{
+		StopAttackVoice();
+	}
+	if (std::dynamic_pointer_cast<EnemyDie>(m_currentState))
+	{
+		sound.PlaySE("VoiceButcherDie");
+		return;
+	}
+	if (!isPre && !isChase)return;
+
+	//戦いの始まりは1回だけ吠える//最初が攻撃でも溜めの声は重ねない
+	if (!m_isStartRoared)
+	{
+		m_isStartRoared = true;
+		sound.PlaySE("VoiceButcherRoar");
+		return;
+	}
+	if (!isPre)return;
+
+	//技の合図//大技はアーマーが付いた合図にもなる
+	if (m_currentAttackIndex == kLargeSlamAttackIndex)
+	{
+		PlayAttackVoice("VoiceButcherRoar");
+	}
+	else if (m_currentAttackIndex == kSpinSlamAttackIndex)
+	{
+		PlayAttackVoice("VoiceButcherGrowl");
+	}
+}
+
+void BossEnemyButcher::PlayAttackVoice(const std::string& name)
+{
+	m_attackVoice = name;
+	System::GetInstance().GetSoundManager().PlaySE(name);
+}
+
+void BossEnemyButcher::StopAttackVoice()
+{
+	if (m_attackVoice.empty())return;
+	System::GetInstance().GetSoundManager().FadeOutSE(m_attackVoice, kVoiceFadeFrame);
+	m_attackVoice.clear();
 }
 
 void BossEnemyButcher::UpdateStepSe()
@@ -300,7 +350,25 @@ void BossEnemyButcher::Draw()
 	EndGuardRim();//武器はガードの光をかけない
 	m_hammer->Update();//座標が決まった後の右手に合わせる
 	m_hammer->Draw();
+	if (m_victim)m_victim->Draw();
 	BeginGuardRim();
+}
+
+bool BossEnemyButcher::StartAppearMovie()
+{
+	ChangeState(std::make_shared<ButcherAppear>(GetWeakPtr(), false));
+	return true;
+}
+
+bool BossEnemyButcher::StartMidBossMovie()
+{
+	ChangeState(std::make_shared<ButcherAppear>(GetWeakPtr(), true));
+	return true;
+}
+
+bool BossEnemyButcher::IsAppearMoviePlaying() const
+{
+	return std::dynamic_pointer_cast<ButcherAppear>(m_currentState) != nullptr;
 }
 
 void BossEnemyButcher::OnCollision(Collider& other)
@@ -471,7 +539,6 @@ void BossEnemyButcher::OnDamage(Collider& other, AttackData& data)
 	{
 		if (!IsBreakAttack(data))return;
 		StartArmorBreakEffect();
-		System::GetInstance().GetSoundManager().FadeOutSE("BossRoar", kRoarFadeFrame);//咆哮を途中で切る
 		ResetLargeCount();
 		ChangeState(std::make_shared<EnemyKnockDown>(GetWeakPtr(), true));
 		return;
@@ -507,7 +574,7 @@ void BossEnemyButcher::OnDamage(Collider& other, AttackData& data)
 	}
 	else
 	{
-		ChangeState(std::make_shared<EnemyHitGround>(GetWeakPtr(), hitinfo));
+		//ChangeState(std::make_shared<EnemyHitGround>(GetWeakPtr(), hitinfo));
 	}
 }
 
@@ -525,4 +592,5 @@ void BossEnemyButcher::SetOpacity(float rate)
 {
 	EnemyBase::SetOpacity(rate);
 	if (m_hammer) m_hammer->SetOpacity(rate);
+	if (m_victim) m_victim->SetOpacity(rate);//ムービーの死体も一緒に消える
 }

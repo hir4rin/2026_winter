@@ -93,6 +93,13 @@ void EnemyAttackPre::DebugDraw()
 {
 }
 
+bool EnemyAttackPre::IsLookLocked() const
+{
+	auto owner = m_owner.lock();
+	if (!owner)return false;
+	return m_timer > owner->GetAttackNode(owner->m_currentAttackIndex).preLookTime;
+}
+
 std::string EnemyAttackPre::GetDebugInfo() const
 {
 	auto owner = m_owner.lock();
@@ -101,6 +108,6 @@ std::string EnemyAttackPre::GetDebugInfo() const
 
 
 	//向きを固定した後は「固定」を付ける(見てから避けられる時間に入ったか確認する用)
-	const char* lockText = (m_timer > node.preLookTime) ? " 固定" : "";
+	const char* lockText =  IsLookLocked() ? " 固定" : "";
 	return std::format("{:.0f}/{:.0f}F{}", m_timer, node.preTime, lockText);
 }

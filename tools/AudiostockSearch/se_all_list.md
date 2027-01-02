@@ -101,7 +101,7 @@
 | 優先 | SE | 鳴らす所 |
 |---|---|---|
 | ★ | フェーズの扉が開く・閉まる | `Gate` |
-| ★ | チェックポイントの起動(鬼火・紋が立つ) | `CheckpointManager`(CheckpointActivate) |
+| ★ | チェックポイントの起動(鬼火・紋が立つ) | `CheckpointManager`(CheckpointActivate)。仮の音を入れた(候補は `checkpoint_se.html`) |
 | ★ | フェーズ開始・全滅(クリア) | `PhaseManager` |
 | ○ | チェックポイントの待機(小さなループ) | CheckpointIdle |
 | ○ | 列車: 走行音(ループ)・車輪の継ぎ目・火花・トンネルに入る/出る | `TrainOutside`・`TrainSparks`・`TunnelEnding` |

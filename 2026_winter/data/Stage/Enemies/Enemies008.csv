@@ -1,0 +1,2 @@
+#type,posX,posY,posZ,rotYDeg,phase,initialState,groupId,route
+BossEnemyKingmech,0,0,1400,180,2,Idle,Boss,

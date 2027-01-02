@@ -19,6 +19,9 @@ public:
 
 	void Update();
 
+	//そのフェーズのチェックポイントを踏んだことにする(ムービーでプレイヤーを先へ移したとき用)
+	void ActivateByPhase(int phase);
+
 	//最後に踏んだチェックポイント(無ければnullptr)
 	const CheckpointData* GetLastCheckpoint()const;
 	int GetLastIndex()const { return m_lastIndex; }//-1なら無し

@@ -45,7 +45,7 @@ void EnemyChase::Update()
 	}
 
 	//定期的にプレイヤーの位置を更新する
-	if (!owner->ChaseTarget(owner->m_targetPos, owner->GetMaxAttackRange(),owner->m_status.moveSpeed))
+	if (!owner->ChaseTarget(owner->m_targetPos, owner->GetKeepDistance(),owner->m_status.moveSpeed))
 	{
 		//後ほど
 		//owner->m_chasingTime += 1.0f * timeScale * m_ownTimeScale;

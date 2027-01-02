@@ -8,6 +8,12 @@
 #include "Character/Enemy/EnemyPart.h"
 #include "Collision/HitCol.h"
 #include "Character/Enemy/State/Locomotion/EnemyIdle.h"
+#include "Character/Enemy/State/Locomotion/EnemyCaution.h"
+#include "Character/Enemy/State/Attack/EnemyAttackPre.h"
+#include "Character/Enemy/Gunner/EnemyBullet.h"
+#include "Character/Player/Player.h"
+#include "Battle/AttackTokenManager.h"
+#include "Stage/Stage.h"
 #include "Render/ModelShaderManager.h"
 
 namespace
@@ -20,6 +26,18 @@ namespace
 
 	constexpr float kPartJumpUpSpeed = 15.0f;//切り離した瞬間の上向きの速度
 	constexpr float kPartJumpSideSpeed = 6.0f;//切り離した瞬間の横方向(敵の右側)の速度
+
+	//攻撃の番号(EnemyGunnerAttack.csvのindex)
+	constexpr int kPunchIndex = 0;//銃床打ち
+	constexpr int kShootFirstIndex = 1;//1発目//予備動作で狙う
+	constexpr int kShootLastIndex = 3;//3発目
+	constexpr int kReloadIndex = 4;//リロード
+
+	const Vector3 kPlayerChestOffset = Vector3(0.0f, 100.0f, 0.0f);//狙う所//やられ判定の高さ
+	const Vector3 kEyeOffset = Vector3(0.0f, 140.0f, 0.0f);//壁を調べる線の始まり
+	constexpr float kKeepDistance = 700.0f;//撃つときに保つ距離
+	constexpr float kSightInterval = 10.0f;//壁を調べる間隔(フレーム)
+	constexpr float kAimLineLength = 2000.0f;//照準線の長さの上限
 }
 
 
@@ -163,6 +181,8 @@ void EnemyGunner::Update()
 		m_headPart->Update();
 	}
 
+	UpdateSight();
+
 	//攻撃のクールタイムを減らす
 	if (m_attackCoolTime > 0.0f)
 	{
@@ -186,6 +206,8 @@ void EnemyGunner::Update()
 	UpdateLookAtPlayer(m_status.headFrame);
 	//武器の更新//手のボーンに合わせるので、頭の向きまで決まった後に呼ぶ
 	m_weapon->Update();
+	//照準//銃口の位置を使うので、武器の後に呼ぶ
+	UpdateAim();
 }
 
 void EnemyGunner::Draw()
@@ -233,6 +255,148 @@ void EnemyGunner::SetOpacity(float rate)
 	if (m_weapon) m_weapon->SetOpacity(rate);
 	MV1SetOpacityRate(m_leftArmModelHandle, rate);
 	MV1SetOpacityRate(m_headModelHandle, rate);
+}
+
+bool EnemyGunner::IsShootIndex(int attackIndex)
+{
+	return attackIndex >= kShootFirstIndex && attackIndex <= kShootLastIndex;
+}
+
+bool EnemyGunner::UseAttackCol() const
+{
+	return m_currentAttackIndex == kPunchIndex;
+}
+
+void EnemyGunner::OnAttackFire()
+{
+	if (!IsShootIndex(m_currentAttackIndex))return;
+	if (!m_weapon)return;
+
+	auto bullet = std::make_shared<EnemyBullet>(GetWeakPtr(), m_weapon->GetMuzzlePos(), m_aimDir,
+		GetAttackNode(m_currentAttackIndex).attackPower);
+	bullet->Init();
+	m_firedBullets.push_back(bullet);//EnemyManagerが取りに来る
+	System::GetInstance().GetSoundManager().PlaySE("GunShot");
+}
+
+std::vector<std::shared_ptr<EnemyBullet>> EnemyGunner::TakeFiredBullets()
+{
+	std::vector<std::shared_ptr<EnemyBullet>> bullets;
+	bullets.swap(m_firedBullets);
+	return bullets;
+}
+
+int EnemyGunner::SelectAttackIndex()
+{
+	//クールタイム中は攻撃しない
+	if (m_attackCoolTime > 0.0f)return -1;
+
+	Vector3 toPlayer = TargetPlayerPos() - m_rb.m_pos;
+	toPlayer.y = 0.0f;
+	const float distance = toPlayer.Magnitude();
+
+	if (distance <= GetAttackNode(kPunchIndex).attackRange)return kPunchIndex;
+
+	if (!m_status.canShoot)return -1;
+	if (m_isSightBlocked)return -1;//壁に向かって撃たない
+	if (distance <= GetAttackNode(kShootFirstIndex).attackRange)return kShootFirstIndex;
+	return -1;
+}
+
+float EnemyGunner::GetKeepDistance() const
+{
+	//撃てないときは近づく//壁があるときは、見える所まで回り込む
+	if (!m_status.canShoot || m_isSightBlocked)return GetAttackNode(kPunchIndex).attackRange;
+	return kKeepDistance;
+}
+
+AttackTokenType EnemyGunner::GetAttackTokenType(int attackIndex) const
+{
+	if (IsShootIndex(attackIndex))return AttackTokenType::Shoot;
+	return AttackTokenType::Melee;
+}
+
+std::shared_ptr<EnemyStateBase> EnemyGunner::NextAfterAttackEnd()
+{
+	//リロードが終わったら、撃つ場所を変える
+	if (m_currentAttackIndex == kReloadIndex)return std::make_shared<EnemyCaution>(GetWeakPtr());
+	return EnemyBase::NextAfterAttackEnd();
+}
+
+void EnemyGunner::UpdateSight()
+{
+	//毎フレームは重いので間隔をあける
+	m_sightTimer -= System::GetInstance().GetTimeScale();
+	if (m_sightTimer > 0.0f)return;
+	m_sightTimer = kSightInterval;
+
+	auto player = m_player.lock();
+	auto stage = m_stage.lock();
+	if (!player || !stage)return;
+
+	//閉じた扉も調べる
+	const auto hit = stage->CollCheckCameraLine(m_rb.m_pos + kEyeOffset, player->GetRigidBody().GetPos() + kPlayerChestOffset);
+	m_isSightBlocked = hit.HitFlag != 0;
+}
+
+void EnemyGunner::UpdateAim()
+{
+	//射撃の間だけ毎フレーム出す//中断されたら勝手に消える
+	m_aimLine.Hide();
+	if (!IsAttackFlowState(m_currentState) || !IsShootIndex(m_currentAttackIndex))
+	{
+		m_weapon->SetAim(false, m_aimDir);
+		m_isAiming = false;
+		m_isAimLocked = false;
+		return;
+	}
+
+	const Vector3 muzzle = m_weapon->GetMuzzlePos();
+	auto pre = std::dynamic_pointer_cast<EnemyAttackPre>(m_currentState);
+	//狙っている間だけ追う//固定した後と、撃っている間は変えない
+	const bool isLocked = pre && pre->IsLookLocked();
+	PlayAimSe(isLocked);
+	if (pre && !isLocked)
+	{
+		auto player = m_player.lock();
+		if (!player)return;
+		Vector3 targetPos = player->GetRigidBody().GetPos();
+		targetPos.y = m_rb.GetPos().y;//高さは自分の足元//ジャンプ中でも上を狙わない
+		m_aimDir = (targetPos + kPlayerChestOffset - muzzle).Normalize();
+	}
+	m_weapon->SetAim(true, m_aimDir);
+	//撃ち始めたら、弾が見えるように細い線に戻す
+	m_aimLine.Show(muzzle, CalcAimEnd(muzzle), isLocked);
+}
+
+void EnemyGunner::PlayAimSe(bool isLocked)
+{
+	auto& sound = System::GetInstance().GetSoundManager();
+	if (!m_isAiming)
+	{
+		sound.PlaySE("GunReady");
+		m_isAiming = true;
+	}
+	if (isLocked && !m_isAimLocked)
+	{
+		sound.PlaySE("GunLock");//避ける合図
+		m_isAimLocked = true;
+	}
+}
+
+Vector3 EnemyGunner::CalcAimEnd(const Vector3& start) const
+{
+	const Vector3 end = start + m_aimDir * kAimLineLength;
+	auto stage = m_stage.lock();
+	if (!stage)return end;
+	const auto hit = stage->CollCheckCameraLine(start, end);
+	if (hit.HitFlag)return Vector3::FromDxLibVector(hit.HitPosition);
+	return end;
+}
+
+void EnemyGunner::DrawAimLine()
+{
+	m_aimLine.Draw();
 }
 
 void EnemyGunner::SetUpBreakLeftArm()

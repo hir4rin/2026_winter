@@ -327,7 +327,7 @@
     <ClCompile Include="Camera\CameraState\Assasin\AirAssasinCameraStart.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Camera\CameraState\Stage1FazeCamera.cpp">
+    <ClCompile Include="Camera\CameraState\GateOpenCamera.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Camera\CameraState\Stage2FazeCamera.cpp">
@@ -624,6 +624,15 @@
     <ClCompile Include="Character\Enemy\ButcherDemon\Part\ButcherHammer.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Character\Enemy\ButcherDemon\Part\ButcherMovieVictim.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Character\Enemy\ButcherDemon\State\ButcherAppear.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Camera\CameraState\ButcherAppearCamera.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Character\Enemy\Bazooka\Part\EnemyBazookaWeapon.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -748,6 +757,18 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Battle\CheckpointManager.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Character\Enemy\Gunner\EnemyAimLine.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Character\Enemy\Gunner\EnemyBullet.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Character\Enemy\Gunner\EnemyBulletCol.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Render\SoftLine3D.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Character\Enemy\Bazooka\EnemyBazookaMissile.cpp">
@@ -1100,7 +1121,7 @@
     <ClInclude Include="Camera\CameraState\Assasin\AirAssasinCameraStart.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Camera\CameraState\Stage1FazeCamera.h">
+    <ClInclude Include="Camera\CameraState\GateOpenCamera.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Camera\CameraState\Stage2FazeCamera.h">
@@ -1406,6 +1427,15 @@
     <ClInclude Include="Character\Enemy\ButcherDemon\Part\ButcherHammer.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Character\Enemy\ButcherDemon\Part\ButcherMovieVictim.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Character\Enemy\ButcherDemon\State\ButcherAppear.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Camera\CameraState\ButcherAppearCamera.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Character\Enemy\Bazooka\Part\EnemyBazookaWeapon.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -1533,6 +1563,18 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="DataLoader\TutorialPageData.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Character\Enemy\Gunner\EnemyAimLine.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Character\Enemy\Gunner\EnemyBullet.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Character\Enemy\Gunner\EnemyBulletCol.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Render\SoftLine3D.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Character\Enemy\Bazooka\EnemyBazookaMissile.h">

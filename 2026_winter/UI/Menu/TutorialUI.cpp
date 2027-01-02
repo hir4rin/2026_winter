@@ -8,24 +8,6 @@
 
 namespace
 {
-	//説明文の中で画像にするボタン(長い名前から先に調べる)
-	struct ButtonDef
-	{
-		const char* name;
-		const char* path;
-	};
-	constexpr int kButtonNum = 8;
-	const ButtonDef kButtonDefs[kButtonNum] =
-	{
-		{ "RB", "data/UI/button/RB.png" },
-		{ "LB", "data/UI/button/LB.png" },
-		{ "RT", "data/UI/button/RT.png" },
-		{ "LT", "data/UI/button/LT.png" },
-		{ "X", "data/UI/button/X.png" },
-		{ "Y", "data/UI/button/Y.png" },
-		{ "A", "data/UI/button/A.png" },
-		{ "B", "data/UI/button/B.png" },
-	};
 	constexpr int kCropAlpha = 16;//これより薄い所は余白
 
 	//色(MenuUIと同じ)
@@ -98,6 +80,18 @@ namespace
 	constexpr int kPageFlickerFrame = 4;
 	constexpr float kPageSlide = 40.0f;
 }
+
+const TutorialUI::ButtonDef TutorialUI::kButtonDefs[] =
+{
+	{ "RB", "data/UI/button/RB.png" },
+	{ "LB", "data/UI/button/LB.png" },
+	{ "RT", "data/UI/button/RT.png" },
+	{ "LT", "data/UI/button/LT.png" },
+	{ "X", "data/UI/button/X.png" },
+	{ "Y", "data/UI/button/Y.png" },
+	{ "A", "data/UI/button/A.png" },
+	{ "B", "data/UI/button/B.png" },
+};
 
 TutorialUI::~TutorialUI()
 {

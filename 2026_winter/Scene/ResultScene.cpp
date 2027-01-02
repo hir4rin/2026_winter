@@ -16,6 +16,7 @@ namespace
 	constexpr int kFadeFrame = 30;//フェードにかけるフレーム数
 	const char* const kSaveDir = "Save";
 	const char* const kBestScorePath = "Save/BestScore.txt";
+	const char* const kBestTimePath = "Save/BestTime.txt";
 	constexpr int kLoadingTextOffsetX = 200;//「Now Loading...」の位置(画面の右下から)
 	constexpr int kLoadingTextOffsetY = 50;
 }
@@ -31,10 +32,20 @@ ResultScene::ResultScene(SceneController& controller, StageType stageType, const
 	Input::GetInstance().Init();
 	Input::GetInstance().SetInputBlocked(false);
 
-	const int total = data.CalcTotalScore();
-	const int best = LoadBestScore(data.stageType);
-	const bool isNewRecord = total > best;
-	if (isNewRecord && isSaveRecord) SaveBestScore(data.stageType, total);
+	bool isNewRecord = false;
+	if (StageData::GetInfo(stageType).isBossChallenge)
+	{
+		//強敵挑戦は撃破タイムで比べる
+		const int bestTime = LoadBestTime(data.stageType);
+		isNewRecord = bestTime <= 0 || data.clearFrame < bestTime;
+		if (isNewRecord && isSaveRecord) SaveBestTime(data.stageType, data.clearFrame);
+	}
+	else
+	{
+		const int total = data.CalcTotalScore();
+		isNewRecord = total > LoadBestScore(data.stageType);
+		if (isNewRecord && isSaveRecord) SaveBestScore(data.stageType, total);
+	}
 
 	m_ui.Init(data, StageData::GetInfo(stageType).name, isNewRecord);
 
@@ -151,27 +162,47 @@ void ResultScene::DrawFade()
 
 int ResultScene::LoadBestScore(int stage)
 {
-	std::ifstream file(kBestScorePath);
-	int s = 0;
-	int score = 0;
-	while (file >> s >> score)
-	{
-		if (s == stage) return score;
-	}
-	return 0;
+	return LoadRecord(kBestScorePath, stage);
+}
+
+int ResultScene::LoadBestTime(int stage)
+{
+	return LoadRecord(kBestTimePath, stage);
 }
 
 void ResultScene::SaveBestScore(int stage, int score)
 {
-	std::map<int, int> scores;
+	SaveRecord(kBestScorePath, stage, score);
+}
+
+void ResultScene::SaveBestTime(int stage, int frame)
+{
+	SaveRecord(kBestTimePath, stage, frame);
+}
+
+int ResultScene::LoadRecord(const char* path, int stage)
+{
+	std::ifstream file(path);
+	int s = 0;
+	int value = 0;
+	while (file >> s >> value)
 	{
-		std::ifstream file(kBestScorePath);
-		int s = 0;
-		int value = 0;
-		while (file >> s >> value) scores[s] = value;
+		if (s == stage) return value;
 	}
-	scores[stage] = score;
+	return 0;
+}
+
+void ResultScene::SaveRecord(const char* path, int stage, int value)
+{
+	std::map<int, int> records;
+	{
+		std::ifstream file(path);
+		int s = 0;
+		int v = 0;
+		while (file >> s >> v) records[s] = v;
+	}
+	records[stage] = value;
 	std::filesystem::create_directories(kSaveDir);
-	std::ofstream file(kBestScorePath);
-	for (const auto& [s, value] : scores) file << s << " " << value << "\n";
+	std::ofstream file(path);
+	for (const auto& [s, v] : records) file << s << " " << v << "\n";
 }

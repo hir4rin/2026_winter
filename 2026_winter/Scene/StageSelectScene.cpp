@@ -23,6 +23,13 @@ namespace
 	constexpr int kLoadingTextOffsetY = 50;
 
 	const char* const kStageImagePath = "data/UI/StageSelect/stage{}.jpg";
+	const char* const kBossGroupImagePath = "data/UI/StageSelect/boss.jpg";
+
+	//「ボスチャレンジ」の項目(ステージではないのでNumで表す)
+	constexpr StageType kBossGroup = StageType::Num;
+	const char* const kBossGroupName = "ボスチャレンジ";
+	const char* const kBossGroupLabel = "CHALLENGE";
+	const char* const kBossGroupText = "摩天楼の屋上で、強敵と一対一。\n狙うは、最速の撃破。";
 
 	//ステージセレクトに出すステージ(テスト・デモは出さない)
 	constexpr StageType kSelectStages[] =
@@ -30,12 +37,23 @@ namespace
 		StageType::Train,
 		StageType::Tutorial,
 		StageType::Cyber,
+		kBossGroup,
 		StageType::Training,
 	};
 	constexpr int kSelectStageNum = static_cast<int>(std::size(kSelectStages));
+
+	//「ボスチャレンジ」の中(弱い順)
+	constexpr StageType kBossStages[] =
+	{
+		StageType::BossButcher,
+		StageType::BossKingmech,
+	};
+	constexpr int kBossStageNum = static_cast<int>(std::size(kBossStages));
 }
 
 int StageSelectScene::s_cursor = 0;
+bool StageSelectScene::s_isBossList = false;
+int StageSelectScene::s_bossCursor = 0;
 
 StageSelectScene::StageSelectScene(SceneController& controller) :Scene(controller)
 {
@@ -54,13 +72,69 @@ StageSelectScene::StageSelectScene(SceneController& controller) :Scene(controlle
 	{
 		m_stageImages[i] = LoadGraph(std::format(kStageImagePath, i).c_str());
 		m_bestScores[i] = ResultScene::LoadBestScore(i);
+		m_bestTimes[i] = ResultScene::LoadBestTime(i);
 	}
+	m_bossGroupImage = LoadGraph(kBossGroupImagePath);
 	m_menu.SetTitle("ステージセレクト");
-	m_menu.SetListHeader("ステージ一覧");
+	if (s_cursor < 0 || s_cursor >= kSelectStageNum)
+	{
+		s_cursor = 0;
+	}
+	if (s_bossCursor < 0 || s_bossCursor >= kBossStageNum)
+	{
+		s_bossCursor = 0;
+	}
 	std::vector<std::string> items;
 	std::vector<std::string> labels;
-	for (StageType type : kSelectStages)
+	MakeList(items, labels);
+	m_menu.SetItems(items);
+	m_menu.SetItemLabels(labels);
+	ApplyListHeader();
+	ApplyCursor();
+}
+
+StageType StageSelectScene::GetCursorStage() const
+{
+	if (s_isBossList)
 	{
+		return kBossStages[s_bossCursor];
+	}
+	return kSelectStages[s_cursor];
+}
+
+int& StageSelectScene::GetCursor()
+{
+	if (s_isBossList)
+	{
+		return s_bossCursor;
+	}
+	return s_cursor;
+}
+
+int StageSelectScene::GetItemNum() const
+{
+	if (s_isBossList)
+	{
+		return kBossStageNum;
+	}
+	return kSelectStageNum;
+}
+
+void StageSelectScene::MakeList(std::vector<std::string>& items, std::vector<std::string>& labels) const
+{
+	std::vector<StageType> stages(std::begin(kSelectStages), std::end(kSelectStages));
+	if (s_isBossList)
+	{
+		stages.assign(std::begin(kBossStages), std::end(kBossStages));
+	}
+	for (StageType type : stages)
+	{
+		if (type == kBossGroup)
+		{
+			items.push_back(kBossGroupName);
+			labels.push_back(kBossGroupLabel);
+			continue;
+		}
 		const StageInfo& info = StageData::GetInfo(type);
 		items.push_back(info.name);
 		if (info.chapterLabel == nullptr)
@@ -72,25 +146,63 @@ StageSelectScene::StageSelectScene(SceneController& controller) :Scene(controlle
 			labels.push_back(info.chapterLabel);
 		}
 	}
-	m_menu.SetItems(items);
-	m_menu.SetItemLabels(labels);
-	if (s_cursor < 0 || s_cursor >= kSelectStageNum)
-	{
-		s_cursor = 0;
-	}
+}
+
+void StageSelectScene::ChangeBossList(bool isBossList)
+{
+	s_isBossList = isBossList;
+	std::vector<std::string> items;
+	std::vector<std::string> labels;
+	MakeList(items, labels);
+	m_menu.ChangeList(items, labels, GetCursor(), isBossList);
+	ApplyListHeader();
 	ApplyCursor();
 }
 
-StageType StageSelectScene::GetCursorStage() const
+void StageSelectScene::ApplyListHeader()
 {
-	return kSelectStages[s_cursor];
+	if (s_isBossList)
+	{
+		m_menu.SetListHeader(kBossGroupName);
+	}
+	else
+	{
+		m_menu.SetListHeader("ステージ一覧");
+	}
+	m_menu.SetShowBackGuide(s_isBossList);
+}
+
+void StageSelectScene::ApplyBossGroup()
+{
+	m_menu.SetDetail("詳細", kBossGroupName, kBossGroupText, m_bossGroupImage);
+	//備考: 相手と倒した数
+	std::string names;
+	int defeatNum = 0;
+	for (StageType type : kBossStages)
+	{
+		if (!names.empty())
+		{
+			names += "・";
+		}
+		names += StageData::GetInfo(type).name;
+		if (m_bestTimes[static_cast<int>(type)] > 0)
+		{
+			defeatNum++;
+		}
+	}
+	m_menu.SetDetailNotes({ { "相手", names }, { "撃破", std::format("{} / {}", defeatNum, kBossStageNum) } });
 }
 
 void StageSelectScene::ApplyCursor()
 {
+	m_menu.SetCursor(GetCursor());
+	if (GetCursorStage() == kBossGroup)
+	{
+		ApplyBossGroup();
+		return;
+	}
 	const int stageNo = static_cast<int>(GetCursorStage());
 	const StageInfo& info = StageData::GetInfo(GetCursorStage());
-	m_menu.SetCursor(s_cursor);
 	//見出しはチャプター番号(チャプターでなければ「詳細」)
 	std::string header = "詳細";
 	if (info.chapter != nullptr)
@@ -105,19 +217,28 @@ void StageSelectScene::ApplyCursor()
 	{
 		notes.push_back({ "見どころ", info.highlight });
 	}
-	const int best = m_bestScores[stageNo];
+	std::string bestName = "自己ベスト";
 	std::string bestText = "―";
-	if (best > 0)
+	if (info.isBossChallenge)
 	{
-		bestText = std::to_string(best);
+		bestName = "最速撃破";
+		if (m_bestTimes[stageNo] > 0)
+		{
+			bestText = ResultUI::FormatTime(m_bestTimes[stageNo]);
+		}
 	}
-	notes.push_back({ "自己ベスト", bestText });
+	else if (m_bestScores[stageNo] > 0)
+	{
+		bestText = std::to_string(m_bestScores[stageNo]);
+	}
+	notes.push_back({ bestName, bestText });
 	m_menu.SetDetailNotes(notes);
 }
 
 StageSelectScene::~StageSelectScene()
 {
 	for (int handle : m_stageImages) DeleteGraph(handle);
+	DeleteGraph(m_bossGroupImage);
 }
 
 void StageSelectScene::Update()
@@ -161,17 +282,18 @@ void StageSelectScene::NormalUpdate()
 	input.Update();
 
 	//↑↓は長押しで進む。端で回るのは押した瞬間だけ
-	const int stageNum = kSelectStageNum;
+	const int stageNum = GetItemNum();
+	int& cursor = GetCursor();
 	bool isFirst = false;
 	if (IsRepeat("Up", m_holdUp, isFirst))
 	{
-		if (s_cursor > 0) s_cursor--;
-		else if (isFirst) s_cursor = stageNum - 1;
+		if (cursor > 0) cursor--;
+		else if (isFirst) cursor = stageNum - 1;
 	}
 	if (IsRepeat("Down", m_holdDown, isFirst))
 	{
-		if (s_cursor < stageNum - 1) s_cursor++;
-		else if (isFirst) s_cursor = 0;
+		if (cursor < stageNum - 1) cursor++;
+		else if (isFirst) cursor = 0;
 	}
 	ApplyCursor();
 
@@ -182,19 +304,31 @@ void StageSelectScene::NormalUpdate()
 		return;
 	}
 
-	//Aで決定してフェードアウト
+	//Aで決定してフェードアウト(「ボスチャレンジ」なら中の一覧へ)
 	if (input.IsTriggered("A"))
 	{
+		if (GetCursorStage() == kBossGroup)
+		{
+			System::GetInstance().GetSoundManager().PlaySE("Decide");
+			ChangeBossList(true);
+			return;
+		}
 		m_menu.StartDecide();
 		System::GetInstance().GetSoundManager().FadeOutBgm(kFadeFrame);
 		m_fadeFrame = 0;
 		m_updateFunc = static_cast<UpdateFunc_t>(&StageSelectScene::FadeOutUpdate);
 		m_drawFunc = static_cast<DrawFunc_t>(&StageSelectScene::FadeOutDraw);
+		return;
 	}
-	//Bでタイトル画面に行く
+	//Bでタイトル画面に行く(ボスの一覧からはステージの一覧へ)
 	if (input.IsTriggered("B"))
 	{
 		System::GetInstance().GetSoundManager().PlaySE("Cancel");
+		if (s_isBossList)
+		{
+			ChangeBossList(false);
+			return;
+		}
 		m_controller.ResetScene<TitleScene>();
 	}
 }

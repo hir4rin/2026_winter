@@ -18,6 +18,9 @@ public:
 	void Skip();
 	bool IsFinished() const;
 
+	//実フレームを「分:秒.00」にする
+	static std::string FormatTime(int frame);
+
 private:
 	void DrawBackground();
 	void DrawHeader();
@@ -54,7 +57,6 @@ private:
 	float PopScale(int start) const;
 
 	static std::string FormatNumber(int value);
-	static std::string FormatTime(int frame);
 	static std::string FormatRate(float rate);
 
 	float ToScreenX(float x) const;

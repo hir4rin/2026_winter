@@ -30,7 +30,7 @@ namespace
 	constexpr float kBladeGrowEnd = 45.0f;//構えの中で刀身が伸びきる
 	constexpr float kKessatsuTime = 50.0f;//止め絵
 	constexpr float kSplitTime = 60.0f;
-	constexpr float kRestTime = 70.0f;//割れた後、しゃがんだまま
+	constexpr float kRestTime = 120.0f;//割れた後、しゃがんだまま
 	constexpr float kPullBackTime = 80.0f;//割れてから下がる長さ
 
 	constexpr float kStaggerTimeScale = 0.35f;

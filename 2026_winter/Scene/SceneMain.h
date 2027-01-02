@@ -59,6 +59,8 @@ private:
 	//チュートリアルを開いてよいか(演出の最中は待つ)
 	void UpdateSkillLock();//チュートリアルを開くまでスキル・必殺技を使えなくする
 	bool CanOpenTutorial()const;
+	//扉が開くところをカメラで見せる(遷移表の event が GateOpen)
+	void UpdateGateMovie();
 
 	//エンディングを始める(トンネルが無いステージはすぐリザルトへ)
 	void StartEnding();
@@ -67,6 +69,7 @@ private:
 	void StartPlayerStartMovie(PlayerStartMovieFrame::Kind kind);
 
 	//死んだときに引き継ぐものをまとめる
+	bool IsChallengeTimeStopped()const;//強敵挑戦のタイムを止めるか(演出中・ボスを倒した後)
 	RespawnInfo MakeRespawnInfo()const;
 
 private:

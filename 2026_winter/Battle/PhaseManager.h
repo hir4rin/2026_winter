@@ -23,6 +23,8 @@ public:
 	//startPhaseが1以上なら、そのフェーズから始める(リスポーン用。フェーズの頭のイベントは起こさない)
 	void Init(std::weak_ptr<EnemyManager> enemyManager, std::weak_ptr<Player> player, int startPhase = 0, int killCount = 0);
 
+	void SetStageBgm(const char* name) { m_stageBgm = name; }//中ボスを倒した後に戻す曲//Initの前に呼ぶ
+
 	void Update();
 
 	int GetCurrentPhase()const { return m_currentPhase; }//0:未開始 -1:終了
@@ -44,6 +46,11 @@ public:
 	bool IsTutorialLocked(const std::string& id)const;//そのチュートリアルをまだ開いていないか(遷移表に無ければfalse)
 
 	bool TakeEndingRequest();//エンディングを始める合図(受け取ったら消える)
+	bool TakeMidBossMovieEnd();//中ボスの登場ムービーが終わった合図(受け取ったら消える)
+
+	bool IsGateMovieReady()const;//待ち終わった扉の演出があるか
+	std::string TakeGateMovie();//扉の名前を受け取って頼みを消す
+	int GetGatePhase()const;//扉の開け閉めに使うフェーズ(演出を待っている間は前のフェーズ)
 
 	//エリア(エディタ用)-----------------------------------------------------
 	const std::vector<PhaseArea>& GetAreas()const { return m_areas; }
@@ -61,9 +68,13 @@ private:
 	void StartFromPhase(int phase, int killCount);
 	//ボス戦の視野角・攻撃の上昇
 	void ApplyBossSettings(float fovBlendFrame);
+	//出ているボスの曲にする
+	void PlayBossBgm(int fadeFrame);
 	//ボスの登場演出を始める(無ければfalse)
 	bool StartBossAppearMovie();
-	//演出中ならtrue//終わったらボス戦の設定を入れる
+	//中ボスの登場ムービーを始める(無ければfalse)
+	bool StartMidBossMovie();
+	//演出中ならtrue//終わったらボス戦の設定を入れる(中ボスは入れない)
 	bool UpdateBossAppearMovie();
 
 	//次のフェーズ
@@ -91,6 +102,16 @@ private:
 
 	bool m_isEndingRequested = false;
 
+	std::string m_gateMovieName;//カメラで見せる扉(空なら無し)
+	int m_gateMovieDelay = 0;//フェーズが始まってから見せるまでのフレーム
+	float m_gateMovieTimer = 0.0f;//待った時間(スロー中はゆっくり進む)
+	int m_gateMoviePrevPhase = 0;//見せるまで扉を閉めておくための前のフェーズ
+
 	std::weak_ptr<EnemyBase> m_appearBoss;//登場演出中のボス
 	bool m_isBossAppearMovie = false;
+	bool m_isMidBossMovie = false;//流しているのが中ボスの物か
+	bool m_isMidBossMovieEnd = false;
+
+	const char* m_stageBgm = nullptr;//ステージの曲
+	bool m_isMidBossBattle = false;//中ボス戦の間(曲を戻すため)
 };

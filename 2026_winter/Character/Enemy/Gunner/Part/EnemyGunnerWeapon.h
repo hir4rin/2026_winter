@@ -1,5 +1,6 @@
 ﻿#pragma once
 #include <memory>
+#include "Math/Vector3.h"
 
 class EnemyGunner;
 
@@ -14,12 +15,19 @@ public:
 	void Update();
 	void Draw();
 
+	Vector3 GetMuzzlePos()const;//銃口の位置
+	void SetAim(bool isAiming, const Vector3& dir);//狙っている間、銃口を狙う向きに合わせる
 	void SetOpacity(float rate);//本体と一緒に消えるように不透明度を設定する
 
 private:
 	std::weak_ptr<EnemyGunner> m_owner;//持ち主のガンナー
 	int m_modelHandle = -1;//銃のモデルのハンドル
 	int m_slotIndex = -1;//装備しているボーン(右手)のフレーム番号
+
+	//狙い
+	bool m_isAiming = false;
+	Vector3 m_aimDir;//狙う向き
+	float m_aimRate = 0.0f;//合わせる割合(0〜1)//急に向かないように少しずつ変える
 
 	//手元からのずれ
 	float m_offsetX = 0.0f;//右手のボーンから見たX軸方向のオフセット

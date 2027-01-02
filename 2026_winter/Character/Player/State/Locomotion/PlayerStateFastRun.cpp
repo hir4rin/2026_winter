@@ -100,9 +100,9 @@ void PlayerStateFastRun::Update()
 	}
 
 	//攻撃状態に遷移する
-	if (input.IsTriggered("X"))//弱攻撃
+	if (input.IsTriggered("X"))//ダッシュ攻撃
 	{
-		player->ChangeState(std::make_shared<PlayerStateAttack>(m_owner, AttackType::lightAttack));
+		player->ChangeState(std::make_shared<PlayerStateDashAttack>(m_owner));
 		return;
 	}	
 	if (input.IsTriggered("Y"))//強攻撃

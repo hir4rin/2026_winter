@@ -79,6 +79,9 @@ enum class AsyncData : int
 	TutorialStageColModel,//チュートリアルのステージの当たり判定
 	TrainingRoomModel,//トレーニングルームの見た目(UnityのTrainingRoomToolで生成)
 	TrainingRoomColModel,//トレーニングルームの当たり判定
+	BossArenaModel,//強敵挑戦の屋上の見た目(UnityのBossArenaToolで生成)
+	BossArenaColModel,//強敵挑戦の屋上の当たり判定
+	BossArenaBackModel,//強敵挑戦の屋上のまわりの街(遠景)
 	AreaWallEffect,
 	WallBreakEffect,
 	//スキル

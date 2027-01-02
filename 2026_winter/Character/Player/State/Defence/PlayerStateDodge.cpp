@@ -3,6 +3,8 @@
 #include "Main/Input.h"
 #include "Main/Game.h"
 #include "Collision/JustDodgeCol.h"
+#include "Collision/AttackCol.h"
+#include "Character/Enemy/EnemyBase.h"
 #include "Collision/SphereShape.h"
 #include "Collision/CollisionManager.h"
 #include "Main/System.h"
@@ -100,7 +102,7 @@ void PlayerStateDodge::Update()
 	//OnJustDodgeは当たり判定の処理中に呼ばれるので、そこではフラグだけ立てて、ここで遷移する
 	if (m_isJustDodged)
 	{
-		player->ChangeState(std::make_shared<PlayerStateJustDodge>(m_owner, m_avoidState));//前回避か後ろ回避かを渡す
+		player->ChangeState(std::make_shared<PlayerStateJustDodge>(m_owner, m_avoidState, m_dodgedEnemy));//前回避か後ろ回避かを渡す
 		return;
 	}
 
@@ -165,6 +167,11 @@ void PlayerStateDodge::OnJustDodge(Collider& other, const CharacterBase::AttackD
 	if (m_justDodgeTimer > kJustDodgeFrame)return;
 	if (m_isJustDodged)return;
 	m_isJustDodged = true;
+	//攻撃してきた敵を覚える
+	if (auto attackCol = dynamic_cast<AttackCol*>(&other))
+	{
+		m_dodgedEnemy = std::dynamic_pointer_cast<EnemyBase>(attackCol->GetOwner().lock());
+	}
 
 	//スロー演出//状態の遷移はUpdateで行う
 	System::GetInstance().SetTimeScale(kJustDodgeTimeScale);

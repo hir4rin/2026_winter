@@ -41,6 +41,14 @@ private:
 	//ボタンの画像を透明な余白を切って読む
 	int LoadCroppedGraph(const char* path);
 
+	//説明文の中で画像にするボタン(長い名前から先に調べる)//値は TutorialUI.cpp
+	struct ButtonDef
+	{
+		const char* name;
+		const char* path;
+	};
+	static const ButtonDef kButtonDefs[];
+
 	//文字か、ボタンの画像
 	struct Token
 	{

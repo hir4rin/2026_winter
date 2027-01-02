@@ -83,23 +83,16 @@ namespace
 		"必殺技ゲージが満ちたら {LT} で血殺を解き放て",
 	};
 	constexpr int kTipNum = static_cast<int>(std::size(kTips));
-
-	//ボタンの画像(X.png は周りの余白が大きいので大きめに描く)
-	struct ButtonDef
-	{
-		const char* name;
-		const char* path;
-		float drawScale;//枠の高さに対する描く大きさ
-	};
-	const ButtonDef kButtonDefs[] =
-	{
-		{ "LB", "data/UI/button/LB.png", 1.0f },
-		{ "X", "data/UI/button/X.png", 2.2f },
-		{ "Y", "data/UI/button/Y_hd.png", 1.0f },
-		{ "RT", "data/UI/button/RT.png", 1.0f },
-		{ "LT", "data/UI/button/LT.png", 1.0f },
-	};
 }
+
+const LoadingUI::ButtonDef LoadingUI::kButtonDefs[] =
+{
+	{ "LB", "data/UI/button/LB.png", 1.0f },
+	{ "X", "data/UI/button/X.png", 2.2f },
+	{ "Y", "data/UI/button/Y_hd.png", 1.0f },
+	{ "RT", "data/UI/button/RT.png", 1.0f },
+	{ "LT", "data/UI/button/LT.png", 1.0f },
+};
 
 LoadingUI::LoadingUI()
 {

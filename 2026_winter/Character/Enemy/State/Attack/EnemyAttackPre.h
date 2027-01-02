@@ -20,6 +20,7 @@ public:
     const char* GetName()const override { return "AttackPre"; }
     DebugCategory GetDebugCategory()const override { return DebugCategory::AttackPre; }
     std::string GetDebugInfo()const override;//経過フレーム/予備動作の長さ(向きを固定したら「固定」)
+    bool IsLookLocked()const;//向きを固定した後か
 
 private:
     float m_timer = 0.0f;

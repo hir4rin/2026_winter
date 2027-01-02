@@ -55,6 +55,8 @@ public:
 	//イベント演出中(カメラ演出+その戻りのBlend中)はプレイヤー/敵の入力・行動を止めるためのフラグ
 	void SetIsEventPlaying(bool ans) { m_isEventPlaying = ans; }
 	bool GetIsEventPlaying() { return m_isEventPlaying; }
+	//クリアタイムを止める(強敵挑戦の演出中など)
+	void SetIsClearTimeStopped(bool isStop) { m_isClearTimeStopped = isStop; }
 
 	//ラストヒットのイベント中かどうか
 	void SetIsLastHitEventPlaying(bool ans) { m_isLastHitEventPlaying = ans; }
@@ -83,6 +85,7 @@ private:
 	std::shared_ptr<AttackTokenManager> m_attackTokenMgr;//敵の攻撃権
 	std::shared_ptr<BloodDecalManager> m_bloodDecalMgr;//床の血の跡
 	std::shared_ptr<ResultRecorder> m_resultRecorder;//リザルト用の記録
+	bool m_isClearTimeStopped = false;
 
 	bool m_isUltimating = false;//必殺技の演出中かどうか
 	int m_ultCount = -1;//必殺技の演出時間カウント

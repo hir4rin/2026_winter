@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>銃兵の射撃 クラス設計</title>
+<meta name="claude:search" content="3Dアクションゲームの敵「銃兵」が撃つ処理の設計をまとめた解説ページ。フレームを動かせる上から見た再現図、クラス図、持ち方と寿命の表、1フレームの呼び出し順、設計の判断、調整する場所、確認の問題がある。白地に黒と赤。C++ の設計メモ、コードリーディング用の資料。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#121212);--ink:light-dark(#151515,#f0eeec);--sub:light-dark(#5c5a58,#aaa6a2);--line:light-dark(#d5d2cf,#3b3937);--red:light-dark(#d4181d,#ff5a52);--panel:light-dark(#f4f2f0,#1d1c1b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP","Yu Gothic UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}
+.in{max-width:1180px;margin:auto}
+h1{font-size:clamp(32px,5vw,48px);font-weight:900;line-height:1.15;margin:0 0 12px}
+h2{font-size:clamp(23px,3vw,31px);font-weight:900;line-height:1.3;margin:0 0 10px}
+h3{font-size:18px;font-weight:700;line-height:1.5;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch}
+code{font-family:Consolas,"SFMono-Regular",Menlo,monospace;font-size:.92em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--panel);padding:16px 18px;margin:0;font-size:14px;line-height:1.65}
+pre code{font-size:inherit;overflow-wrap:normal}
+.scroll{overflow-x:auto}
+nav{display:flex;gap:6px 22px;border-top:4px solid var(--ink);border-bottom:1px solid var(--line)}
+nav a{flex:none;padding:11px 0;color:var(--ink);font-weight:700;font-size:15px;text-underline-offset:4px}
+a:focus-visible,button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.alt{background:var(--panel)}.alt pre{background:var(--bg)}
+.sim{background:#161514;color:#f2efec;padding-top:0}
+.sim svg{display:block;width:100%;height:auto}@media(max-width:600px){.sim svg text{font-size:32px}}
+.read{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px 24px;padding:14px 0;border-top:1px solid #45413e}
+.read div{font-weight:700;font-size:17px;line-height:1.45}
+.read small{display:block;font-weight:400;font-size:13px;color:#b5afa9}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+.ctl input[type=range]{flex:1 1 260px;accent-color:#ff4a42;height:44px}
+button{font-family:inherit;font-size:16px;font-weight:700;min-height:44px;padding:0 20px;border:0;background:#ff4a42;color:#160504;cursor:pointer}
+.ctl label{display:flex;gap:8px;align-items:center;min-height:44px}
+.ctl input[type=checkbox]{width:20px;height:20px;accent-color:#ff4a42}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 44px;margin-top:24px}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.6;margin-top:18px}
+th{text-align:start;font-size:14px;border-bottom:2px solid var(--ink);padding:6px 14px 6px 0}
+td{border-bottom:1px solid var(--line);padding:10px 14px 10px 0;vertical-align:top}
+figure{margin:20px 0 0}figcaption{font-size:14px;color:var(--sub);margin-top:10px;max-width:80ch}
+.uml{min-width:940px;display:block;width:100%;height:auto}
+ol.seq{list-style:none;margin:22px 0 0;padding:0;border-top:2px solid var(--ink)}
+ol.seq li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:4px 24px;padding:11px 0;border-bottom:1px solid var(--line)}
+ol.seq li.sub{padding-inline-start:28px}
+ol.seq li.hot code{color:var(--red);font-weight:700}
+.why dt{font-weight:700;font-size:18px;margin-top:24px}.why dd{margin:4px 0 0;max-width:72ch}
+.no{color:var(--sub)}
+details{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:13px 0;font-weight:700}details p{padding-inline-start:18px}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}.read{grid-template-columns:repeat(2,minmax(0,1fr))}ol.seq li{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--sub);font-size:13px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band" style="padding-bottom:26px"><div class="in">
+<h1>銃兵の射撃 クラス設計</h1>
+<p>新しい「射撃ステート」は作っていません。攻撃の流れは前からあるステートとCSVに任せ、<code>EnemyGunner</code> は「何を撃つか・どこを狙うか」だけを答えます。弾は撃った瞬間に <code>EnemyManager</code> へ渡すので、銃兵が倒れても飛び続けます。</p>
+</div></header>
+
+<section class="sim band" style="padding-top:22px;padding-bottom:28px" aria-label="1回の射撃の再現"><div class="in">
+<svg viewBox="0 0 1000 290" role="img" aria-label="上から見た図。銃兵の照準線がプレイヤーを追い、固定された後に3発撃つ">
+<rect x="0" y="30" width="966" height="252" fill="#211f1d"/><rect x="966" y="30" width="14" height="252" fill="#6a645e"/>
+<text x="973" y="22" fill="#b5afa9" font-size="15" text-anchor="middle">壁</text>
+<line id="aim" x1="150" y1="130" x2="966" y2="130" stroke="#ff3b32"/>
+<g id="shots"></g>
+<g><rect x="106" y="112" width="34" height="36" rx="9" fill="#f3efe9"/><circle cx="123" cy="130" r="10" fill="#e5762b"/><rect x="128" y="126" width="26" height="7" fill="#8b857e"/></g>
+<text x="123" y="184" fill="#f2efec" font-size="17" text-anchor="middle">銃兵</text>
+<g id="pl"><circle r="17" fill="#8e1f22"/><circle r="8" fill="#2a1a16"/><text y="48" fill="#f2efec" font-size="17" text-anchor="middle">プレイヤー</text></g>
+</svg>
+<div class="read" aria-live="off">
+<div><small>今のステート</small><span id="rState"></span></div>
+<div><small>起きていること</small><span id="rWhat"></span></div>
+<div><small>射撃の攻撃権</small><span id="rTok"></span></div>
+<div><small>プレイヤーのHP</small><span id="rHp"></span></div>
+</div>
+<div class="ctl"><button id="play" type="button">再生</button>
+<input id="frame" type="range" min="0" max="335" value="52" aria-label="フレーム"><output id="fOut" for="frame" style="width:5.5em;font-weight:700"></output>
+<label><input id="dodge" type="checkbox">固定された後に横へ避ける</label></div>
+<p style="font-size:14px;color:#b5afa9;margin:10px 0 0">距離9mのときの流れ。1秒は60フレーム(F)。フレーム数と当たりはゲームのコピーで測った値で、プレイヤーの動き方は見本です。</p>
+</div></section>
+
+<div class="band" style="padding-block:0"><nav class="in scroll" aria-label="目次"><a href="#classes">クラス図</a><a href="#owners">持ち方と寿命</a><a href="#hooks">差し込み口</a><a href="#order">呼ばれる順番</a><a href="#core">中心のコード</a><a href="#why">設計の判断</a><a href="#weak">弱い所</a><a href="#tune">調整</a><a href="#quiz">確認の問題</a></nav></div>
+
+<section class="band" id="classes"><div class="in">
+<h2>弾と銃兵は、別々の親を持つ</h2>
+<p>銃兵は「敵」なので <code>EnemyBase</code> の子です。弾の当たり判定は「攻撃判定」なので <code>AttackCol</code> の子です。赤い枠が今回作ったクラスです。</p>
+<figure><div class="scroll"><svg class="uml" id="uml" viewBox="0 0 1120 700" role="img" aria-label="クラス図。EnemyGunner は EnemyBase を、EnemyBulletCol は AttackCol を継承し、弾は EnemyManager が持つ">
+<defs>
+<marker id="tri" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="13" markerHeight="13" orient="auto"><path d="M1 1L11 6L1 11Z" fill="var(--bg)" stroke="currentColor"/></marker>
+<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10Z" fill="currentColor"/></marker>
+</defs>
+<g id="edges" fill="none" stroke="currentColor" stroke-width="1.5"></g><g id="nodes"></g></svg></div>
+<figcaption>中が空の三角は継承(子から親へ)、塗った矢印は「持つ・作る・頼む・描く」です。<code>m_enemies</code> の型は <code>EnemyBase</code> なので、<code>EnemyManager</code> は更新や描画のとき、銃兵かどうかを区別しません。</figcaption></figure>
+<table class="stack"><thead><tr><th>クラス</th><th>決めること</th><th>決めないこと</th></tr></thead><tbody>
+<tr><td><code>EnemyGunner</code></td><td>撃つかどうか、狙う向き、弾を作る瞬間</td><td>弾の動き、攻撃の長さ</td></tr>
+<tr><td><code>EnemyBullet</code></td><td>飛び方、いつ消えるか、見た目</td><td>誰を狙うか、ダメージの計算</td></tr>
+<tr><td><code>EnemyBulletCol</code></td><td>弾の位置の判定、当たったかを覚える</td><td>ダメージ・ジャスト回避(親の <code>AttackCol</code> がする)</td></tr>
+<tr><td><code>EnemyAimLine</code></td><td>線の太さと色</td><td>いつ出すか、どこへ伸ばすか</td></tr>
+<tr><td><code>SoftLine3D</code></td><td>カメラを向く光の線の描き方</td><td>何の線か(弾と照準線の両方が使う)</td></tr>
+<tr><td><code>EnemyManager</code></td><td>弾を受け取る、動かす、消す、描く順番</td><td>弾の中身</td></tr>
+<tr><td><code>AttackTokenManager</code></td><td>同時に撃てる数(射撃1、近接2)</td><td>何で攻撃するか</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band alt" id="owners"><div class="in">
+<h2>誰が持つかで、いつ消えるかが決まる</h2>
+<p><code>shared_ptr</code> は「持っている」、<code>weak_ptr</code> は「知っているだけ」です。弾を銃兵に持たせ続けないことが、この設計の要です。</p>
+<table class="stack"><thead><tr><th>持つ側</th><th>相手</th><th>持ち方</th><th>そうした理由</th></tr></thead><tbody>
+<tr><td><code>EnemyManager</code></td><td><code>EnemyBullet</code></td><td><code>shared_ptr</code></td><td>銃兵が消えても弾を残すため</td></tr>
+<tr><td><code>EnemyGunner</code></td><td><code>EnemyBullet</code></td><td><code>shared_ptr</code>(渡すまで)</td><td>同じフレームのうちに <code>swap</code> で渡して空になる</td></tr>
+<tr><td><code>EnemyBullet</code></td><td><code>EnemyBulletCol</code></td><td><code>shared_ptr</code></td><td>弾が消えたら判定も消える</td></tr>
+<tr><td><code>CollisionManager</code></td><td><code>EnemyBulletCol</code></td><td><code>weak_ptr</code></td><td>判定の寿命を延ばさない。登録を消し忘れても残らない</td></tr>
+<tr><td><code>EnemyBullet</code></td><td>撃った銃兵</td><td><code>weak_ptr</code></td><td>弾のせいで銃兵が消えられなくなるのを防ぐ</td></tr>
+<tr><td><code>EnemyGunner</code></td><td><code>EnemyGunnerWeapon</code></td><td><code>shared_ptr</code></td><td>銃は銃兵と一緒に消える</td></tr>
+<tr><td><code>EnemyGunner</code></td><td><code>EnemyAimLine</code></td><td>値</td><td>いつも1本で、ほかの誰も使わない</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band" id="hooks"><div class="in">
+<h2>銃兵の違いは、差し込み口だけに書く</h2>
+<p>ステートは <code>EnemyBase</code> の仮想関数に聞くだけです。相手が剣兵か銃兵かを知りません。だからステートの中に「銃兵なら」という分岐がありません。</p>
+<table class="stack"><thead><tr><th>仮想関数</th><th>聞く側</th><th>元の答え</th><th>銃兵の答え</th></tr></thead><tbody>
+<tr><td><code>SelectAttackIndex</code></td><td>Idle・Chase の後</td><td>射程内からランダム</td><td>2.5m以内は銃床打ち、壁が無ければ射撃</td></tr>
+<tr><td><code>UseAttackCol</code></td><td><code>EnemyAttack</code></td><td>殴りの判定を出す</td><td>銃床打ちのときだけ出す</td></tr>
+<tr><td><code>OnAttackFire</code></td><td><code>EnemyAttack</code></td><td>何もしない</td><td>弾を1発作る</td></tr>
+<tr><td><code>TakeFiredBullets</code></td><td><code>EnemyManager</code></td><td>空</td><td>撃った弾を渡す</td></tr>
+<tr><td><code>GetKeepDistance</code></td><td>Chase・Caution</td><td>一番長い射程</td><td>7m。撃てないときは近づく</td></tr>
+<tr><td><code>GetAttackTokenType</code></td><td>攻撃権を取る所</td><td>近接</td><td>射撃の攻撃は射撃の枠</td></tr>
+<tr><td><code>NextAfterAttackEnd</code></td><td><code>EnemyAttackEnd</code></td><td>連撃か、下がる</td><td>リロード後は横歩き</td></tr>
+<tr><td><code>IsSightBlocked</code></td><td><code>EnemyPatrol</code></td><td>調べない</td><td>壁越しには気づかない</td></tr>
+<tr><td><code>DrawAimLine</code></td><td><code>EnemyManager</code></td><td>何もしない</td><td>照準線を描く</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band alt" id="order"><div class="in">
+<h2>1フレームの中で呼ばれる順番</h2>
+<p>赤い2つの順番が大事です。線も弾も銃口から出るので、照準は銃を動かした後に決めます。</p>
+<ol class="seq" id="seq"></ol>
+<p style="margin-top:16px">弾を作るのは銃を動かす前なので、銃口の位置は1フレーム前のものです。狙う向きは固定済みなので、ずれは見えません。</p>
+</div></section>
+
+<section class="band" id="core"><div class="in">
+<h2>中心のコードは2つ</h2>
+<div class="two">
+<div><h3>狙う向きは、狙っている間だけ変える</h3>
+<pre><code>void EnemyGunner::UpdateAim()
+{
+  m_aimLine.Hide();  //まず隠す
+  if (射撃中でない) return;
+
+  auto pre = dynamic_pointer_cast
+    &lt;EnemyAttackPre&gt;(m_currentState);
+  const bool isLocked = pre &amp;&amp; pre-&gt;IsLookLocked();
+  if (pre &amp;&amp; !isLocked)
+  {
+    m_aimDir = (狙う位置 - 銃口).Normalize(); //狙う位置: 横はプレイヤー、高さは自分の足元＋100
+  }
+  m_aimLine.Show(銃口, 壁までの点, isLocked);
+}</code></pre>
+<p style="margin-top:12px">最初に隠し、射撃中だけ出します。中断されても「消し忘れ」が起きません。</p></div>
+<div><h3>撃った弾は、箱に入れて取りに来てもらう</h3>
+<pre><code>void EnemyGunner::OnAttackFire()
+{
+  if (!IsShootIndex(m_currentAttackIndex)) return;
+  auto bullet = make_shared&lt;EnemyBullet&gt;(
+    GetWeakPtr(), 銃口, m_aimDir, 威力);
+  bullet-&gt;Init();
+  m_firedBullets.push_back(bullet);
+}
+
+vector&lt;shared_ptr&lt;EnemyBullet&gt;&gt;
+EnemyGunner::TakeFiredBullets()
+{
+  vector&lt;shared_ptr&lt;EnemyBullet&gt;&gt; bullets;
+  bullets.swap(m_firedBullets);  //渡して空にする
+  return bullets;
+}</code></pre>
+<p style="margin-top:12px">銃兵は <code>EnemyManager</code> を知りません。知っているのは管理する側だけです。</p></div>
+</div>
+</div></section>
+
+<section class="band alt" id="why"><div class="in">
+<h2>設計の判断と、選ばなかった案</h2>
+<dl class="why">
+<dt>3連射とリロードは、CSVの行をつないで作る</dt><dd><code>nextAttack</code> で 1 → 2 → 3 → リロード とつなぎます。長さや威力を、ビルドせずに F8 で変えられます。<br><span class="no">選ばなかった案: 射撃専用のステート。被弾や攻撃権の処理を、もう一度書くことになる。</span></dd>
+<dt>狙う向きは <code>m_aimDir</code> に分けて持つ</dt><dd>前からある <code>m_targetPos</code> は、連撃の2発目で <code>EnemyAttack::Enter</code> が「自分の前方の点」に書き換えます。<br><span class="no">選ばなかった案: <code>m_targetPos</code> を狙いに使う。2発目から線とずれる。</span></dd>
+<dt>攻撃権に「射撃」の枠を分ける</dt><dd>撃ち始めてからリロードが終わるまで約3.5秒、1枠を使います。枠を分けたので、その間も剣兵は2体まで攻めてきます。<br><span class="no">選ばなかった案: 近接と同じ枠。剣兵が1体しか攻められなくなる。</span></dd>
+<dt>リロードが終わるまで攻撃権を返さない</dt><dd>リロードも <code>EnemyAttack</code> なので、自然にそうなります。ほかの銃兵も撃たない時間ができ、プレイヤーが斬り込めます。</dd>
+<dt>壁は、点ではなく動いた線で調べる</dt><dd>弾は1フレームに60進みます。今いる点だけで調べると、薄い壁を飛び越えます。</dd>
+<dt>撃たない銃兵は、性格のCSVで決める</dt><dd>チャプター0のフェーズ3は部位破壊を覚える場面なので、性格 <code>EasyBreak</code> の <code>canShoot</code> を0にしました。<br><span class="no">選ばなかった案: コードに「チャプター0なら撃たない」と書く。</span></dd>
+</dl>
+</div></section>
+
+<section class="band" id="weak"><div class="in">
+<h2>この設計の弱い所</h2>
+<p>面接などで聞かれたら、直し方と一緒に話せる所です。</p>
+<table class="stack"><thead><tr><th>弱い所</th><th>困るとき</th><th>直すなら</th></tr></thead><tbody>
+<tr><td>攻撃の番号が、CSVと <code>EnemyGunner.cpp</code> の両方にある</td><td>CSVの行を足すと、定数も合わせる必要がある</td><td>CSVに「種類(射撃・リロード)」の列を足す</td></tr>
+<tr><td>ロケットと弾で、受け渡しの関数が別々</td><td>3種類目の弾を作ると、<code>EnemyBase</code> にまた関数が増える</td><td>共通の親(例: <code>EnemyProjectile</code>)にまとめる</td></tr>
+<tr><td><code>dynamic_pointer_cast</code> で予備動作かを調べている</td><td>予備動作を別のステートに変えると、狙えなくなる</td><td>ステートに「狙い中か」を聞く仮想関数を足す</td></tr>
+<tr><td>3発当たっても、ダメージは1発分</td><td>被弾後の無敵が180Fで、残りの2発はその間に当たる</td><td>今は「長く通れない線」として使う。痛くするなら威力を上げる</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band alt" id="tune"><div class="in">
+<h2>調整する場所</h2>
+<table class="stack"><thead><tr><th>変えたいこと</th><th>今の値</th><th>場所</th><th>ビルド</th></tr></thead><tbody>
+<tr><td>狙う長さ</td><td>60F</td><td><code>EnemyGunnerAttack.csv</code> 射撃1発目の <code>preTime</code></td><td>不要</td></tr>
+<tr><td>固定するまで</td><td>45F</td><td>同じ行の <code>preLookTime</code></td><td>不要</td></tr>
+<tr><td>威力・射程</td><td>10・12m</td><td>同じCSVの <code>attackPower</code>・<code>attackRange</code></td><td>不要</td></tr>
+<tr><td>隙の長さ</td><td>99F</td><td>リロードの行の <code>animTimeScale</code></td><td>不要</td></tr>
+<tr><td>気づく距離</td><td>8m</td><td><code>EnemyStatus.csv</code> の <code>viewLength</code></td><td>不要</td></tr>
+<tr><td>弾の速さ</td><td>1Fに60</td><td><code>EnemyBullet.cpp</code> の <code>kSpeed</code></td><td>必要</td></tr>
+<tr><td>保つ距離</td><td>7m</td><td><code>EnemyGunner.cpp</code> の <code>kKeepDistance</code></td><td>必要</td></tr>
+<tr><td>同時に撃つ数</td><td>1体</td><td><code>AttackTokenManager.cpp</code> の <code>kMaxShootCost</code></td><td>必要</td></tr>
+</tbody></table>
+<p style="margin-top:20px"><b>まだの所</b>: 弾が壁に当たったときの音と火花はありません。ステージで通して遊んだときの難しさも確かめていません。</p>
+</div></section>
+
+<section class="band" id="quiz"><div class="in">
+<h2>自分の言葉で言えるか確かめる</h2>
+<p>開く前に、声に出して答えてみてください。</p>
+<div id="qa"></div>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+// クラス図: [id,x,y,w,h,新しいか,名前,行...]
+const N=[
+['tok',20,120,250,80,0,'AttackTokenManager','射撃1・近接2の枠を管理'],
+['st',20,235,250,92,0,'EnemyStateBase','AttackPre / Attack /','AttackEnd / Caution など'],
+['wp',20,385,250,80,0,'EnemyGunnerWeapon','GetMuzzlePos()・SetAim()'],
+['al',20,495,250,80,1,'EnemyAimLine','Show()・Hide()・Draw()'],
+['sl',20,610,250,74,1,'SoftLine3D','EnemyBullet も使う'],
+['co',440,10,240,56,0,'Collider'],
+['cb',440,120,240,56,0,'CharacterBase'],
+['eb',440,230,240,92,0,'EnemyBase','仮想関数(差し込み口)','m_currentState'],
+['eg',440,385,240,148,0,'EnemyGunner','m_aimDir(狙う向き)','m_firedBullets','UpdateSight()','UpdateAim()'],
+['ac',850,120,250,80,0,'AttackCol','ダメージ・ジャスト回避'],
+['bc',850,245,250,80,1,'EnemyBulletCol','IsHit()・IsHitStage()'],
+['bu',850,390,250,104,1,'EnemyBullet','m_dir・m_distance','Update()・IsFinished()'],
+['em',850,600,250,84,0,'EnemyManager','UpdateBullets()・DrawShots()']];
+$('nodes').innerHTML=N.map(([,x,y,w,h,n,t,...r])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="var(--bg)" stroke="${n?'var(--red)':'currentColor'}" stroke-width="${n?3:1.5}"/><text x="${x+14}" y="${y+33}" font-size="18" font-weight="700" fill="currentColor">${t}</text>`+r.map((s,i)=>`<text x="${x+14}" y="${y+58+i*23}" font-size="15" fill="var(--sub)">${s}</text>`).join('')).join('');
+// 線: [道,種類,文字,x,y,寄せ]
+const E=[
+['M560 120V68','tri'],['M560 230V178','tri'],['M560 385V324','tri'],
+['M975 120V38H682','tri'],['M975 245V202','tri'],
+['M440 255H355V160H272','arr','攻撃権を頼む',355,148,'middle'],
+['M440 285H272','arr','持つ',356,278,'middle'],
+['M440 425H272','arr','持つ',356,418,'middle'],
+['M440 515H272','arr','持つ(値)',356,508,'middle'],
+['M145 575V608','arr','描く',158,598,'start'],
+['M680 440H848','arr','作る',764,432,'middle'],
+['M975 390V327','arr','持つ',988,364,'start'],
+['M975 600V496','arr','持つ(m_bullets)',988,552,'start'],
+['M850 642H560V535','arr','持つ(m_enemies)',705,634,'middle']];
+$('edges').innerHTML=E.map(([d,m,t,x,y,a])=>`<path d="${d}" marker-end="url(#${m})"/>`+(t?`<text x="${x}" y="${y}" text-anchor="${a}" font-size="14" stroke="none" fill="currentColor">${t}</text>`:'')).join('');
+// 呼び出しの順番
+$('seq').innerHTML=[
+['','EnemyManager::Update','敵を1体ずつ更新する'],
+['sub','EnemyGunner::UpdateSight','10Fに1回、プレイヤーとの間に壁があるか調べる'],
+['sub','m_currentState->Update','ステートを進める。撃つフレームなら OnAttackFire で弾を作る'],
+['sub','m_anim.Update','体のポーズが決まる'],
+['sub hot','m_weapon->Update','銃を手に合わせ、狙う向きへ回す。ここで銃口が決まる'],
+['sub hot','EnemyGunner::UpdateAim','銃口から狙う向きと照準線を決める'],
+['','EnemyManager::UpdateBullets','撃った弾を受け取り、全部の弾を動かす'],
+['','CollisionManager::Update','弾がプレイヤーに重なったら EnemyBulletCol::OnCollision'],
+['','EnemyManager::DrawShots','プレイヤーを描いた後に、線と弾を描く']
+].map(([c,a,b])=>`<li class="${c}"><code>${a.replace('>','&gt;')}</code><span>${b}</span></li>`).join('');
+// 問題
+$('qa').innerHTML=[
+['UseAttackCol が射撃でも true を返したら、どんなバグになる?','撃つたびに、銃兵の目の前にも見えない殴りの判定が出ます。近づいたプレイヤーが、何も無い所でダメージを受けます。'],
+['弾を EnemyGunner が持ち続けると、何が困る?','銃兵が消えたとき、飛んでいる弾も一緒に消えます。'],
+['弾から銃兵への参照が weak_ptr なのはなぜ?','shared_ptr にすると、弾が飛んでいる間は銃兵が消えられません。弾に要るのは「撃った人の情報」だけです。'],
+['CollisionManager は弾の判定を持っていないのに、なぜ当たる?','弾が shared_ptr で持っている間は、weak_ptr から使えるからです。弾が消えると、判定も自然に対象から外れます。'],
+['狙っている途中で斬られたとき、照準線を消す処理はどこにある?','専用の処理はありません。UpdateAim が毎フレーム最初に隠し、射撃中だけ出すので、射撃のステートを抜ければ出なくなります。'],
+['リロード中に、ほかの銃兵が撃たないのはなぜ?','リロードも EnemyAttack なので、攻撃権を持ったままです。射撃の枠は1つしかありません。'],
+['照準線と弾を、プレイヤーの後に描くのはなぜ?','半透明の線は奥行きを書きません。先に描くと、線の方が手前でもプレイヤーに上書きされます。'],
+['弾の判定を FixedAttackCol ではなく、新しいクラスにしたのはなぜ?','FixedAttackCol は位置が動かない判定です。弾は毎フレーム位置を入れ直し、当たったことも覚える必要があります。']
+].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('');
+// 再現図: 900の距離を 150〜820 に縮める
+const K=670/900,FIRE=[60,78,96],LOCK=46;
+const plY=f=>{const w=t=>42*Math.sin(t/13);let y=w(Math.min(f,LOCK));if($('dodge').checked&&f>LOCK+2)y+=150*K*(y>0?-1:1)*Math.min(1,(f-LOCK-2)/11);return y};
+const STEP=[[0,'AttackPre #1','狙う。線がプレイヤーを追う'],[46,'AttackPre #1','向きを固定。今が避ける合図'],[60,'Attack #1','1発目'],[78,'Attack #2','2発目'],[96,'Attack #3','3発目'],[114,'Attack #4','リロード。斬り込む隙'],[214,'Caution','横歩きで場所を変える']];
+function draw(){
+const f=+$('frame').value,s=STEP.filter(a=>a[0]<=f).pop(),y=plY(f),ty=plY(Math.min(f,LOCK)),sl=ty/670;
+const on=f<114,lock=f>=46&&f<60,L=$('aim');
+L.setAttribute('y2',130+sl*816);L.setAttribute('stroke-width',lock?7:2.5);L.setAttribute('stroke-opacity',on?(lock?1:.6):0);
+$('pl').setAttribute('transform',`translate(820 ${130+y})`);
+const dodged=$('dodge').checked,end=dodged?816:655;
+$('shots').innerHTML=FIRE.map(t=>{const d=(f-t)*60*K;if(d<=0||d>end)return'';const b=Math.max(0,d-90);return`<line x1="${150+b}" y1="${130+sl*b}" x2="${150+d}" y2="${130+sl*d}" stroke="#ffc46b" stroke-width="6" stroke-linecap="round"/>`}).join('');
+$('rState').textContent=s[1];$('rWhat').textContent=s[2];$('rTok').textContent=f<214?'この銃兵が持つ':'返した';
+$('rHp').textContent=!dodged&&f>=73?'90(無敵中)':'100';$('fOut').textContent=f+'F';
+}
+let run=0,last=0,pos=0;
+function tick(t){if(!run)return;pos+=(t-last)*.06;last=t;if(pos>335)pos=0;$('frame').value=Math.floor(pos);draw();requestAnimationFrame(tick)}
+$('play').addEventListener('click',()=>{run=!run;$('play').textContent=run?'止める':'再生';if(run){pos=+$('frame').value;last=performance.now();requestAnimationFrame(tick)}});
+$('frame').addEventListener('input',()=>{pos=+$('frame').value;draw()});
+$('dodge').addEventListener('change',draw);
+draw();
+}
+</script>
+</body>
+</html>

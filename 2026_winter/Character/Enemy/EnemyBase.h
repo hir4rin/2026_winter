@@ -34,6 +34,8 @@ class EnemyStateBase;
 enum class AsyncData : int;
 enum class BloodAmount : int;
 class EnemyBazookaMissile;
+class EnemyBullet;
+enum class AttackTokenType;
 class StolenWeapon;
 
 /// <summary>
@@ -171,6 +173,7 @@ struct EnemyStatus
 
 	//部位破壊
 	float partBreakRate = 1.0f;//被部位破壊率(倍率)//攻撃の部位破壊率に掛ける
+	bool canShoot = true;//射撃するか//性格(EnemyPersonality.csv)だけで変える
 
 	//AIの判断
 	float backDistance = 0.0f;//攻撃後に距離を取る距離
@@ -246,6 +249,7 @@ struct EnemyPersonalityType
 		ForceHitCount,
 		ParryGauge,
 		PartBreakRate,
+		CanShoot,
 	};
 };
 
@@ -365,9 +369,13 @@ public:
 	virtual bool IsTargetable()const { return true; }
 	//ボスか(ボスのHPバーを出す)
 	virtual bool IsBoss()const { return false; }
+	//ボス戦の曲(SoundManagerの名前)
+	virtual const char* GetBossBgm()const { return "Boss"; }
 	//登場演出を始める(無いならfalse)//PhaseManager の BossAppear で呼ぶ
 	virtual bool StartAppearMovie() { return false; }
-	virtual bool IsAppearMoviePlaying()const { return false; }
+	//中ボスの登場ムービーを始める(無いならfalse)//PhaseManager の MidBossAppear で呼ぶ
+	virtual bool StartMidBossMovie() { return false; }
+	virtual bool IsAppearMoviePlaying()const { return false; }//どちらの演出でも、流れている間はtrue
 	//ボスのHPバーに出す名前
 	virtual const char* GetBossName()const { return ""; }
 	//連撃の2撃目以降で、プレイヤーの方を向き直すか(EnemyAttack::Enter)//falseなら向きはそのまま
@@ -382,6 +390,11 @@ public:
 	virtual void OnAttackFire() {}
 	//撃った弾を渡す//EnemyManagerが毎フレーム受け取って持つ(撃った敵が倒されても飛び続けるように)
 	virtual std::vector<std::shared_ptr<EnemyBazookaMissile>> TakeFiredMissiles() { return {}; }
+	virtual std::vector<std::shared_ptr<EnemyBullet>> TakeFiredBullets() { return {}; }//銃の弾
+	//照準線を描く//プレイヤーの後に描くので Draw と分ける
+	virtual void DrawAimLine() {}
+	//プレイヤーとの間に壁があるか//巡回・見張りの視界に使う
+	virtual bool IsSightBlocked()const { return false; }
 
 	//巡回ルートの設定//routeIdはPatrolRouteX.csvのXの番号
 	void SetPatrolRoute(int routeId);
@@ -453,7 +466,9 @@ protected:
 	bool BackMove(Vector3 target, float distance);
 
 	virtual int SelectAttackIndex();//今の距離で出せる攻撃のindexを返す(無ければ-1)
-	float GetMaxAttackRange()const;//一番長いattackRange(Chase・Cautionの距離)
+	float GetMaxAttackRange()const;//一番長いattackRange
+	virtual float GetKeepDistance()const { return GetMaxAttackRange(); }//Chase・Cautionで保つ距離
+	virtual AttackTokenType GetAttackTokenType(int attackIndex)const;//その攻撃で使う攻撃権の種類//標準は近接
 
 	//intervalごとにtrueを返す関数
 	bool CountInterval(float& timer, float interval);

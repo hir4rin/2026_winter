@@ -56,6 +56,12 @@ namespace
 	constexpr int kNightFogR = 48;
 	constexpr int kNightFogG = 24;
 	constexpr int kNightFogB = 62;
+
+	//遠景の街(いつもの5000より遠くまで描く)
+	constexpr float kFarCityNear = 100.0f;
+	constexpr float kFarCityFar = 40000.0f;
+	constexpr float kFarCityFogStart = 3000.0f;
+	constexpr float kFarCityFogEnd = 16000.0f;
 }
 
 
@@ -92,6 +98,10 @@ void Stage::GameInit(const StageInfo& info)
 	m_stageModelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(info.colModel));
 	m_stageViewHandle = MV1DuplicateModel(System::GetInstance().GetHandle(info.model));
 	m_useNightFog = info.useNightFog;
+	if (info.isBossChallenge)
+	{
+		m_farHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::BossArenaBackModel));
+	}
 	if (info.useTrainTunnel)
 	{
 		m_tunnelHandle = MV1DuplicateModel(System::GetInstance().GetHandle(AsyncData::TrainTunnelModel));
@@ -146,6 +156,10 @@ void Stage::GameInit(const StageInfo& info)
 
 	MV1SetMatrix(m_stageModelHandle, Matrix4x4::ToDxLibMatrix(trans));
 	MV1SetMatrix(m_stageViewHandle, transmat_graphic);
+	if (m_farHandle != -1)
+	{
+		MV1SetMatrix(m_farHandle, transmat_graphic);
+	}
 	MV1RefreshCollInfo(m_stageModelHandle, -1);//ずらした位置で当たり判定を作り直す
 	BuildMeshBoxes();
 
@@ -188,6 +202,10 @@ Stage::~Stage()
 	if (m_trackHandle != -1)
 	{
 		MV1DeleteModel(m_trackHandle);
+	}
+	if (m_farHandle != -1)
+	{
+		MV1DeleteModel(m_farHandle);
 	}
 	ClearWallZones();
 	ClearGates();
@@ -261,6 +279,27 @@ void Stage::DrawLightDebugWindow()
 {
 	m_lights.DrawDebugWindow();
 	if (m_trainLighting) m_trainLighting->DrawDebugWindow();
+}
+
+void Stage::DrawFar() const
+{
+	if (m_farHandle == -1)return;
+
+	const float nearZ = GetCameraNear();
+	const float farZ = GetCameraFar();
+	SetCameraNearFar(kFarCityNear, kFarCityFar);
+	SetFogEnable(TRUE);
+	SetFogMode(DX_FOGMODE_LINEAR);
+	SetFogColor(kNightFogR, kNightFogG, kNightFogB);
+	SetFogStartEnd(kFarCityFogStart, kFarCityFogEnd);
+
+	ModelShaderManager::GetInstance().DrawModel(m_farHandle);
+
+	SetFogStartEnd(kFogOffStart, kFogOffEnd);
+	SetFogEnable(FALSE);
+	SetCameraNearFar(nearZ, farZ);
+	//描く距離が違って深さが比べられないので消す(遠景はいつも一番後ろ)
+	ClearDrawScreenZBuffer();
 }
 
 void Stage::Draw() const
@@ -636,6 +675,18 @@ void Stage::SnapGates(int currentPhase)
 	{
 		gate->Snap(currentPhase);
 	}
+}
+
+bool Stage::FindGate(const std::string& name, Vector3& center, float& rotYDeg) const
+{
+	for (const auto& gate : m_gates)
+	{
+		if (gate->GetData().name != name) continue;
+		center = gate->GetCenter();
+		rotYDeg = gate->GetData().rotYDeg;
+		return true;
+	}
+	return false;
 }
 
 MV1_COLL_RESULT_POLY Stage::CollCheckCameraLine(const Vector3& start, const Vector3& end) const

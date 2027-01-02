@@ -71,6 +71,12 @@ void EnemyAttack::Enter()
 	//撃つ敵は近接の判定を出さない
 	if (!owner->UseAttackCol())return;
 
+	//掛け声//連撃は1撃目だけ//ボスは出さない
+	if (!m_isChain && !owner->IsBoss())
+	{
+		System::GetInstance().GetSoundManager().PlayEnemyVoice(EnemyVoice::Attack);
+	}
+
 	//攻撃の当たり判定を生成する
 	CharacterBase::AttackData attackData = {
 	.attackPower = node.attackPower,

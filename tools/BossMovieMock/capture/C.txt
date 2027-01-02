@@ -1,0 +1,55 @@
+end 330
+show p -99 999
+pos p 0 0 0 -1350 0 0
+anim p -30 Ninja_Idle_Standing_SwordDrawn 0 0.5 1 0
+show s0 -99 999
+show s1 -99 999
+show s2 -99 999
+pos s0 0 0 0 250 180 0
+pos s0 84 0 0 -500 180 0
+pos s1 0 -210 0 380 180 0
+pos s1 84 -190 0 -400 180 0
+pos s2 0 230 0 330 180 0
+pos s2 84 170 0 -440 180 0
+anim s0 -30 Run_Combat_Loop_F_0_RM 0 1 1 0
+anim s1 -30 Run_Combat_Loop_F_0_RM 7 1 1 0
+anim s2 -30 Run_Combat_Loop_F_0_RM 13 1 1 0
+anim s0 84 Hit_Large_Combat_B 4 0.3 0 5
+anim s1 84 Hit_Large_Combat_B 2 0.3 0 5
+anim s2 84 Hit_Large_Combat_B 6 0.3 0 5
+anim s0 128 Kirimomi 20 0.9 0 0
+anim s1 129 Kirimomi 24 0.9 0 0
+anim s2 127 Kirimomi 16 0.9 0 0
+fly s0 128 -24 11 -19 -0.45 0 -7
+fly s1 129 -33 8 -7 -0.45 0 6
+fly s2 127 -17 15 -24 -0.45 0 -5
+show b 60 999
+pos b 60 30 1500 -220 180 0
+pos b 82 30 0 -220 180 0
+anim b 60 JumpLoop 0 0.5 1 0
+anim b 82 JumpEnd 0 1.4 0 3
+anim b 98 Combo_Attack_Wave_05_04 0 0.09 0 10
+anim b 121 Combo_Attack_Wave_05_04 2 0.57 0 0
+anim b 132 Combo_Attack_Wave_05_04 8.3 0.3 0 0
+anim b 168 Roar 0 0.85 0 14
+anim b 260 Idle3 0 0.5 1 25
+cut -30 0 260 -1690 0 150 -1350 60 0
+cam 60 0 260 -1690 0 150 -1350 60 0
+cam 84 120 180 -1570 45 195 -800 52 -1
+cam 168 130 170 -1520 40 205 -800 50 0
+cam 196 140 42 -680 30 225 -220 56 -1
+cam 262 120 48 -740 30 235 -220 60 0
+cam 308 0 260 -1690 0 150 -1350 60 -1
+ev 82 shake 14 20
+ev 82 dust 30 0 -220 15 0
+ev 82 stop 4 0.1
+ev 127 stop 9 0.03
+ev 127 shake 14 18
+ev 127 punch 8 16
+ev 127 wind 30 -110 -220 14 180
+ev 127 blood 0 120 -470 20 230
+ev 196 roar
+ev 196 shake 12 50
+ev 196 punch 8 30
+ev 196 dust 30 0 -220 10 0
+ev 308 hud

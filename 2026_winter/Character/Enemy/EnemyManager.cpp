@@ -2,6 +2,7 @@
 #include "EnemyBase.h"
 #include "Character/Enemy/Swordman/EnemySwordman.h"
 #include "Character/Enemy/Gunner/EnemyGunner.h"
+#include "Character/Enemy/Gunner/EnemyBullet.h"
 #include "Character/Enemy/Bazooka/EnemyBazooka.h"
 #include "Character/Enemy/Bazooka/EnemyBazookaMissile.h"
 #include "Character/Enemy/BossPirate/BossEnemyPirateR1.h"
@@ -78,6 +79,7 @@ void EnemyManager::Update()
 
 	//敵が撃った弾
 	UpdateMissiles();
+	UpdateBullets();
 
 	//死体の数を制限する//m_enemiesを回している途中に消すと壊れるので、Updateの後に行う
 	UpdateCorpses();
@@ -132,6 +134,37 @@ void EnemyManager::UpdateMissiles()
 	);
 }
 
+void EnemyManager::UpdateBullets()
+{
+	for (auto& enemy : m_enemies)
+	{
+		for (auto& bullet : enemy->TakeFiredBullets())
+		{
+			m_bullets.push_back(bullet);
+		}
+	}
+	for (auto& bullet : m_bullets)
+	{
+		bullet->Update();
+	}
+	std::erase_if(m_bullets, [](const std::shared_ptr<EnemyBullet>& bullet)
+		{
+			return bullet->IsFinished();
+		});
+}
+
+void EnemyManager::DrawShots()
+{
+	for (auto& enemy : m_enemies)
+	{
+		enemy->DrawAimLine();
+	}
+	for (auto& bullet : m_bullets)
+	{
+		bullet->Draw();
+	}
+}
+
 void EnemyManager::Draw()
 {
 	for (auto& enemy : m_enemies)
@@ -156,8 +189,9 @@ void EnemyManager::DebugDraw()
 	//攻撃権の使用数と攻撃間隔
 	if (auto tokenMgr = System::GetInstance().GetBattleMgr()->GetAttackTokenMgr().lock())
 	{
-		DrawFormatString(10, 130, GetColor(255, 0, 255), "AttackToken:%d/%d Interval:%.0f",
-			tokenMgr->GetUsedCost(), tokenMgr->GetMaxCost(), (std::max)(tokenMgr->GetGlobalInterval(), 0.0f));
+		DrawFormatString(10, 130, GetColor(255, 0, 255), "AttackToken:%d/%d Shoot:%d/%d Interval:%.0f",
+			tokenMgr->GetUsedCost(), tokenMgr->GetMaxCost(),
+			tokenMgr->GetUsedCost(AttackTokenType::Shoot), tokenMgr->GetMaxCost(AttackTokenType::Shoot), (std::max)(tokenMgr->GetGlobalInterval(), 0.0f));
 	}
 }
 
@@ -206,6 +240,7 @@ void EnemyManager::DebugClearEnemies()
 	m_enemies.clear();
 	m_corpses.clear();
 	m_phaseEnemies.clear();
+	m_bullets.clear();
 	//TODO 飛んでいるミサイルも消す(m_missiles.clear())
 }
 

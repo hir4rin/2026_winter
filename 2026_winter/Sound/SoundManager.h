@@ -12,6 +12,17 @@ namespace
 	constexpr int kSEMasterVolumeDefault = 100;
 }
 
+//敵(雑魚)のボイスを鳴らす場面//割合・優先は SoundManager.cpp の kEnemyVoiceInfos
+enum class EnemyVoice
+{
+	Die,//倒れた
+	Blow,//大きく吹き飛ぶ・腕を斬られる
+	Find,//見つけた
+	Attack,//攻撃
+	Damage,//軽く斬られた
+	Num
+};
+
 struct SeFade
 {
 	int handle = -1;//フェード対象の再生ハンドル
@@ -34,6 +45,8 @@ public:
 	void PlayAttackVoice();
 	//被弾のボイス
 	void PlayDamageVoice();
+	//敵のボイス(敵全体で間隔をあけて、場面ごとの確率で)
+	void PlayEnemyVoice(EnemyVoice voice);
 	bool HasSE(const std::string& name)const;//読めている音か
 	void PlayBgm(const std::string& name);//同じ曲が鳴っていれば何もしない
 	void ChangeBgm(const std::string& name, int fadeFrames);//今の曲をフェードアウトしながら切り替える
@@ -58,6 +71,16 @@ public:
 	bool IsMuted()const { return m_isMuted; }
 
 private:
+	//敵(雑魚)のボイス//値は SoundManager.cpp
+	struct EnemyVoiceInfo
+	{
+		const char* name;//音の名前(Voiceの後ろ)//EnemyDie0.wav のように番号が付く
+		int num;//本数
+		int rate;//流す確率(%)
+		int priority;//小さいほど優先//間隔中でも、前の声より上なら鳴らす
+	};
+	static const EnemyVoiceInfo kEnemyVoiceInfos[static_cast<int>(EnemyVoice::Num)];//EnemyVoiceの順
+
 	//ミュート中なら0を、そうでなければvolumeそのものを返す。ChangeVolumeSoundMemに渡す直前に必ずこれを通す
 	int ApplyMute(int volume)const { return m_isMuted ? 0 : volume; }
 	int CalcBgmVolume(const std::string& name)const;//マスター音量×曲ごとの倍率
@@ -96,6 +119,8 @@ private:
 	std::vector<SeFade> m_seFades;
 
 	int m_voiceCoolFrame = 0;//0になるまで攻撃ボイスを鳴らさない
+	int m_enemyVoiceCoolFrame = 0;//0になるまで、前より優先が上の敵のボイスだけ鳴らす
+	int m_enemyVoicePriority = 0;//最後に鳴らした敵のボイスの優先
 };
 
 

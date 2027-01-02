@@ -164,7 +164,7 @@
     <ClCompile Include="Camera\CameraState\Assasin\AssasinCameraStart.cpp" />
     <ClCompile Include="Camera\CameraState\Assasin\AirAssasinCamera.cpp" />
     <ClCompile Include="Camera\CameraState\Assasin\AirAssasinCameraStart.cpp" />
-    <ClCompile Include="Camera\CameraState\Stage1FazeCamera.cpp" />
+    <ClCompile Include="Camera\CameraState\GateOpenCamera.cpp" />
     <ClCompile Include="Camera\CameraState\Stage2FazeCamera.cpp" />
     <ClCompile Include="Camera\CameraState\UltCameraState.cpp" />
     <ClCompile Include="Camera\CameraState\BattleSmoothCamera.cpp" />
@@ -245,6 +245,10 @@
     <ClCompile Include="Character\Enemy\State\Locomotion\EnemyIdle.cpp" />
     <ClCompile Include="Character\Enemy\Swordman\EnemySwordman.cpp" />
     <ClCompile Include="Character\Enemy\Gunner\EnemyGunner.cpp" />
+    <ClCompile Include="Character\Enemy\Gunner\EnemyAimLine.cpp" />
+    <ClCompile Include="Character\Enemy\Gunner\EnemyBullet.cpp" />
+    <ClCompile Include="Character\Enemy\Gunner\EnemyBulletCol.cpp" />
+    <ClCompile Include="Render\SoftLine3D.cpp" />
     <ClCompile Include="Character\Enemy\Gunner\Part\EnemyGunnerWeapon.cpp" />
     <ClCompile Include="Character\Enemy\Bazooka\EnemyBazooka.cpp" />
     <ClCompile Include="Character\Enemy\BossPirate\BossEnemyPirateR1.cpp" />
@@ -271,6 +275,9 @@
     <ClCompile Include="Character\Enemy\Kingmech\BossEnemyKingmech.cpp" />
     <ClCompile Include="Character\Enemy\ButcherDemon\BossEnemyButcher.cpp" />
     <ClCompile Include="Character\Enemy\ButcherDemon\Part\ButcherHammer.cpp" />
+    <ClCompile Include="Character\Enemy\ButcherDemon\Part\ButcherMovieVictim.cpp" />
+    <ClCompile Include="Character\Enemy\ButcherDemon\State\ButcherAppear.cpp" />
+    <ClCompile Include="Camera\CameraState\ButcherAppearCamera.cpp" />
     <ClCompile Include="Character\Enemy\Bazooka\Part\EnemyBazookaWeapon.cpp" />
     <ClCompile Include="Character\Enemy\State\Defence\EnemyGuard.cpp" />
     <ClCompile Include="Character\Enemy\State\Defence\EnemyGuardBreak.cpp" />
@@ -413,7 +420,7 @@
     <ClInclude Include="Camera\CameraState\Assasin\AssasinCameraStart.h" />
     <ClInclude Include="Camera\CameraState\Assasin\AirAssasinCamera.h" />
     <ClInclude Include="Camera\CameraState\Assasin\AirAssasinCameraStart.h" />
-    <ClInclude Include="Camera\CameraState\Stage1FazeCamera.h" />
+    <ClInclude Include="Camera\CameraState\GateOpenCamera.h" />
     <ClInclude Include="Camera\CameraState\Stage2FazeCamera.h" />
     <ClInclude Include="Camera\CameraState\UltCameraState.h" />
     <ClInclude Include="Camera\CameraState\BattleSmoothCamera.h" />
@@ -500,6 +507,10 @@
     <ClInclude Include="Character\Enemy\State\Locomotion\EnemyIdle.h" />
     <ClInclude Include="Character\Enemy\Swordman\EnemySwordman.h" />
     <ClInclude Include="Character\Enemy\Gunner\EnemyGunner.h" />
+    <ClInclude Include="Character\Enemy\Gunner\EnemyAimLine.h" />
+    <ClInclude Include="Character\Enemy\Gunner\EnemyBullet.h" />
+    <ClInclude Include="Character\Enemy\Gunner\EnemyBulletCol.h" />
+    <ClInclude Include="Render\SoftLine3D.h" />
     <ClInclude Include="Character\Enemy\Gunner\Part\EnemyGunnerWeapon.h" />
     <ClInclude Include="Character\Enemy\Bazooka\EnemyBazooka.h" />
     <ClInclude Include="Character\Enemy\BossPirate\BossEnemyPirateR1.h" />
@@ -526,6 +537,9 @@
     <ClInclude Include="Character\Enemy\Kingmech\BossEnemyKingmech.h" />
     <ClInclude Include="Character\Enemy\ButcherDemon\BossEnemyButcher.h" />
     <ClInclude Include="Character\Enemy\ButcherDemon\Part\ButcherHammer.h" />
+    <ClInclude Include="Character\Enemy\ButcherDemon\Part\ButcherMovieVictim.h" />
+    <ClInclude Include="Character\Enemy\ButcherDemon\State\ButcherAppear.h" />
+    <ClInclude Include="Camera\CameraState\ButcherAppearCamera.h" />
     <ClInclude Include="Character\Enemy\Bazooka\Part\EnemyBazookaWeapon.h" />
     <ClInclude Include="Character\Enemy\State\Defence\EnemyGuard.h" />
     <ClInclude Include="Character\Enemy\State\Defence\EnemyGuardBreak.h" />

@@ -998,7 +998,7 @@ void BossEnemyKingmech::OnDamage(Collider& other, AttackData& data)
 	}
 	else
 	{
-		ChangeState(std::make_shared<EnemyHitGround>(GetWeakPtr(), hitinfo));
+		//ChangeState(std::make_shared<EnemyHitGround>(GetWeakPtr(), hitinfo));
 	}
 }
 

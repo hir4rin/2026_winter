@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>中ボスの登場ムービー 案</title>
+<style>
+:root{--bg:#1b1a18;--panel:#24221f;--line:#3b3833;--ink:#ebe6dc;--sub:#a39c8f;--red:#b5382c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.7 "Yu Gothic UI","Meiryo",sans-serif}
+main{max-width:1180px;margin:0 auto;padding:20px 20px 40px}
+h1{font-size:20px;margin:0 0 12px;font-weight:600}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px 14px;cursor:pointer}
+button:hover{border-color:var(--sub)}button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+button.on{background:var(--ink);color:#1b1a18;border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.sp{width:12px}
+.num{font-variant-numeric:tabular-nums;color:var(--sub);min-width:9em}
+.v{position:relative;background:#000;overflow:hidden;aspect-ratio:16/9}
+.v video{width:100%;height:100%;display:block}
+.v::before,.v::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;z-index:1;transition:height .2s}
+.v::before{top:0}.v::after{bottom:0}
+.bars .v::before,.bars .v::after{height:10%}
+.strip{display:flex;height:44px;position:relative;margin-top:8px;cursor:pointer;gap:2px}
+.strip div{background:var(--panel);padding:0 8px;font-size:13px;line-height:44px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex-basis:0;min-width:0}
+.strip div.now{background:#4a4640}
+.strip i{position:absolute;top:0;bottom:0;width:2px;background:var(--red);pointer-events:none}
+.note{display:grid;grid-template-columns:5em 1fr;gap:4px 12px;margin:16px 0 0;max-width:800px}
+.note dt{color:var(--sub)}.note dd{margin:0}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#grid p{margin:4px 0 0;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:700px){#grid{grid-template-columns:1fr}.strip div{font-size:11px;padding:0 4px}}
+</style></head><body><main>
+<h1>中ボスの登場ムービー 案</h1>
+<div class="row" id="tabs"></div>
+<section id="one"><div class="v"><video id="vid" muted playsinline preload="auto"></video></div>
+<div class="strip" id="strip"></div></section>
+<section id="grid" hidden></section>
+<div class="row">
+<button id="play">停止</button><button id="back" aria-label="1コマ戻る">◀ 1コマ</button><button id="fwd" aria-label="1コマ進む">1コマ ▶</button>
+<span class="num" id="num"></span>
+<span id="speeds" class="row" style="margin:0"></span><span class="sp"></span>
+<button id="bars">上下の黒帯</button>
+</div>
+<dl class="note" id="note"></dl>
+</main><script>
+const P={
+A:{t:"A 影が迫る",ctrl:361,cuts:[[1,"鬼の足元だけ"],[115,"見上げる"],[154,"横なぎ"],[201,"吠える"],[295,"戻る"],[361,"戦闘"]],
+ n:[["流れ","剣兵がこちらへ歩く後ろに、鬼の足元だけが付いてくる。剣兵が振り向いたところを石槌で横なぎ。剣兵がカメラの真上を飛び越える。"],["良い所","歩く→気づく→やられる、が1体で分かりやすい。鬼の大きさを剣兵と比べられる。"],["気になる所","4案の中ではBの次に長い。"]]},
+B:{t:"B 壁だと思ったら鬼（決定）",ctrl:485,cuts:[[1,"横から歩く"],[195,"見上げる"],[259,"横なぎ"],[280,"車にぶつかる"],[325,"吠える"],[419,"戻る"],[485,"戦闘"]],
+ n:[["流れ","横を歩く剣兵の奥に、顔の見えない体が現れる。見上げると鬼。殴られた剣兵は白いバンまで飛んで、そのまま死ぬ。床に血が残る。"],["良い所","飛んだ先まで見せるので力の強さが一番伝わる。倒れた剣兵が戦闘が始まっても残る。"],["気になる所","一番長い。バンの位置に合わせて作るので、ほかの場所では使えない。"]]},
+C:{t:"C カットなしで3体まとめて",ctrl:321,cuts:[[1,"3体が走ってくる"],[82,"鬼が降ってくる"],[131,"まとめて横なぎ"],[181,"吠える"],[275,"戻る"],[321,"戦闘"]],
+ n:[["流れ","戦闘が始まると思わせて、剣兵3体の後ろに鬼が降ってきて全員を吹き飛ばす。"],["良い所","操作していた画面から一度も切れずにつながる。プレイヤーの目線のまま見られる。"],["気になる所","一撃のときの鬼が小さめ。土煙で剣兵が少し隠れる。"]]},
+D:{t:"D 短い版（ボスチャレンジ用）",ctrl:192,cuts:[[1,"屋上"],[38,"降ってくる"],[70,"吠える"],[150,"戻る"],[192,"戦闘"]],
+ n:[["流れ","屋上に鬼が降ってきて吠えるだけ。剣兵は出ない。"],["良い所","何度も挑戦する場所なので短い。"],["気になる所","吹き飛ばす場面は無い。A〜Cのどれかと組み合わせる前提。"]]}};
+const $=i=>document.getElementById(i),vid=$("vid"),FPS=60;let cur="A",rate=1,playing=true,gv=[];
+const esc=s=>s;
+for(const k in P){const b=document.createElement("button");b.textContent=P[k].t;b.dataset.k=k;b.onclick=()=>show(k);$("tabs").append(b);
+ const d=document.createElement("div");d.innerHTML=`<div class="v"><video muted playsinline loop preload="auto" src="${k}.mp4"></video></div><p>${P[k].t}・操作できるまで ${(P[k].ctrl/FPS).toFixed(1)}秒</p>`;$("grid").append(d);gv.push(d.querySelector("video"));}
+{const b=document.createElement("button");b.textContent="4つ並べる";b.dataset.k="all";b.onclick=()=>show("all");$("tabs").append(b);}
+for(const [r,t] of [[1,"等速"],[.5,"1/2"],[.25,"1/4"]]){const b=document.createElement("button");b.textContent=t;b.dataset.r=r;b.onclick=()=>{rate=r;apply()};$("speeds").append(b);}
+const vids=()=>cur==="all"?gv:[vid];
+const frame=v=>Math.min(Math.floor(v.currentTime*FPS+1e-3)+1,Math.max(1,Math.round((v.duration||9)*FPS)));
+function seek(f){vids().forEach(v=>{const n=Math.round((v.duration||9)*FPS);v.currentTime=(Math.max(1,Math.min(n,f))-.5)/FPS})}
+function apply(){vids().forEach(v=>{v.playbackRate=rate;playing?v.play().catch(()=>{}):v.pause()});$("play").textContent=playing?"停止":"再生";
+ document.querySelectorAll("[data-r]").forEach(b=>b.classList.toggle("on",+b.dataset.r===rate))}
+function show(k,f){vid.pause();gv.forEach(v=>v.pause());cur=k;const all=k==="all";$("one").hidden=all;$("grid").hidden=!all;$("note").hidden=all;
+ document.querySelectorAll("[data-k]").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+ if(all){gv.forEach(v=>{const g=()=>{v.currentTime=f?Math.min(v.duration-.01,(f-.5)/FPS):0};v.readyState?g():v.addEventListener("loadedmetadata",g,{once:true})});apply();return}
+ vid.src=k+".mp4";vid.loop=true;vid.addEventListener("loadedmetadata",()=>{strip();if(f)seek(f)},{once:true});
+ $("note").innerHTML=P[k].n.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("")+`<dt>長さ</dt><dd>操作できるまで ${(P[k].ctrl/FPS).toFixed(1)}秒</dd>`;apply()}
+function strip(){const n=Math.round(vid.duration*FPS),c=P[cur].cuts;$("strip").innerHTML=c.map((x,i)=>{const e=i+1<c.length?c[i+1][0]:n;return `<div style="flex-grow:${e-x[0]}" title="${x[1]}" data-f="${x[0]}">${x[1]}</div>`}).join("")+"<i></i>"}
+$("strip").onclick=e=>{const r=$("strip").getBoundingClientRect();seek(Math.round((e.clientX-r.left)/r.width*vid.duration*FPS))};
+$("play").onclick=()=>{playing=!playing;apply()};
+const step=d=>{playing=false;const f=frame(vids()[0]);apply();seek(f+d)};
+$("back").onclick=()=>step(-1);$("fwd").onclick=()=>step(1);
+$("bars").onclick=()=>{document.body.classList.toggle("bars");$("bars").classList.toggle("on")};
+addEventListener("keydown",e=>{if(e.code==="Space"&&e.target.tagName!=="BUTTON"){e.preventDefault();$("play").click()}if(e.code==="ArrowLeft")step(-1);if(e.code==="ArrowRight")step(1)});
+(function tick(){const v=vids()[0];if(v.duration){const f=frame(v);$("num").textContent=`${f} F・${(f/FPS).toFixed(2)}秒`;
+ if(cur!=="all"){const i=$("strip").querySelector("i");if(i)i.style.left=v.currentTime/v.duration*100+"%";let now=null;$("strip").querySelectorAll("div").forEach(d=>{d.classList.remove("now");if(f>=+d.dataset.f)now=d});now&&now.classList.add("now")}}requestAnimationFrame(tick)})();
+const h=location.hash.slice(1).split(",");if(h[1])playing=false;show(P[h[0]]||h[0]==="all"?h[0]:"A",+h[1]||0);
+</script></body></html>

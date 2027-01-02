@@ -411,8 +411,10 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 	const bool isPartBreak =
 		(m_trainingPartBreak == TrainingPartBreak::Always) ||
 		(m_trainingPartBreak == TrainingPartBreak::Normal && Utility::IsHitRate(static_cast<int>(data.brokenRate * m_status.partBreakRate)));
+	bool isBrokenNow = false;//この攻撃で部位破壊したか
 	if (!m_isPartBroken && isPartBreak)
 	{
+		isBrokenNow = true;
 		OnPartBreak();
 		if (auto recorder = System::GetInstance().GetBattleMgr()->GetResultRecorder().lock()) recorder->AddTechnique(ResultData::Technique::PartBreak);
 		PlayPartBreakBlood();
@@ -486,10 +488,30 @@ void EnemyBase::OnDamage(Collider& other, AttackData& data)
 		.isKirimomi = data.isKirimomi,
 	};
 
+	const bool isDropHit = data.knockBackPower.y < 0.0f || hitinfo.isKirimomi;//叩きつけ・キリモミ吹っ飛び
+
+	//ボイス//1回の攻撃で1つだけ//下の処理で体力が1に戻ることがあるので、その前に見る
+	//死ぬ予定の敵(空中コンボ中)はもう鳴らさない
+	if (!m_isDieOut)
+	{
+		auto& sound = System::GetInstance().GetSoundManager();
+		if (m_hp <= 0)
+		{
+			sound.PlayEnemyVoice(EnemyVoice::Die);
+		}
+		else if (isDropHit || isBrokenNow)
+		{
+			sound.PlayEnemyVoice(EnemyVoice::Blow);
+		}
+		else if (!isGuardDamageOnly)
+		{
+			sound.PlayEnemyVoice(EnemyVoice::Damage);
+		}
+	}
+
 	//体力が0になったときの処理
 	if (m_hp <= 0)
 	{
-		const bool isDropHit = data.knockBackPower.y < 0.0f || hitinfo.isKirimomi;
 		if (isDropHit)
 		{
 			//叩きつけ・キリモミ吹っ飛びは、吹き飛んでから着地したときに死ぬ(EnemyHitDropがEnemyDieに切り替える)
@@ -728,6 +750,11 @@ float EnemyBase::GetMaxAttackRange()const
 	return maxRange;
 }
 
+AttackTokenType EnemyBase::GetAttackTokenType(int) const
+{
+	return AttackTokenType::Melee;
+}
+
 bool EnemyBase::CountInterval(float& timer, float interval)
 {
 	float timeScale = System::GetInstance().GetTimeScale();
@@ -889,7 +916,7 @@ std::shared_ptr<EnemyStateBase> EnemyBase::NextAfterIdle()
 	const int attackIndex = SelectAttackIndex();
 	//攻撃できて攻撃権が取れたら予備動作へ
 	auto tokenMgr = System::GetInstance().GetBattleMgr()->GetAttackTokenMgr().lock();
-	if (attackIndex >= 0 && tokenMgr && tokenMgr->Request(*this))
+	if (attackIndex >= 0 && tokenMgr && tokenMgr->Request(*this, 1, GetAttackTokenType(attackIndex)))
 	{
 		m_currentAttackIndex = attackIndex;
 		return 	std::make_shared<EnemyAttackPre>(GetWeakPtr());
@@ -908,7 +935,7 @@ std::shared_ptr<EnemyStateBase> EnemyBase::NextOnArrived()
 	//攻撃できて攻撃権が取れたら予備動作へ
 	const int attackIndex = SelectAttackIndex();
 	auto tokenMgr = System::GetInstance().GetBattleMgr()->GetAttackTokenMgr().lock();
-	if (attackIndex >= 0 && tokenMgr && tokenMgr->Request(*this))
+	if (attackIndex >= 0 && tokenMgr && tokenMgr->Request(*this, 1, GetAttackTokenType(attackIndex)))
 	{
 		m_currentAttackIndex = attackIndex;
 		return std::make_shared<EnemyAttackPre>(GetWeakPtr());
@@ -1314,6 +1341,10 @@ void EnemyBase::ApplyPersonality()
 		{
 			m_status.partBreakRate = std::stof(tokens[EnemyPersonalityType::PartBreakRate]);
 		}
+		if (hasValue(EnemyPersonalityType::CanShoot))
+		{
+			m_status.canShoot = std::stoi(tokens[EnemyPersonalityType::CanShoot]) != 0;
+		}
 		return;
 	}
 	assert(false && "EnemyPersonality.csvにこの名前の性格がありません");
@@ -1393,6 +1424,7 @@ void EnemyBase::DieByStolenWeapon()
 	}
 
 	m_hp = 0;
+	System::GetInstance().GetSoundManager().PlayEnemyVoice(EnemyVoice::Die);
 	if (m_hitCol) m_hitCol->SetIsActive(false);
 	if (IsFloor())
 	{

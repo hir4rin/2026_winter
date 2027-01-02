@@ -67,7 +67,7 @@ void EnemyCaution::Update()
 	{
 		owner->m_targetPos = owner->TargetPlayerPos();
 	}
-	owner->CautionMove(owner->m_targetPos, owner->GetMaxAttackRange());
+	owner->CautionMove(owner->m_targetPos, owner->GetKeepDistance());
 }
 
 void EnemyCaution::Exit()

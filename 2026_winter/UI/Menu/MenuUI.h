@@ -20,6 +20,10 @@ public:
 	void SetItems(const std::vector<std::string>& items) { m_items = items; }
 	//項目の上に小さい字で出す札(空なら出さない)。名前はその下に出す
 	void SetItemLabels(const std::vector<std::string>& labels) { m_itemLabels = labels; }
+	//一覧を丸ごと入れ替える(isForward: 右から入る。戻るときは左から)
+	void ChangeList(const std::vector<std::string>& items, const std::vector<std::string>& labels, int cursor, bool isForward);
+	//下のボタン説明に「B 戻る」を出すか
+	void SetShowBackGuide(bool isShow) { m_isShowBackGuide = isShow; }
 	//カーソルが変わったら選択帯のアニメをやり直す
 	void SetCursor(int cursor);
 	//image: 画像モードのときに敷く画像(-1 なら画像なし)。名前が変わると前の画像から斬って替わる
@@ -49,6 +53,8 @@ protected:
 	void DrawSelectBar(float x, float y, float w, float h);
 	//選んだ項目の文字の横のずれ(選ぶと飛び出し、外れると戻る)
 	float ItemTextOffsetX(int index) const;
+	//一覧が入れ替わった直後の、項目の出てくる割合(0〜1)
+	float ItemInRate(int index) const;
 	//選択帯のY(前の項目から滑ってくる)
 	float SelectBarY() const;
 	//項目の札と名前を描く(枠からはみ出す分は切る)
@@ -95,6 +101,9 @@ protected:
 	int m_selectFrame = 0;//カーソルが変わってからのフレーム
 	int m_prevCursor = -1;//1つ前のカーソル(まだ動かしていなければ-1)
 	int m_decideFrame = -1;//決定してからのフレーム(決定していなければ-1)
+	int m_listFrame = 999;//一覧が入れ替わってからのフレーム
+	float m_listInDir = 1.0f;//項目が入ってくる側(1:右 -1:左)
+	bool m_isShowBackGuide = false;
 
 	//出てくる演出用(パネルごとに変えて描く)
 	float m_alpha = 1.0f;
@@ -110,6 +119,7 @@ protected:
 	int m_rainHandle = -1;
 	int m_vignetteHandle = -1;
 	int m_buttonAHandle = -1;
+	int m_buttonBHandle = -1;
 
 	int m_titleFont = -1;
 	int m_itemFont = -1;

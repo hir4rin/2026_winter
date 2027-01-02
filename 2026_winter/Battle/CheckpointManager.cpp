@@ -2,6 +2,7 @@
 #include "Character/Player/Player.h"
 #include "DataLoader/DataManager.h"
 #include "Render/EffectManager.h"
+#include "Main/System.h"
 #include "EffekseerForDXLib.h"
 #include "DxLib.h"
 #include <algorithm>
@@ -57,6 +58,17 @@ void CheckpointManager::Update()
 		break;
 	}
 
+	UpdateIdleEffect();
+}
+
+void CheckpointManager::ActivateByPhase(int phase)
+{
+	for (int i = m_lastIndex + 1; i < static_cast<int>(m_checkpoints.size()); i++)
+	{
+		if (m_checkpoints[i].phase != phase)continue;
+		Activate(i, true);
+		break;
+	}
 	UpdateIdleEffect();
 }
 
@@ -131,6 +143,7 @@ void CheckpointManager::Activate(int index, bool isPlayEffect)
 		const CheckpointData& cp = m_checkpoints[index];
 		EffectManager::GetInstance().Play(AsyncData::CheckpointActivateEffect, cp.position,
 			cp.rotYDeg * DX_PI_F / 180.0f, kEffectScale);
+		System::GetInstance().GetSoundManager().PlaySE("Checkpoint");
 
 		//触れたご褒美//始まりの起動済みでは増やさない
 		if (auto p = m_player.lock())p->OnCheckpointActivated();

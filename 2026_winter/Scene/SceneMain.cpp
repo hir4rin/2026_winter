@@ -39,6 +39,7 @@
 #include "Stage/Phase/PhaseAreaEditor.h"
 #include "Stage/Phase/CheckpointEditor.h"
 #include "UI/UIManager.h"
+#include "Camera/CameraState/GateOpenCamera.h"
 #include "Camera/CameraState/PlayerStartMovieCamera/PlayerStartMovieCutCamera.h"
 #include "Camera/CameraState/PlayerStartMovieCamera/PlayerStartMovieLandCamera.h"
 #include "imgui.h"
@@ -46,6 +47,7 @@
 namespace
 {
 	constexpr int kBgmFadeFrame = 30;//前のシーンのBGMからの切り替え
+	constexpr int kChallengeBossPhase = 2;//強敵挑戦のボスが出るフェーズ(PhaseStage008・009)
 	constexpr int kStartVoiceFrame = 50;//チャプター0が始まってから「任務を開始する」まで(フェードイン30F＋間)
 	//グリッドの範囲と間隔
 	constexpr float kGridRange = 500.0f;
@@ -107,6 +109,8 @@ SceneMain::~SceneMain()
 	if (auto bloodMgr = m_battleManager->GetBloodDecalMgr().lock()) bloodMgr->Terminate();
 	m_player.reset();
 	m_stage.reset();
+	//エフェクトはシーンの持ち物ではないので、止めないと次のシーンに残る
+	EffectManager::GetInstance().StopAll();
 	//シェーダーは毎回コンパイルすると重いので消さない(Application::Terminate で消す)
 	ModelShaderManager::GetInstance().ResetSceneState();
 	if (m_lightHandle != -1)
@@ -198,6 +202,11 @@ void SceneMain::Init()
 	{
 		System::GetInstance().GetSoundManager().ChangeBgm(stageInfo.bgm, kBgmFadeFrame);
 	}
+	else if (stageInfo.isBossChallenge && !m_respawn)
+	{
+		//ボスの曲は登場演出の後(PhaseManager)
+		System::GetInstance().GetSoundManager().FadeOutBgm(kBgmFadeFrame);
+	}
 	//チャプター0(列車)の始まりは画面が明けてから「任務を開始する」
 	if (m_stageType == StageType::Train && !m_respawn) m_startVoiceFrame = kStartVoiceFrame;
 	m_phaseManager = std::make_shared<PhaseManager>();
@@ -205,7 +214,16 @@ void SceneMain::Init()
 	{
 		DataManager::GetInstance().LoadPhaseFlow(stageInfo.enemySpawnNumber);
 		DataManager::GetInstance().LoadPhaseAreas(stageInfo.enemySpawnNumber);
-		const int startPhase = respawnCp ? respawnCp->phase : 0;
+		int startPhase = 0;
+		if (respawnCp)
+		{
+			startPhase = respawnCp->phase;
+		}
+		else if (stageInfo.isBossChallenge && m_respawn)
+		{
+			startPhase = kChallengeBossPhase;//再戦は登場演出を飛ばす
+		}
+		m_phaseManager->SetStageBgm(stageInfo.bgm);
 		m_phaseManager->Init(m_enemyManager, m_player, startPhase, m_respawn ? m_respawn->killCount : 0);
 		if (m_respawn) m_stage->SnapGates(m_phaseManager->GetCurrentPhase());
 	}
@@ -234,8 +252,8 @@ void SceneMain::Init()
 	m_battleManager->Init();
 	System::GetInstance().SetBattleMgr(m_battleManager);
 	if (auto bloodMgr = m_battleManager->GetBloodDecalMgr().lock()) bloodMgr->Init(m_stage->GetStageModelHandle(), m_stage->GetStageViewHandle());
-	//記録は死ぬ前の続きから
-	if (m_respawn)
+	//記録は死ぬ前の続きから(強敵挑戦は毎回0から)
+	if (m_respawn && !stageInfo.isBossChallenge)
 	{
 		if (auto recorder = m_battleManager->GetResultRecorder().lock()) *recorder = m_respawn->recorder;
 	}
@@ -399,12 +417,16 @@ void SceneMain::NormalUpdate()
 	m_enemyManager->Update();
 	if (m_training) m_training->Update();
 	m_phaseManager->Update();
+	UpdateGateMovie();//同じフレームで扉のカメラに替わらないと、追従カメラが入力止めを解いてしまう
+	//ムービーが手前のチェックポイントを飛び越えるので、終わったら踏んだことにする
+	if (m_phaseManager->TakeMidBossMovieEnd()) m_checkpointManager->ActivateByPhase(m_phaseManager->GetCurrentPhase());
 	m_checkpointManager->Update();
-	m_stage->UpdateGates(m_phaseManager->GetCurrentPhase());//押し戻しの前に開け閉めする	FrameProfiler::GetInstance().Mark("Upd:Enemy");
+	m_stage->UpdateGates(m_phaseManager->GetGatePhase());//押し戻しの前に開け閉めする	FrameProfiler::GetInstance().Mark("Upd:Enemy");
 	m_stage->Update();
 	CollisionManager::GetInstance().Update();
 	FrameProfiler::GetInstance().Mark("Upd:Collision");
 	System::GetInstance().Update();
+	m_battleManager->SetIsClearTimeStopped(IsChallengeTimeStopped());
 	m_battleManager->Update();//Systemでタイムスケールを戻した後に更新する
 
 	//エンディング(最後のフェーズの遷移表の event が Ending)
@@ -474,6 +496,20 @@ bool SceneMain::CanOpenTutorial() const
 	return true;
 }
 
+void SceneMain::UpdateGateMovie()
+{
+	if (!m_phaseManager->IsGateMovieReady())return;
+	if (!CanOpenTutorial())return;//血殺などの演出が終わるまで待つ
+	if (m_player->GetHp() <= 0)return;//死ぬ演出を邪魔しない
+
+	Vector3 gatePos;
+	float gateRotY = 0.0f;
+	if (!m_stage->FindGate(m_phaseManager->TakeGateMovie(), gatePos, gateRotY))return;
+
+	m_battleManager->SetIsEventPlaying(true);//戻ると追従カメラが解く
+	m_cameraManager->ChangeState(std::make_shared<GateOpenCamera>(m_cameraManager, gatePos, gateRotY));
+}
+
 void SceneMain::StartEnding()
 {
 	if (!m_stage->HasTunnel())
@@ -482,6 +518,18 @@ void SceneMain::StartEnding()
 		return;
 	}
 	m_ending = std::make_unique<TunnelEnding>(m_stage, m_player, m_cameraManager);
+}
+
+bool SceneMain::IsChallengeTimeStopped() const
+{
+	if (!StageData::GetInfo(m_stageType).isBossChallenge)return false;
+	if (m_battleManager->GetIsEventPlaying())return true;
+	//生きているボスがいる間だけ進める
+	for (const auto& enemy : m_enemyManager->GetEnemies())
+	{
+		if (enemy->IsBoss() && enemy->GetHp() > 0)return false;
+	}
+	return true;
 }
 
 RespawnInfo SceneMain::MakeRespawnInfo() const
@@ -544,6 +592,7 @@ void SceneMain::FadeInDraw()
 void SceneMain::NormalDraw()
 {
 	if (m_skyBox) m_skyBox->Draw();
+	m_stage->DrawFar();
 	m_stageColorGrade.DrawBackground();
 
 	//DrawGrid();
@@ -565,6 +614,7 @@ void SceneMain::NormalDraw()
 	FrameProfiler::GetInstance().Mark("Draw:Enemy");
 
 	m_player->Draw();
+	m_enemyManager->DrawShots();
 	//奪った武器はエフェクトより前に描く(後だとEffekseerの描画の状態が残ってテクスチャが白くなる)
 	FrameProfiler::GetInstance().Mark("Draw:Player");
 

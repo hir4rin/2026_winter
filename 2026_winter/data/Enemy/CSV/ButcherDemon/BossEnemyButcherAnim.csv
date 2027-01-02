@@ -1,6 +1,6 @@
 #key,animName,animSpeed
 #立ち・移動//歩きの速さは足が滑らないようにmoveSpeedと合わせる,,
-Idle,Idle3,0.5
+Idle,Butcher_Idle,0.5
 Walk,Walk_F,0.5
 WalkMain,Walk_F,1
 Run,Walk_F,1
@@ -30,7 +30,7 @@ Kirimomi,GetHit_F2,1
 KnockDownStart,KnockStart,1
 KnockDownLoop,KnockLoop,1
 KnockDownEnd,KnockEnd,1
-Death,Death2,0.6
+Death,Death2,0.4
 HitDeath,Death2,0.6
 #ガードはしない//共通のステートが名前を探すので入れておく,,
 BlockStart,Block_Start,1

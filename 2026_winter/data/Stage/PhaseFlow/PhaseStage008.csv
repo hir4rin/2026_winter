@@ -1,0 +1,4 @@
+#from,condition,param,to,event
+0,Start,,1,None
+1,Timer,2,2,BossAppear
+2,AllDead,,-1,GameClear

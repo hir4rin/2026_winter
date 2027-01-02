@@ -28,6 +28,8 @@ public:
 
 	//自己ベスト(Save/BestScore.txt。1行に「ステージ番号 スコア」。無ければ0)
 	static int LoadBestScore(int stage);
+	//強敵挑戦の一番早い撃破タイム(Save/BestTime.txt。1行に「ステージ番号 フレーム」。無ければ0)
+	static int LoadBestTime(int stage);
 
 private:
 	//フェード用の黒い板を描画する
@@ -37,6 +39,10 @@ private:
 
 	//自己ベストを保存する
 	static void SaveBestScore(int stage, int score);
+	static void SaveBestTime(int stage, int frame);
+	//「ステージ番号 値」の行のファイルを読み書きする
+	static int LoadRecord(const char* path, int stage);
+	static void SaveRecord(const char* path, int stage, int value);
 
 	StageType m_stageType;
 	ResultUI m_ui;

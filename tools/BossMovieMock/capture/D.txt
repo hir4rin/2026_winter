@@ -1,0 +1,24 @@
+origin 0 0 1400 0
+end 215
+show p -99 999
+pos p 0 0 0 -1000 0 0
+anim p -30 Ninja_Idle_Standing_SwordDrawn 0 0.5 1 0
+show b 14 999
+pos b 14 0 1700 0 180 0
+pos b 38 0 0 0 180 0
+anim b 14 JumpLoop 0 0.5 1 0
+anim b 38 JumpEnd 0 1.2 0 3
+anim b 62 Roar 0 0.85 0 12
+anim b 154 Idle3 0 0.5 1 20
+cut -30 170 42 -520 0 120 0 62 0
+cam 40 170 42 -520 0 200 0 60 0
+cam 150 135 48 -560 0 235 0 60 0
+cam 192 0 260 -1340 0 150 -1000 60 -1
+ev 38 shake 16 24
+ev 38 dust 0 0 0 10 0
+ev 38 ground 0 0 -60 6 180
+ev 88 roar
+ev 88 shake 12 50
+ev 88 punch 8 30
+ev 88 dust 0 0 0 9 0
+ev 192 hud

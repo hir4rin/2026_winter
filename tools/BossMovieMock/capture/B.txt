@@ -1,0 +1,53 @@
+start -120
+end 425
+show s0 -999 193.9
+pos s0 -120 603 0 -520 270 0
+pos s0 105 130 0 -520 270 0
+pos s0 128 110 0 -520 350 2
+anim s0 -120 Walk_Loop_F_0_RM 0 0.41 1 0
+anim s0 105 Idle 0 0.5 1 12
+anim s0 170 Kirimomi 20 0.9 0 0
+fly s0 170 -46 6.6 0 -0.5 0 6
+show s1 194 999
+pos s1 194 -985 30 -520 90 0
+pos s1 204 -930 0 -520 90 0
+anim s1 194 Kirimomi 42 0.9 0 0
+anim s1 203 Kirimomi 50 0 0 0
+show b -999 999
+pos b 0 10 0 -270 180 0
+anim b -120 Idle3 0 1.45 1 0
+anim b 132 Combo_Attack_Wave_05_04 0 0.07 0 16
+anim b 163 Combo_Attack_Wave_05_04 2 0.57 0 0
+anim b 174 Combo_Attack_Wave_05_04 8.3 0.3 0 0
+anim b 222 Roar 0 0.85 0 14
+anim b 314 Idle3 0 1.45 1 25
+show p 320 999
+pos p 0 0 0 -1350 0 0
+anim p -120 Ninja_Idle_Standing_SwordDrawn 0 0.5 1 0
+cut -120 583 118 -940 583 112 -520 28 0
+cam 105 110 118 -940 110 112 -520 28 0
+cam 118 110 118 -940 110 112 -520 28 0
+cam 148 150 45 -880 50 235 -380 52 -1
+cam 170 150 45 -870 45 235 -380 52 0
+cut 181 -560 120 -980 -960 90 -500 55 0
+cam 222 -545 120 -990 -960 75 -500 53 0
+cut 222 160 38 -700 15 225 -270 56 0
+cam 316 130 45 -770 15 235 -270 60 0
+cam 382 0 260 -1690 0 150 -1350 60 -1
+ev 169 stop 9 0.03
+ev 169 shake 14 18
+ev 169 punch 8 16
+ev 169 wind 10 -110 -270 14 180
+ev 169 blood 90 120 -500 20 270
+ev 171 decal 40 0 -520 270 1
+ev 194 stop 4 0.1
+ev 194 shake 18 22
+ev 194 dust -960 0 -520 8 0
+ev 194 blood -950 60 -520 20 90
+ev 196 decal -975 0 -520 90 0
+ev 203 decal -930 0 -520 90 1
+ev 250 roar
+ev 250 shake 12 50
+ev 250 punch 8 30
+ev 250 dust 10 0 -270 9 0
+ev 382 hud

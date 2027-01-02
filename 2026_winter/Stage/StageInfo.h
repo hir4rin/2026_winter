@@ -14,6 +14,8 @@ enum class StageType : int
 	Cyber,//ステージ1。NINJA GAIDEN 4 Chapter1 を参考にしたサイバーパンクの街(UnityのCyberStageToolで生成)
 	Tutorial,//列車とステージ1の間。壁キック・壁走り・暗殺を教える(UnityのTutorialStageToolで生成)
 	Training,//トレーニングルーム。四角い部屋で壁走り・壁キックと広場(UnityのTrainingRoomToolで生成)
+	BossKingmech,//強敵挑戦。屋上でKingmechと1対1(UnityのBossArenaToolで生成)
+	BossButcher,//強敵挑戦。屋上で中ボスと1対1(ステージはBossKingmechと同じ)
 	Num
 };
 
@@ -38,6 +40,7 @@ struct StageInfo
 	const char* chapter = nullptr;//チャプター番号の表示(無ければチャプターではない)
 	const char* highlight = nullptr;//ステージセレクトの備考に出す見どころ(無ければ出さない)
 	const char* chapterLabel = nullptr;//ステージセレクトの一覧で名前の左に小さく出す札
+	bool isBossChallenge = false;//強敵挑戦か(撃破タイムを競う・遠くの街を描く)
 };
 
 
@@ -52,6 +55,8 @@ namespace StageData
 		{ "紅雨の機巧都市", "紅い雨が降りしきる夜の機巧都市。\n摩天楼の奥で、鋼の王が目を覚ます。", AsyncData::CyberStageModel, AsyncData::CyberStageColModel, false, 5, 5, true, "data/Stage/CyberStage/Sky", 300, StageType::Num, "Stage_Cyber", "チャプター2", "強敵 キングメカ", "CHAPTER 2" },
 		{ "影渡りの操車場", "操車場に響くのは、己の足音だけ。\n影を渡り、気づかれる前に斬れ。", AsyncData::TutorialStageModel, AsyncData::TutorialStageColModel, false, 6, 6, true, "data/Stage/CyberStage/Sky", 180, StageType::Cyber, "Stage_Tutorial", "チャプター1", "壁キック・壁走り・暗殺", "CHAPTER 1" },
 		{ "トレーニング", "思うままに技を試せる鍛錬の間。\n敵の数や動きを変えて、腕を磨け。", AsyncData::TrainingRoomModel, AsyncData::TrainingRoomColModel, false, 7, 7, false, nullptr, 300, StageType::Num, "Stage_Training", nullptr, "敵や設定を変えて練習" },
+		{ "鋼の王", "摩天楼の頂で、鋼の王が待つ。\n一対一。何秒で斬り伏せられるか。", AsyncData::BossArenaModel, AsyncData::BossArenaColModel, false, 8, 8, true, "data/Stage/CyberStage/Sky", 120, StageType::Num, nullptr, "ボスチャレンジ", "キングメカと一騎打ち", "CHALLENGE", true },
+		{ "石槌の鬼", "石槌を振るう鬼が、夜の屋上に立つ。\n黒く染まった一撃を、力でねじ伏せろ。", AsyncData::BossArenaModel, AsyncData::BossArenaColModel, false, 9, 9, true, "data/Stage/CyberStage/Sky", 90, StageType::Num, nullptr, "ボスチャレンジ", "石槌の鬼と一騎打ち", "CHALLENGE", true },
 	} };
 
 	inline const StageInfo& GetInfo(StageType type)

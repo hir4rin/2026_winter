@@ -6,8 +6,8 @@
 4,AllDead,B,5,None,,
 5,EnterArea,Area_Holo,6,None,,
 6,AllDead,C,7,None,,
-7,EnterArea,Area_Industrial,8,None,,
-8,AllDead,D,9,None,,
+7,EnterArea,Area_Industrial,8,MidBossAppear,,
+8,AllDead,D,9,GateOpen,Shaft2_Shutter,90
 9,EnterArea,Area_Room,10,None,,
 10,AllDead,E,11,None,,
 11,EnterArea,Area_Valley,12,None,,

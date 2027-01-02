@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>銃兵の SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>銃兵の SE の候補</h1>
+  <div class="hint">2027/01/02 に audiostock で選んだ候補。秒数は試聴用の音を測った「実際に鳴っている長さ」。<b>耳では選んでいない</b>。「▶ 試聴」で公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。落としたら知らせてください(ゲームに入れるのは Claude)。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"shot", name:"① 発砲(1発ごと)", aim:"一番よく聞く音。0.3秒おきに3回鳴るので、余韻が短い(0.4秒くらいで静かになる)物が向く。1つ選ぶ。",
+   list:[
+   [63726,"ドン(銃声、単発)","0:02","鳴るのは0.26秒。切れがよく、3連射でも濁りにくい",1],
+   [1160220,"アサルトライフルの発砲音(セミオート)","0:03","鳴るのは0.32秒。銃の見た目と合う。1160227・1160230 も同じシリーズ",1],
+   [160907,"バキューン！ライフル銃声 その1","0:02","鳴るのは0.41秒。低めで太い",1],
+   [60920,"【銃声音005】ピストルやライフル発砲音","0:00","鳴るのは0.32秒",0],
+   [71231,"【銃/単発/バン/バーン/効果音】","0:00","鳴るのは0.32秒",0],
+   [456955,"アサルト ライフル シュートクローズ06","0:02","鳴るのは0.36秒。シリーズで一番低い",0],
+   [398295,"レーザー光線銃-銃声","0:01","SF寄り。鳴るのは0.24秒",1],
+   [1679730,"レーザーガン　発射音","0:00","SF寄り。鳴るのは0.50秒",0],
+   [105686,"ビームライフル発射音 タイプ4（ショート）","0:01","SF寄り。0.67秒なので次の発砲と重なる",0],
+ ]},
+ { id:"lock", name:"② 狙いが固定された(避ける合図)", aim:"線が太く光る瞬間。撃つまで約0.23秒しか無いので、ごく短い音。プレイヤーが横へ避ける合図になるので、6つの中で一番大事。",
+   list:[
+   [815843,"ピコ（ロックオン、決定音などに）","0:00","鳴るのは0.21秒。撃つ前に鳴り終わる",1],
+   [224447,"ピピッ（タイマー・アラーム・通知・計測）","0:00","2回鳴って0.18秒で終わる",1],
+   [119885,"コックピットなどの細かい電子音_05","0:01","0.13秒。とても高い音",0],
+   [119882,"コックピットなどの細かい電子音_03","0:01","0.19秒。高い音。ボスのミサイルの予告と同じシリーズ",0],
+   [815842,"ピュイ（ロックオンの音）","0:00","0.31秒。発砲に少し重なる",0],
+   [1558647,"標的をロックオンした時のSE","","長さは未確認。長ければ頭だけ使う",0],
+ ]},
+ { id:"ready", name:"③ 構えて狙い始める", aim:"線が出る瞬間(撃つ1秒前)。画面の外の銃兵に気づかせる音。",
+   list:[
+   [71919,"銃をチャッと構える","0:00","0.49秒",1],
+   [161059,"カチャ！銃を構える装填音 その2","0:02","0.37秒",1],
+   [161058,"カチャ！銃を構える装填音 その1","0:02","0.41秒",0],
+   [402027,"ガチャン（重火器を構える音）","0:01","0.48秒。重め",0],
+   [402025,"ガチャ（重火器を構える音）","0:01","0.54秒。重め",0],
+   [789515,"Gun ピストル・拳銃を構える1 ガチャ","0:00","0.17秒。短い",0],
+ ]},
+ { id:"reload", name:"④ リロード", aim:"約1.65秒の動き。プレイヤーには「斬り込む隙」の合図になる。「外す＋付ける＋ボルト」の3つを選ぶと、動きに合わせて1本につなげる。1本で済ませるなら下の方から1つ。",
+   list:[
+   [311002,"アサルトライフルの弾倉を外す（重め）","0:01","組み合わせ 1/3",1],
+   [311003,"アサルトライフルの弾倉を付ける（重め）","0:01","組み合わせ 2/3",1],
+   [310996,"ライフル銃のボルトハンドルをすばやく引く","0:01","組み合わせ 3/3",1],
+   [311004,"アサルトライフルの弾倉を外す（軽め）","0:01","1/3 の軽い版",0],
+   [311005,"アサルトライフルの弾倉を付ける（軽め）","0:01","2/3 の軽い版",0],
+   [60883,"ライフルやショットガンのリロード音","0:01","1本で済ませる用。0.83秒",1],
+   [60880,"リロードしてから薬莢が落ちる音","0:01","1本で済ませる用。1.46秒で動きの長さに近い",0],
+   [101807,"銃のリロード チャッ、カッ","0:00","1本で済ませる用。0.65秒",0],
+ ]},
+ { id:"wall", name:"⑤ 弾が壁に当たる", aim:"避けたとき、後ろの壁で3回続けて鳴る。短い物がよい。ゲームでは発砲より小さくする。",
+   list:[
+   [596119,"弾丸が金属に衝突する弾丸の跳弾","0:00","0.25秒。596118〜596124 の7本",1],
+   [510974,"銃弾シングルシンプルな小さな金属跳弾","0:02","0.16秒",1],
+   [596121,"弾丸が金属に衝突する弾丸の跳弾","0:00","0.10秒。一番短い",0],
+   [513946,"跳弾で様々な銃のショット。銃弾、跳弾","0:01","0.27秒",0],
+   [52547,"跳弾（銃弾が壁で跳ね返る）","0:00","0.88秒なので3発分が重なる",0],
+   [525398,"銃弾の衝撃","0:01","0.21秒。低く鈍い",0],
+ ]},
+ { id:"punch", name:"⑥ 銃床打ちの振り", aim:"近づいたときに銃で殴る。重い物を振る風切り。",
+   list:[
+   [232232,"ブン！風切り・振り回し音1","0:02","0.61秒",1],
+   [232234,"ブン！風切り・振り回し音2","0:03","0.66秒",1],
+   [1643803,"ヒュン！鋭い攻撃の風切り音","0:00","0.27秒。1643799〜1643806。軽めで剣兵にも使える",0],
+   [175250,"ヒュッ！武器や球の風切り音","0:00","0.28秒。軽い",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("gunner_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("gunner_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

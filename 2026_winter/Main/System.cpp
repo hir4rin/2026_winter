@@ -54,6 +54,9 @@ namespace
 	const std::string kTutorialStageColModelPath = "data/Stage/TutorialStage/TutorialStageCol.mv1";
 	const std::string kTrainingRoomModelPath = "data/Stage/TrainingRoom/TrainingRoom.mv1";
 	const std::string kTrainingRoomColModelPath = "data/Stage/TrainingRoom/TrainingRoomCol.mv1";
+	const std::string kBossArenaModelPath = "data/Stage/BossArena/BossArena.mv1";
+	const std::string kBossArenaColModelPath = "data/Stage/BossArena/BossArenaCol.mv1";
+	const std::string kBossArenaBackModelPath = "data/Stage/BossArenaBack/BossArenaBack.mv1";
 
 	//スキルエフェクト確認用
 	const std::string kDebugGhostDashEffectPath = "data/Effect/Skill/GhostDash.efk";
@@ -260,6 +263,12 @@ void System::BeginLoadStage(StageType type, bool isAsync)
 	case StageType::Tutorial:
 		LoadStageModel(AsyncData::TutorialStageModel, kTutorialStageModelPath);
 		LoadStageModel(AsyncData::TutorialStageColModel, kTutorialStageColModelPath);
+		break;
+	case StageType::BossKingmech:
+	case StageType::BossButcher:
+		LoadStageModel(AsyncData::BossArenaModel, kBossArenaModelPath);
+		LoadStageModel(AsyncData::BossArenaColModel, kBossArenaColModelPath);
+		LoadStageModel(AsyncData::BossArenaBackModel, kBossArenaBackModelPath);
 		break;
 	case StageType::Training:
 		LoadStageModel(AsyncData::TrainingRoomModel, kTrainingRoomModelPath);
@@ -477,6 +486,9 @@ void System::Terminate()
 	MV1DeleteModel(m_asyncHandles[AsyncData::TutorialStageColModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::TrainingRoomModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::TrainingRoomColModel]);
+	MV1DeleteModel(m_asyncHandles[AsyncData::BossArenaModel]);
+	MV1DeleteModel(m_asyncHandles[AsyncData::BossArenaColModel]);
+	MV1DeleteModel(m_asyncHandles[AsyncData::BossArenaBackModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::StageModel]);
 	MV1DeleteModel(m_asyncHandles[AsyncData::StageModelCollider]);
 	DeleteEffekseerEffect(m_asyncHandles[AsyncData::AreaWallEffect]);

@@ -7,6 +7,7 @@
 class EnemyBase;
 class Player;
 class EnemyBazookaMissile;
+class EnemyBullet;
 
 class EnemyManager
 {
@@ -17,6 +18,7 @@ public:
 	void AddEnemy(std::shared_ptr<EnemyBase> enemy);//初期化済みの敵を登録する//テストで使う用
 	void Update();
 	void Draw();
+	void DrawShots();//照準線と弾//深度を書かないので、プレイヤーの後に呼ぶ
 	//デバッグ描画//文字を出すので、3D・UIを描き終わった後に呼ぶこと//F3で表示を切り替える
 	void DebugDraw();
 	//デバッグ用のImGuiウィンドウ(HasDebugWindowがtrueの敵だけ)//F2で表示/非表示
@@ -42,6 +44,7 @@ private:
 	void SpawnEnemy();
 	void UpdateCorpses();//死体の数が上限を超えたら、古い順に消す
 	void UpdateMissiles();//敵が撃った弾を受け取って動かし、終わったものを消す
+	void UpdateBullets();//銃の弾//やることはミサイルと同じ
 
 	std::shared_ptr<EnemyBase> CreateEnemy(const EnemySpawnData& data);//配置データ1つ分の敵を作る
 
@@ -54,6 +57,7 @@ private:
 	std::vector<std::shared_ptr<EnemyBase>> m_enemies;
 	std::deque<std::shared_ptr<EnemyBase>> m_corpses;//死体を死んだ順に並べたもの
 	std::vector<std::shared_ptr<EnemyBazookaMissile>> m_missiles;//敵が撃った弾//撃った敵が倒されても飛び続ける
+	std::vector<std::shared_ptr<EnemyBullet>> m_bullets;//銃の弾
 
 	std::weak_ptr<Player> m_player;//プレイヤーの弱参照
 

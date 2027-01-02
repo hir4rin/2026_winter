@@ -45,7 +45,10 @@ void BattleManager::Update()
 	//床の血の跡の更新
 	m_bloodDecalMgr->Update();
 	//クリアタイム・コンボの切れ目
-	m_resultRecorder->Update();
+	if (!m_isClearTimeStopped)
+	{
+		m_resultRecorder->Update();
+	}
 }
 
 bool BattleManager::TakeScreenBloodRequest()

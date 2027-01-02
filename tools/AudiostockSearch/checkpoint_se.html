@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>チェックポイントの SE の候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>チェックポイントを取ったときの SE の候補</h1>
+  <div class="hint">1/3 に audiostock のタイトル・説明文で選んだ候補。<b>耳では選んでいない</b>。「▶ 試聴」で audiostock の公式の埋め込みプレイヤーが出る(ウォーターマーク入り)。気に入ったら「これにする」に印(ブラウザに残る)。①か③から1つ、合えば②を重ねる。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"set", name:"① 1本で使う(光・鈴・箏)", aim:"踏んだ瞬間に1回鳴らす。見た目は 青白い閃光 → 輪が2つ広がる → 鬼火がはじけて胸の高さに集まる → 文字が上へ消える(約1.3秒)。回復とゲージももらえるので「ほっとする・助かった」と感じる音。今は仮の音(火がボッ＋りん)が鳴る。",
+   list:[
+   [1261571,"神秘的な衝撃きらり・箏の効果音","0:05","本物の箏で「きらり」。和の世界観に合い、リザルトや UI の和風の音とそろう。5秒あるので余韻は切る",1],
+   [1756079,"複数の鈴が鳴る儀式向けの神鈴音01","0:02","神社の鈴が一斉に1回。足元の紋・鬼火(神事っぽさ)に合う",1],
+   [1756082,"勢いよく豊かに響く多数の神鈴の音02","0:02","上より勢いがある。戦闘の曲に埋もれにくそう",0],
+   [1645003,"[ピシュイーン]光魔法・閃光　神秘的","0:03","光の柱が立つ見た目に合う。説明に「イベント成功時やバフにも」",1],
+   [818808,"チリリン　風鈴　神秘的　和風","0:02","南部鉄器の風鈴。静かで短い",0],
+   [106525,"ゴーン（魔法にも使えそうなきれいな音）","0:02","サイバーなシステムの起動音にも、と説明にある。鐘のような美しい音",0],
+   [1090683,"セーブ、柔らかい光エフェクト、シュワン","0:02","セーブ用。やわらかい",0],
+   [1051126,"和風上昇ベル","0:03","和風の音階で上がるベル。アイテム取得っぽい明るさ",0],
+ ]},
+ { id:"fire", name:"② 重ねる(鬼火が灯る)", aim:"①に薄く重ねると、鬼火がはじける瞬間がはっきりする。無くてもよい。",
+   list:[
+   [1375401,"ボッと炎が点く","0:01","0.6秒。「ろうそくの炎が勝手に点くホラーなイメージ」と説明にあり、鬼火に近い",1],
+   [1088280,"火を灯す(吹き消す)フッ＋ボウッ","0:01","1.0秒",0],
+   [104444,"幽霊出現（鬼火出現）","0:02","名前は鬼火そのもの。お化け屋敷っぽく、こわい・おどける方に寄るかも",0],
+ ]},
+ { id:"game", name:"③ チェックポイント用に作られた音", aim:"ゲームらしく分かりやすい。明るめなので、世界観から浮かないかを聞いて確かめる。",
+   list:[
+   [1275630,"チェックポイント、コンティニュー_A","0:01","アクションゲームで通過したときのイメージ。B(1275631)より高い",0],
+   [1275631,"チェックポイント、コンティニュー_B","0:01","A より低い",0],
+   [789451,"Anime 結界を張る音 術・杖の音 1","0:03","術で瞬時に結界を張るイメージ。2(789453)・3(789454)もある",0],
+   [822788,"明るい雰囲気のチェックポイント到達時の音","0:02","明るくキラキラ。このゲームには明るすぎるかも",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("checkpoint_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("checkpoint_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

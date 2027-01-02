@@ -10,11 +10,12 @@ namespace
 	constexpr float kAnimEndFrame = 41.0f;
 	
 	constexpr float kJustDodgeMoveSpeed = 10.0f;
+	constexpr float kCounterStartFrame = 10.0f;//ここから反撃を出せる//早く押した分は覚えておく
 	constexpr float kAfterImageInterval = 4.0f;//残像を置く間隔(自分の時間)
 }
 
-PlayerStateJustDodge::PlayerStateJustDodge(std::weak_ptr<Player> player, PlayerStateDodge::AvoidState avoidState)
-	:PlayerState(player), m_avoidState(avoidState)
+PlayerStateJustDodge::PlayerStateJustDodge(std::weak_ptr<Player> player, PlayerStateDodge::AvoidState avoidState, std::weak_ptr<EnemyBase> dodgedEnemy)
+	:PlayerState(player), m_avoidState(avoidState), m_dodgedEnemy(dodgedEnemy)
 {
 	//playerが既に破棄されていたら早期リターンする
 	if (m_owner.expired())return;
@@ -70,8 +71,17 @@ void PlayerStateJustDodge::Update()
 		m_afterImageTimer += kAfterImageInterval;
 	}
 
-	//ジャスト回避後の確定反撃も後ほど用意する
-
+	//X・Yで反撃//回避した相手へ飛んでいく
+	if (!input.IsPressed("LB") && (input.IsTriggered("X") || input.IsTriggered("Y")))
+	{
+		m_isCounterReserved = true;
+	}
+	m_frame += timeScale * player->m_ownTimeScale;
+	if (m_isCounterReserved && m_frame >= kCounterStartFrame)
+	{
+		player->ChangeState(std::make_shared<PlayerStateDashAttack>(m_owner, true, m_dodgedEnemy));
+		return;
+	}
 
 	//モーションが終わったら、入力の有無でMoveかIdleに遷移する
 	if (player->m_anim.GetAnimEndFlag())

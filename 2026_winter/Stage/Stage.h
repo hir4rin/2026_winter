@@ -23,6 +23,8 @@ public:
 
 	void Update();
 	void Draw()const;
+	/// <summary>まわりの街(遠景)を描く。Draw より先に呼ぶ。無いステージは何もしない</summary>
+	void DrawFar()const;
 	void OnCollision(Collider& other)override;
 	int GetStageModelHandle()const { return m_stageModelHandle;}
 	int GetStageViewHandle()const { return m_stageViewHandle; }
@@ -36,6 +38,8 @@ public:
 	/// <summary>扉(ゲート)を今のフェーズに合わせて開け閉めする</summary>
 	void UpdateGates(int currentPhase);
 	void SnapGates(int currentPhase);//動かさずにそのフェーズの状態にする(リスポーン用)
+	/// <summary>名前の扉の真ん中と向きを返す(無ければfalse)。閉まっている間に呼ぶ</summary>
+	bool FindGate(const std::string& name, Vector3& center, float& rotYDeg)const;
 	/// <summary>扉の当たり判定の線枠(デバッグ用。閉まっているものは赤)</summary>
 	void DrawGateCols()const;
 	/// <summary>
@@ -110,6 +114,7 @@ private:
 
 	int m_stageModelHandle;
 	int m_stageViewHandle;
+	int m_farHandle = -1;//まわりの街(強敵挑戦だけ)
 
 	//列車ステージのトンネル(見た目だけ。列車の進む向きと逆に流し続ける)
 	int m_tunnelHandle = -1;

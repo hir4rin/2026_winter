@@ -208,6 +208,10 @@ bool CameraManager::IsStageCollisionCamera() const
 	if (m_currentState && m_currentState->GetCameraType() == CameraStateBase::Type::EndingCamera) return false;
 	//次の目的地を見るカメラは注視点が前に動くので、補正の戻りでカメラが寄って見える
 	if (m_currentState && m_currentState->GetCameraType() == CameraStateBase::Type::LookingNextCamera) return false;
+	//扉を見るカメラは、線が扉に当たって寄ってしまう
+	if (m_currentState && m_currentState->GetCameraType() == CameraStateBase::Type::GateOpenCamera) return false;
+	//中ボスのムービーはカットの表どおりに置く
+	if (m_currentState && m_currentState->GetCameraType() == CameraStateBase::Type::ButcherAppearCamera) return false;
 	//登場演出は置いた位置のまま(C8は通常のカメラへつなぐので判定する)
 	if (m_currentState)
 	{
@@ -280,9 +284,10 @@ const char* CameraManager::GetCameraTypeName(int type)
 	case CameraStateBase::Type::Movie1Camera: return "Movie1Camera";
 	case CameraStateBase::Type::UltCamera: return "UltCamera";
 	case CameraStateBase::Type::LockOnCamera: return "LockOnCamera";
-	case CameraStateBase::Type::Stage1FazeCamera: return "Stage1FazeCamera";
+	case CameraStateBase::Type::GateOpenCamera: return "GateOpenCamera";
 	case CameraStateBase::Type::BossAppearCamera: return "BossAppearCamera";
 	case CameraStateBase::Type::BossAppearRiseCamera: return "BossAppearRiseCamera";
+	case CameraStateBase::Type::ButcherAppearCamera: return "ButcherAppearCamera";
 	case CameraStateBase::Type::Stage2FazeCamera: return "Stage2FazeCamera";
 	case CameraStateBase::Type::FinishingSecondCamera: return "FinishingSecondCamera";
 	case CameraStateBase::Type::AssasinCamera: return "AssasinCamera";

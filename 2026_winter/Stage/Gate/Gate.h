@@ -25,6 +25,7 @@ public:
 	const GateData& GetData()const { return m_data; }
 	float GetOpenRate()const { return m_openRate; }
 	bool IsOpenTarget()const { return m_isOpenTarget; }
+	const Vector3& GetCenter()const { return m_camCenter; }//閉じているときの、見えている扉の真ん中
 	/// <summary>当たり判定の箱の線枠(デバッグ用)</summary>
 	void DrawCol(unsigned int color)const;
 	/// <summary>カメラ用の箱の線枠(デバッグ用)</summary>

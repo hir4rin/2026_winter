@@ -147,11 +147,8 @@ void PlayerStateStartMovie::Update()
 
 void PlayerStateStartMovie::Exit()
 {
-	auto player = m_owner.lock();
-	if (!player) return;
-	player->SetIsActive(true);
-	System::GetInstance().GetBattleMgr()->SetIsEventPlaying(false);
-	//着地の前に抜けたときも音を残さない
+	//着地の前に抜けたときも音とエフェクトを残さない
+	//シーンごと消えるとき(~Player)は player が取れないので、先に片付ける
 	System::GetInstance().GetSoundManager().StopSE("FallRush");
 	System::GetInstance().GetSoundManager().FadeOutSE("FallWind", kWindFadeFrame);
 	StopFallTrail();
@@ -159,6 +156,11 @@ void PlayerStateStartMovie::Exit()
 	m_fallTrailEffect = -1;
 	if (m_landEffect != -1) DeleteEffekseerEffect(m_landEffect);
 	m_landEffect = -1;
+
+	auto player = m_owner.lock();
+	if (!player) return;
+	player->SetIsActive(true);
+	System::GetInstance().GetBattleMgr()->SetIsEventPlaying(false);
 }
 
 void PlayerStateStartMovie::DebugDraw()

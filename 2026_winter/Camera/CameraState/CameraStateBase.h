@@ -64,7 +64,7 @@ public:
 		Movie1Camera = 1,
 		UltCamera = 2,
 		LockOnCamera = 3,
-		Stage1FazeCamera = 5,
+		GateOpenCamera = 5,//扉が開くところを見せる
 		BossAppearCamera = 6,
 		Stage2FazeCamera = 7,
 		FinishingSecondCamera = 9,
@@ -90,6 +90,7 @@ public:
 		LookingNextCamera = 32,
 		GuardBreakCamera = 33,//ガードブレイクで奪った武器を使う間(雑魚)
 		BossAppearRiseCamera = 34,//ボスの登場演出 起き上がりを見上げる
+		ButcherAppearCamera = 35,//中ボスの登場ムービー
 
 		
 

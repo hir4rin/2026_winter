@@ -17,6 +17,7 @@ namespace
 	constexpr float kBossFovOffset = 30.0f;//ボス戦で視野角を広げる角度(度)
 	constexpr float kBossFovBlendFrame = 60.0f;//広げるのにかけるフレーム数
 	constexpr int kBossBgmFadeFrame = 60;//ステージの曲からボスの曲への切り替え
+	constexpr int kStageBgmFadeFrame = 90;//中ボスを倒してステージの曲に戻す
 	constexpr float kBossAttackRiseScale = 1.22f;//ボス戦の攻撃の上昇の倍率//高さは2乗で効くので約1.5倍
 }
 
@@ -80,6 +81,7 @@ void PhaseManager::Update()
 	//ボスの登場演出の間は進めない
 	if (UpdateBossAppearMovie())return;
 	m_phaseFrame++;
+	m_gateMovieTimer += System::GetInstance().GetTimeScale();//倒れるアニメと同じ進み方
 
 	//次のフェーズへ進条件を満たしたかを調べ、満たしたら次のを出すようにする
 
@@ -115,6 +117,14 @@ void PhaseManager::StartFromPhase(int phase, int killCount)
 		ApplyBossSettings(0.0f);
 		break;
 	}
+	//中ボス戦の頭からなら曲だけ
+	for (const auto& t : m_transitions)
+	{
+		if (t.event != PhaseEvent::MidBossAppear || t.to != phase)continue;
+		m_isMidBossBattle = true;
+		PlayBossBgm(0);
+		break;
+	}
 }
 
 void PhaseManager::ApplyBossSettings(float fovBlendFrame)
@@ -126,7 +136,24 @@ void PhaseManager::ApplyBossSettings(float fovBlendFrame)
 		cameraMgr->SetFovOffset(kBossFovOffset, fovBlendFrame);
 	}
 	player->SetAttackRiseScale(kBossAttackRiseScale);
-	System::GetInstance().GetSoundManager().ChangeBgm("Boss", fovBlendFrame > 0.0f ? kBossBgmFadeFrame : 0);
+	int bgmFade = 0;
+	if (fovBlendFrame > 0.0f)bgmFade = kBossBgmFadeFrame;
+	PlayBossBgm(bgmFade);
+}
+
+void PhaseManager::PlayBossBgm(int fadeFrame)
+{
+	const char* name = "Boss";
+	if (auto enemyMgr = m_enemyManager.lock())
+	{
+		for (const auto& enemy : enemyMgr->GetEnemies())
+		{
+			if (!enemy->IsBoss() || enemy->GetIsLifeZero())continue;
+			name = enemy->GetBossBgm();
+			break;
+		}
+	}
+	System::GetInstance().GetSoundManager().ChangeBgm(name, fadeFrame);
 }
 
 bool PhaseManager::StartBossAppearMovie()
@@ -139,6 +166,24 @@ bool PhaseManager::StartBossAppearMovie()
 		if (!enemy->StartAppearMovie())continue;
 		m_appearBoss = enemy;
 		m_isBossAppearMovie = true;
+		m_isMidBossMovie = false;
+		return true;
+	}
+	return false;
+}
+
+bool PhaseManager::StartMidBossMovie()
+{
+	auto enemyMgr = m_enemyManager.lock();
+	if (!enemyMgr)return false;
+	for (const auto& enemy : enemyMgr->GetEnemies())
+	{
+		if (enemy->GetIsLifeZero())continue;
+		if (!enemy->StartMidBossMovie())continue;
+		m_appearBoss = enemy;
+		m_isBossAppearMovie = true;
+		m_isMidBossMovie = true;
+		m_isMidBossBattle = true;
 		return true;
 	}
 	return false;
@@ -151,14 +196,30 @@ bool PhaseManager::UpdateBossAppearMovie()
 	if (boss && boss->IsAppearMoviePlaying())return true;
 
 	m_isBossAppearMovie = false;
+	if (m_isMidBossMovie)
+	{
+		m_isMidBossMovieEnd = true;
+		PlayBossBgm(kBossBgmFadeFrame);//吠えた所でもう流れている//途中で抜けたとき用
+		return false;
+	}
 	ApplyBossSettings(kBossFovBlendFrame);
 	return false;
 }
 
 void PhaseManager::ChangePhase(int next, PhaseEvent event, const std::string& eventParam, int eventDelay)
 {
+	const int prevPhase = m_currentPhase;
 	m_currentPhase = next;
 	m_phaseFrame = 0;
+	m_gateMovieName.clear();//見せる前に次へ進んだら、やめてふつうに開ける
+	m_gateMovieTimer = 0.0f;
+
+	//中ボスを倒した
+	if (m_isMidBossBattle)
+	{
+		m_isMidBossBattle = false;
+		if (m_stageBgm)System::GetInstance().GetSoundManager().ChangeBgm(m_stageBgm, kStageBgmFadeFrame);
+	}
 
 	if (auto enemyMgr = m_enemyManager.lock())
 	{
@@ -184,6 +245,9 @@ void PhaseManager::ChangePhase(int next, PhaseEvent event, const std::string& ev
 		if (StartBossAppearMovie())break;
 		ApplyBossSettings(kBossFovBlendFrame);
 		break;
+	case PhaseEvent::MidBossAppear:
+		StartMidBossMovie();
+		break;
 	case PhaseEvent::GameClear:
 		//printfDx("GameClear\n");//仮
 		break;
@@ -193,6 +257,11 @@ void PhaseManager::ChangePhase(int next, PhaseEvent event, const std::string& ev
 		break;
 	case PhaseEvent::Ending:
 		m_isEndingRequested = true;
+		break;
+	case PhaseEvent::GateOpen:
+		m_gateMovieName = eventParam;
+		m_gateMovieDelay = eventDelay;
+		m_gateMoviePrevPhase = prevPhase;
 		break;
 	default:
 		break;
@@ -342,6 +411,31 @@ bool PhaseManager::TakeEndingRequest()
 	const bool isRequested = m_isEndingRequested;
 	m_isEndingRequested = false;
 	return isRequested;
+}
+
+bool PhaseManager::TakeMidBossMovieEnd()
+{
+	const bool isEnd = m_isMidBossMovieEnd;
+	m_isMidBossMovieEnd = false;
+	return isEnd;
+}
+
+bool PhaseManager::IsGateMovieReady() const
+{
+	return !m_gateMovieName.empty() && m_gateMovieTimer >= static_cast<float>(m_gateMovieDelay);
+}
+
+std::string PhaseManager::TakeGateMovie()
+{
+	std::string name = m_gateMovieName;
+	m_gateMovieName.clear();//ここから扉が開き始める
+	return name;
+}
+
+int PhaseManager::GetGatePhase() const
+{
+	if (!m_gateMovieName.empty())return m_gateMoviePrevPhase;
+	return m_currentPhase;
 }
 
 bool PhaseManager::IsInArea(const PhaseArea& area, const Vector3& pos) const

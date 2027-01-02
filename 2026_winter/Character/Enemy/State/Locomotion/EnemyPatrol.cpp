@@ -116,6 +116,11 @@ void EnemyPatrol::Update()
 	if (CanSeePlayer())
 	{
 		owner->m_isPlayerFound = true;
+		//自分で見つけた敵だけ//仲間は OnAlerted で気づく
+		if (!owner->IsBoss())
+		{
+			System::GetInstance().GetSoundManager().PlayEnemyVoice(EnemyVoice::Find);
+		}
 		owner->ChangeState(owner->NextOnPlayerFound());
 	}
 }
@@ -227,5 +232,6 @@ bool EnemyPatrol::CanSeePlayer() const
 	if (!owner) return false;
 	auto player = owner->m_player.lock();
 	if (!player) return false;
+	if (owner->IsSightBlocked())return false;//壁越しには気づかない(銃兵だけ)
 	return IsInView(player->GetRigidBody().GetPos());
 }

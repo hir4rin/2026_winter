@@ -6,22 +6,13 @@
 
 namespace
 {
-	struct Preset
-	{
-		COLOR_F dark;//暗い所の色
-		COLOR_F bright;//明るい所の色
-		float blackLevel;//これより暗いと dark
-		float whiteLevel;//これより明るいと bright
-		int backR, backG, backB;//背景の色
-	};
-
-	const Preset kRedPreset = { { 0.06f, 0.0f, 0.0f, 1.0f }, { 1.0f, 0.08f, 0.06f, 1.0f }, 0.02f, 0.55f, 120, 0, 0 };
-	const Preset kGrayPreset = { { 0.02f, 0.02f, 0.02f, 1.0f }, { 0.8f, 0.8f, 0.8f, 1.0f }, 0.02f, 0.55f, 40, 40, 40 };
-
 	//実フレームで進める
 	constexpr float kFadeInFrame = 8.0f;
 	constexpr float kFadeOutFrame = 15.0f;
 }
+
+const StageColorGrade::Preset StageColorGrade::kRedPreset = { { 0.06f, 0.0f, 0.0f, 1.0f }, { 1.0f, 0.08f, 0.06f, 1.0f }, 0.02f, 0.55f, 120, 0, 0 };
+const StageColorGrade::Preset StageColorGrade::kGrayPreset = { { 0.02f, 0.02f, 0.02f, 1.0f }, { 0.8f, 0.8f, 0.8f, 1.0f }, 0.02f, 0.55f, 40, 40, 40 };
 
 void StageColorGrade::Update(bool isActive, Type type)
 {

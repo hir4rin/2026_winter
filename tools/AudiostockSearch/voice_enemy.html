@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>敵のボイスの候補</title>
+<style>
+:root{--bg:#141012;--panel:#1e181b;--line:#3a2c31;--text:#eee6e8;--sub:#9d8b91;--acc:#c0283a;--acc2:#e9c46a;--ok:#5fb37a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 16px}
+h1{margin:0 0 6px;font-size:18px}
+.hint{color:var(--sub);font-size:12px}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+nav a{color:var(--sub);text-decoration:none;border:1px solid var(--line);padding:3px 10px;border-radius:12px;font-size:12px}
+nav a:hover{border-color:var(--acc);color:var(--text)}
+.all{background:#0c0a0b;color:var(--text);border:1px solid var(--acc);border-radius:12px;padding:3px 12px;cursor:pointer;font-size:12px;margin-left:auto}
+main{padding:12px 16px 60px;max-width:1100px}
+section{margin:22px 0 10px}
+h2{font-size:15px;color:var(--acc2);margin:0 0 4px;border-left:3px solid var(--acc);padding-left:8px}
+.aim{font-size:13px;margin:0 0 10px 11px;color:var(--sub)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:8px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.card.pick{border-color:var(--ok)}
+.head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.rank{color:var(--acc2);font-weight:bold}
+.title a{color:var(--text);font-weight:bold;text-decoration:none}
+.title a:hover{text-decoration:underline}
+.meta{color:var(--sub);font-size:12px}
+.why{margin:4px 0 6px;font-size:12px;color:var(--sub)}
+.star{color:var(--acc2);font-size:11px;border:1px solid var(--acc2);border-radius:10px;padding:0 6px}
+iframe{width:100%;height:100px;border:0;display:block}
+.load{background:#0c0a0b;color:var(--sub);border:1px solid var(--line);border-radius:4px;padding:6px 12px;cursor:pointer;font-size:12px}
+label.pk{margin-left:auto;color:var(--sub);font-size:12px;display:flex;gap:4px;align-items:center;cursor:pointer}
+#summary{margin-top:6px;font-size:12px;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>敵のボイスの候補</h1>
+  <div class="hint">1/2 に audiostock から探した男性の声。<b>耳では選んでいない</b>(題名と説明文だけ)。雑魚は8本(①3・②2・③1・④2)あれば足りる。「おすすめ」は、できるだけ同じ人(むとこー)でそろえた組。Kingmech は機械なので声は無し。</div>
+  <nav id="nav"><button class="all" id="all">▶ このページの試聴を全部出す</button></nav>
+  <div id="summary"></div>
+</header>
+<main id="list"></main>
+
+<script>
+// [番号, 名前, 長さ, メモ, おすすめ]
+const GROUPS = [
+ { id:"atk", name:"① 攻撃の掛け声(3本)", aim:"振り始めに約30%。短い物ほど、剣の音とぶつからない。",
+   list:[
+   [1103192,"「うおりゃ！」成人男性攻撃掛け声","0:00","むとこー",1],
+   [1103194,"「へやぁ！」成人男性攻撃掛け声","0:01","むとこー",1],
+   [1297538,"「は！」成人男性の攻撃掛け声","0:00","むとこー",1],
+   [1550931,"おらぁ！","","N•Tchannel。ガタイの良い男性・軽い攻撃",0],
+   [800830,"ふんっ!","","南乃 秀。豪快",0],
+   [800856,"やぁっ","","南乃 秀。熱血",0],
+   [132829,"はっ！（男）","","侍風の男・怒り",0],
+   [98450,"てぁあ！（掛け声・攻撃）","","島岡宏実。青年",0],
+   [98634,"ふっ！！（剣を振るなどの気合の声）","","島岡宏実。青年",0],
+ ]},
+ { id:"hit", name:"② 斬られた・軽い(2本)", aim:"毎回鳴らすとうるさいので約25%。「うっ」「ぐっ」くらいの短い物。",
+   list:[
+   [1103209,"「うっ！」成人男性被弾","0:00","むとこー",1],
+   [1297535,"「ぐ・・・」成人男性被弾","0:00","むとこー",1],
+   [1103211,"「うぉ」成人男性被弾","0:00","むとこー",0],
+   [1103206,"「うぅ！」成人男性被弾","0:00","むとこー",0],
+   [1137628,"ダメージ03 「ウッ！」 体の大きな男","","Hiraoka Kotaro。筋肉質な大男。バズーカ兵・中ボスにも",0],
+   [1137620,"ダメージ01 「オゥ！」 体の大きな男","0:00","Hiraoka Kotaro",0],
+   [97895,"うっ （ダメージを受けた時）","","島岡宏実。青年",0],
+   [98425,"うぐっ・・！！","","島岡宏実。青年",0],
+ ]},
+ { id:"big", name:"③ 大きく吹き飛ぶ・腕を斬られる(1本)", aim:"打ち上げ・吹き飛び・部位破壊・ガードブレイク。手応えに直結するので必ず鳴らす。",
+   list:[
+   [1473959,"「ぐはぁ」成人男性被弾音声","0:00","むとこー",1],
+   [1103210,"「うっはぁ」成人男性被弾","0:00","むとこー",0],
+   [1103212,"「うあ・・・」成人男性被弾","0:01","むとこー",0],
+   [800827,"ぬわぁ！","0:00","南乃 秀",0],
+   [830691,"アー！","","悲痛な叫び",0],
+   [400582,"男-短い悲鳴","","効果音のほう。痛み・格闘",0],
+ ]},
+ { id:"die", name:"④ 倒れる・断末魔(2本)", aim:"約70%。囲まれて続けて倒すので、1秒くらいまでの短い物。",
+   list:[
+   [1474090,"「う、うわー！」成人男性被弾音声","0:01","むとこー。弱気な男。断末魔・モブ",1],
+   [1078266,"ぐわあああ","0:01","神奈川県産もやし。やられる・断末魔",1],
+   [1047871,"ぎゃあああ","0:02","神奈川県産もやし。断末魔・死亡",0],
+   [1037650,"ぐわあああああ","0:01","よもつ醜女。RPG・格闘ゲーム向け",0],
+   [800828,"ぬわあぁぁぁ！","0:01","南乃 秀",0],
+   [800845,"うわぁぁ！","","南乃 秀の番号の並び",0],
+   [77679,"ぐぁー（うわー）悲鳴、ダメージ受ける","","攻撃を受けた男性の叫び",0],
+   [97898,"うわああああ（戦闘不能時02・長め）","","島岡宏実。青年・長い",0],
+ ]},
+ { id:"asn", name:"⑤ 暗殺・確殺される(1本・余裕があれば)", aim:"叫ばせず、詰まったうめき声。静かに殺した感じが出る。",
+   list:[
+   [139126,"斬られた人のうめき声","0:02","Y8MD。時代劇",1],
+   [498790,"うめき声（男）-5つの効果;痛みを...","0:18","SoundIdeas。題名では5つ入り。切り分けて ② にも使えそう",0],
+   [589788,"男性：痛みを伴ううなり声、うめき声...","","うなり・うめき・短い悲鳴",0],
+   [906519,"うめき声を上げる男性-痛みを伴う-...","","",0],
+ ]},
+ { id:"find", name:"⑥ 見つかった(1本・余裕があれば)", aim:"気づいた最初の1体だけ。「いたぞ！」そのままの物は検索では見つからなかった。",
+   list:[
+   [98666,"敵か！","0:00","島岡宏実。青年・焦り",1],
+   [78160,"そこだ！","","隠れた敵を見つけて攻撃に移る声",0],
+   [9236,"敵が現れた！","","説明の声に近いかも",0],
+   [1450771,"行くぞ！","","ガタイの良い男性",0],
+   [1005451,"お前は誰だ","","怪人ボイス・不気味",0],
+ ]},
+ { id:"boss", name:"⑦ 中ボス(ButcherDemon)", aim:"低い咆哮。今は Kingmech と同じ BossRoar を使っている所の差し替え用。",
+   list:[
+   [844849,"「ヴオオオーー」獣、モンスターの叫び声","0:03","RED EMPEROR STUDIO。男性の声。巨人・大男・悪魔",1],
+   [1153609,"「ハッハー！」体の大きな男 登場ボイス1","","Hiraoka Kotaro。登場・挑発に",0],
+   [1097540,"ゴルルルゥ(獰猛な動物の唸り声)","0:01","極低音の唸り。攻撃の前に",0],
+   [141850,"怪物の鳴き声(咆哮)","","",0],
+ ]},
+];
+
+const $ = s => document.querySelector(s);
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d }catch{ return d } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch{} }
+const picks = load("enemyvoice_picks", {});
+
+function showPlayer(btn, no){
+  const f = document.createElement("iframe");
+  f.src = `https://audiostock.jp/embed?id=${no}`; f.scrolling = "no"; f.loading = "lazy";
+  btn.replaceWith(f);
+}
+function render(){
+  const nav = $("#nav"), list = $("#list");
+  for (const g of GROUPS){
+    const a = document.createElement("a"); a.href = "#" + g.id; a.textContent = g.name; nav.insertBefore(a, $("#all"));
+    const sec = document.createElement("section"); sec.id = g.id;
+    sec.innerHTML = `<h2>${g.name}</h2><div class="aim">${g.aim}</div><div class="grid"></div>`;
+    const grid = sec.querySelector(".grid");
+    g.list.forEach(([no, title, len, memo, star], i) => {
+      const key = g.id + ":" + no;
+      const c = document.createElement("div"); c.className = "card" + (picks[key] ? " pick" : "");
+      c.innerHTML = `<div class="head"><span class="rank">${i+1}</span>
+        <span class="title"><a href="https://audiostock.jp/audio/${no}" target="_blank">${title}</a></span>
+        ${star ? '<span class="star">おすすめ</span>' : ""}
+        <label class="pk"><input type="checkbox" ${picks[key] ? "checked" : ""}> これにする</label></div>
+        <div class="meta">No.${no}${len ? " ／ " + len : ""}</div>
+        ${memo ? `<div class="why">${memo}</div>` : ""}
+        <button class="load">▶ 試聴</button>`;
+      c.querySelector(".load").onclick = e => showPlayer(e.target, no);
+      c.querySelector("input").onchange = e => {
+        if (e.target.checked) picks[key] = title; else delete picks[key];
+        c.classList.toggle("pick", e.target.checked); save("enemyvoice_picks", picks); summary();
+      };
+      grid.append(c);
+    });
+    list.append(sec);
+  }
+  $("#all").onclick = () => {
+    document.querySelectorAll(".load").forEach(b => showPlayer(b, b.closest(".card").querySelector(".meta").textContent.match(/\d+/)[0]));
+  };
+  summary();
+}
+function summary(){
+  const out = GROUPS.map(g => {
+    const p = g.list.filter(([no]) => picks[g.id + ":" + no]).map(([no, t]) => `${t}(${no})`);
+    return p.length ? `${g.name}: ${p.join(" / ")}` : null;
+  }).filter(Boolean);
+  $("#summary").textContent = out.length ? "選んだもの … " + out.join("　") : "";
+}
+render();
+</script>
+</body>
+</html>

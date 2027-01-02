@@ -184,6 +184,7 @@ namespace ComboIndex
 	constexpr int SkillLightAttack3 = 24;
 	constexpr int ChargeAttack1 = 25;//チャージ攻撃(Y長押し)1段目
 	constexpr int ChargeAttack2 = 26;
+	constexpr int CounterDashAttack = 29;//ジャスト回避後の反撃
 
 };
 

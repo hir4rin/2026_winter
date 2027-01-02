@@ -36,6 +36,13 @@ void EffectManager::StopHitWinds()
 	m_hitWindHandles.clear();
 }
 
+void EffectManager::StopAll()
+{
+	GetEffekseer3DManager()->StopAllEffects();
+	m_ownSpeedEffects.clear();
+	m_hitWindHandles.clear();
+}
+
 void EffectManager::Update()
 {
 	const float timeScale = System::GetInstance().GetTimeScale();

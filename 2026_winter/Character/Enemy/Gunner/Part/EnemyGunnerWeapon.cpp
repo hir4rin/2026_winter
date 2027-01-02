@@ -3,6 +3,7 @@
 #include "Character/Enemy/Gunner/EnemyGunner.h"
 #include "Main/System.h"
 #include "Render/ModelShaderManager.h"
+#include <algorithm>
 
 namespace
 {
@@ -17,6 +18,9 @@ namespace
 	constexpr float kWeaponRotYDeg = -65.7f;//武器のY軸回転(度)
 	constexpr float kWeaponRotZDeg = 42.1f;//武器のZ軸回転(度)
 	constexpr float kWeaponScale = 1.0f;//武器モデルのスケール
+
+	const Vector3 kMuzzleOffset = Vector3(-0.1f, -0.3f, 54.4f);//銃口の位置//銃のモデルの原点(引き金)から//+Zが前
+	constexpr float kAimRateSpeed = 0.1f;//狙う向きに合わせる速さ//1Fで変わる割合
 
 	constexpr float kDegToRad = DX_PI_F / 180.0f;
 }
@@ -67,6 +71,21 @@ void EnemyGunnerWeapon::Update()
 	MATRIX scale = MGetScale(VGet(m_scale, m_scale, m_scale));
 	mat = MMult(MMult(scale, rotmat), mat);
 
+	//構えるアニメは銃口が少し上を向くので、狙う向きへ回す
+	const float rateSpeed = kAimRateSpeed * System::GetInstance().GetTimeScale();
+	if (m_isAiming) m_aimRate = (std::min)(m_aimRate + rateSpeed, 1.0f);
+	else m_aimRate = (std::max)(m_aimRate - rateSpeed, 0.0f);
+	if (m_aimRate > 0.0f)
+	{
+		const Vector3 pos(mat.m[3][0], mat.m[3][1], mat.m[3][2]);
+		const Vector3 front = Vector3(mat.m[2][0], mat.m[2][1], mat.m[2][2]).Normalize();
+		const Vector3 dir = Vector3::Lerp(front, m_aimDir, m_aimRate).Normalize();
+		//手元を中心に回す
+		mat = MMult(mat, MGetTranslate((pos * -1.0f).ToDxLibVector()));
+		mat = MMult(mat, MGetRotVec2(front.ToDxLibVector(), dir.ToDxLibVector()));
+		mat = MMult(mat, MGetTranslate(pos.ToDxLibVector()));
+	}
+
 	//モデルにマトリクスをセット
 	MV1SetMatrix(m_modelHandle, mat);
 }
@@ -75,6 +94,18 @@ void EnemyGunnerWeapon::Draw()
 {
 	if (m_modelHandle < 0)return;
 	ModelShaderManager::GetInstance().DrawModel(m_modelHandle);//血殺中は本体と同じく黒く描く
+}
+
+Vector3 EnemyGunnerWeapon::GetMuzzlePos() const
+{
+	if (m_modelHandle < 0)return Vector3();
+	return Vector3::FromDxLibVector(VTransform(kMuzzleOffset.ToDxLibVector(), MV1GetMatrix(m_modelHandle)));
+}
+
+void EnemyGunnerWeapon::SetAim(bool isAiming, const Vector3& dir)
+{
+	m_isAiming = isAiming;
+	if (isAiming) m_aimDir = dir;//やめたときは、戻る間も前の向きを使う
 }
 
 void EnemyGunnerWeapon::SetOpacity(float rate)

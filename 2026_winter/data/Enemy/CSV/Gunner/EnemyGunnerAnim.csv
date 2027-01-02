@@ -46,3 +46,5 @@ CautionRRMain,Strafe Right,1.0
 WalkMain,Rifle Walk,1.0
 Launch,Enemy_Launch,1.0
 AirFall,Jump_Combat_Loop_0,1.0
+Shoot,Gunplay (1),1.0
+Reload,Reloading,1.0

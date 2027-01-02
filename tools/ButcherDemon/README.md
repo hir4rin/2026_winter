@@ -19,3 +19,9 @@
 - 比べる位置は `アニメ名|コマ|頂点0の位置 真ん中の番号の頂点の位置`。ログの `worst` がずれ(0.29cm だった)
 - テクスチャは `T_StoneGolem_Weapon_Albedo_Skin1.tga`(4096)を1024の 24bit PNG にしたもの
 - `holdshot.exe 体.mv1 ハンマー.mv1 出力.png アニメ名 コマ×6`: 持たせて撮る(`preview_hammer.png`)。同時に2つ起動すると失敗する
+
+## 息をする待機(`Butcher_Idle`)
+
+- Unity の `Tools > Butcher Demon > 1.5. Make Idle`(`ButcherDemonTool.MakeIdle`)で `Assets/EnemyAnim/Butcher_Idle.anim` を作る。`Idle3` に、息(背骨→肩→腕へ遅れて伝わる)・体の重さの移動・首振りを足した160コマのループ。骨ごとの角度と遅れは `BreathBones`。作った .anim は Animation ウィンドウで直せるが、Make Idle をもう一度実行すると上書きされる
+- 入れ方: `2. Export FBX` → ビューアで mv1 → `tools/PlayerAnim/animmerge.exe 今のmv1 新しいmv1 出力 ログ` → `tools/EnemyAnim/animcmp.exe` でほかのアニメが変わっていないか見る(1/3 は最大 0.054cm)。テクスチャを貼り直さなくてよい。バッチは `ButcherDemonTool.MakeIdleAndExport`
+- `idlecheck.exe ログ モデル 出力.png`: `Idle3` と並べて、骨の動く幅・つなぎ目のずれを見る

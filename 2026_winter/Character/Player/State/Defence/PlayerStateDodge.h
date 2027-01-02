@@ -3,6 +3,7 @@
 
 class Input;
 class JustDodgeCol;
+class EnemyBase;
 
 
 class PlayerStateDodge : public PlayerState
@@ -31,6 +32,7 @@ private:
 
     std::shared_ptr<JustDodgeCol> m_justDodgeCol;//ジャスト回避判定//回避中だけ存在する
     float m_justDodgeTimer = 0.0f;//回避開始からの経過フレーム//ジャスト回避の受付時間の管理に使う
+    std::weak_ptr<EnemyBase> m_dodgedEnemy;//回避した攻撃の持ち主//反撃で飛んでいく相手
     bool m_isJustDodged = false;//ジャスト回避が成功したかどうか//1回の回避で1回だけ成功させる
 };
 

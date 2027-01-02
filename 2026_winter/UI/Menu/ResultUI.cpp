@@ -79,7 +79,7 @@ namespace
 	constexpr int kStampStart = 249, kStampLen = 12, kShakeLen = 17;
 	constexpr int kNewRecordStart = 273, kBlinkLen = 45, kBlinkPeriod = 15;
 	constexpr int kGuideStart = 288;
-	constexpr int kEndFrame = 300;
+	constexpr int kEndFrame = kNewRecordStart + kBlinkLen;//新記録の点滅が終わるまで
 	constexpr int kPopLen = 13;
 	constexpr int kRankSeS = 3;//この番号(S)以上でランクの音を重ねる
 

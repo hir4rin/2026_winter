@@ -57,6 +57,14 @@ private:
 	int m_photoHandle = -1;//次のステージの画面
 	int m_ensoHandle = -1;
 	int m_bandHandle = -1;
+	//ボタンの画像(X.png は周りの余白が大きいので大きめに描く)//値は LoadingUI.cpp
+	struct ButtonDef
+	{
+		const char* name;
+		const char* path;
+		float drawScale;//枠の高さに対する描く大きさ
+	};
+	static const ButtonDef kButtonDefs[];
 	struct Button
 	{
 		std::string name;//「{X}」

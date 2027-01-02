@@ -19,6 +19,7 @@ namespace
 	const char* const kRainPath = "data/UI/Menu/rain.png";
 	const char* const kVignettePath = "data/UI/Menu/vignette.png";
 	const char* const kButtonAPath = "data/UI/button/A.png";
+	const char* const kButtonBPath = "data/UI/button/B.png";
 
 	constexpr int kTitleFontSize = 22;
 	constexpr int kItemFontSize = 22;
@@ -115,6 +116,10 @@ namespace
 	constexpr int kSheenAlpha = 140;
 	//決定
 	constexpr int kDecideFlashFrame = 4;
+	//一覧の入れ替え(上の項目から順に入ってくる)
+	constexpr float kListInX = 120.0f;
+	constexpr int kListInFrame = 10;
+	constexpr int kListInStep = 3;
 	constexpr int kDecideOutStart = 5;
 	constexpr int kDecideOutFrame = 14;
 	constexpr float kDecideOutX = 260.0f;
@@ -134,6 +139,7 @@ MenuUI::~MenuUI()
 	DeleteGraph(m_rainHandle);
 	DeleteGraph(m_vignetteHandle);
 	DeleteGraph(m_buttonAHandle);
+	DeleteGraph(m_buttonBHandle);
 	DeleteFontToHandle(m_titleFont);
 	DeleteFontToHandle(m_itemFont);
 	DeleteFontToHandle(m_smallFont);
@@ -152,6 +158,7 @@ void MenuUI::Init()
 	m_rainHandle = LoadGraph(kRainPath);
 	m_vignetteHandle = LoadGraph(kVignettePath);
 	m_buttonAHandle = LoadGraph(kButtonAPath);
+	m_buttonBHandle = LoadGraph(kButtonBPath);
 
 	const float scale = Game::GetScale();
 	m_titleFont = UIFont::Create(static_cast<int>(kTitleFontSize * scale), kFontThick, DX_FONTTYPE_ANTIALIASING_4X4);
@@ -168,6 +175,29 @@ void MenuUI::Update()
 	m_selectFrame++;
 	if (m_decideFrame >= 0) m_decideFrame++;
 	m_detailFrame++;
+	m_listFrame++;
+}
+
+void MenuUI::ChangeList(const std::vector<std::string>& items, const std::vector<std::string>& labels, int cursor, bool isForward)
+{
+	m_items = items;
+	m_itemLabels = labels;
+	m_cursor = cursor;
+	m_prevCursor = -1;
+	m_selectFrame = 0;
+	m_listFrame = 0;
+	m_listInDir = -1.0f;
+	if (isForward)
+	{
+		m_listInDir = 1.0f;
+	}
+}
+
+float MenuUI::ItemInRate(int index) const
+{
+	const float t = std::clamp(static_cast<float>(m_listFrame - kListInStep * index) / kListInFrame, 0.0f, 1.0f);
+	const float inv = 1.0f - t;
+	return 1.0f - inv * inv * inv;
 }
 
 void MenuUI::SetDetailImageMode(bool isEnable)
@@ -327,24 +357,38 @@ void MenuUI::DrawListPanel()
 		dim = 1.0f - kDecideDimRate * (1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t));
 	}
 
+	const float alphaBackup = m_alpha;
 	for (int i = 0; i < static_cast<int>(m_items.size()); ++i)
 	{
 		if (i == m_cursor) continue;
 		const float y = kItemStartY + ItemPitch() * i;
+		const float inRate = ItemInRate(i);
+		const float inX = kListInX * m_listInDir * (1.0f - inRate);
+		m_alpha = alphaBackup * inRate;
+		SetDrawArea(ToScreenX(kListX1 + 4.0f), ToScreenY(kListY1), ToScreenX(kListX2 - 4.0f), ToScreenY(kListY2));
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(static_cast<int>(200 * dim)));
 		SetDrawBright(kRedR, kRedG, kRedB);
-		DrawExtendGraph(ToScreenX(kItemBracketX), ToScreenY(y), ToScreenX(kItemBracketX + 12.0f), ToScreenY(y + ItemHeight()), m_bracketHandle, TRUE);
+		DrawExtendGraph(ToScreenX(kItemBracketX + inX), ToScreenY(y), ToScreenX(kItemBracketX + inX + 12.0f), ToScreenY(y + ItemHeight()), m_bracketHandle, TRUE);
 		SetDrawBright(255, 255, 255);
 		SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(static_cast<int>(255 * dim)));
-		DrawItemText(i, kItemX + ItemTextOffsetX(i), y + 6.0f, red, GetColor(170, 40, 58));
+		DrawItemText(i, kItemX + ItemTextOffsetX(i) + inX, y + 6.0f, red, GetColor(170, 40, 58));
+		SetDrawAreaFull();
 	}
+	m_alpha = alphaBackup;
 
 	if (m_cursor < 0 || m_cursor >= static_cast<int>(m_items.size())) return;
 
 	//決定: 白く光ってから右へ抜ける
 	float flash = 0.0f;
-	float outX = 0.0f;
-	const float alphaBackup = m_alpha;
+	const float cursorInRate = ItemInRate(m_cursor);
+	float outX = kListInX * m_listInDir * (1.0f - cursorInRate);
+	m_alpha *= cursorInRate;
+	//パネルの外へ出た分は描かない
+	const bool isClip = m_decideFrame >= 0 || cursorInRate < 1.0f;
+	if (isClip)
+	{
+		SetDrawArea(ToScreenX(kListX1 + 4.0f), ToScreenY(kListY1), ToScreenX(kListX2 - 4.0f), ToScreenY(kListY2));
+	}
 	if (m_decideFrame >= 0)
 	{
 		flash = (m_decideFrame < kDecideFlashFrame)
@@ -352,10 +396,8 @@ void MenuUI::DrawListPanel()
 			: (std::max)(0.0f, 0.35f - static_cast<float>(m_decideFrame - kDecideFlashFrame) / 20.0f);
 		const float t = std::clamp(static_cast<float>(m_decideFrame - kDecideOutStart) / kDecideOutFrame, 0.0f, 1.0f);
 		const float out = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
-		outX = kDecideOutX * out;
+		outX += kDecideOutX * out;
 		m_alpha *= 1.0f - out;
-		//パネルの外へ出た分は描かない
-		SetDrawArea(ToScreenX(kListX1 + 4.0f), ToScreenY(kListY1), ToScreenX(kListX2 - 4.0f), ToScreenY(kListY2));
 	}
 
 	const float barY = SelectBarY();
@@ -368,9 +410,9 @@ void MenuUI::DrawListPanel()
 	SetDrawBlendMode(DX_BLENDMODE_ALPHA, Alpha(255));
 	DrawItemText(m_cursor, kItemX + ItemTextOffsetX(m_cursor) + outX, barY + 6.0f, GetColor(255, 236, 238), GetColor(255, 180, 190));
 
-	if (m_decideFrame >= 0)
+	m_alpha = alphaBackup;
+	if (isClip)
 	{
-		m_alpha = alphaBackup;
 		SetDrawAreaFull();
 	}
 }
@@ -711,14 +753,30 @@ void MenuUI::DrawGuide()
 	SetDrawBright(255, 255, 255);
 
 	const unsigned int red = GetColor(kRedR, kRedG, kRedB);
-	const float cx = Game::kScreenWidth * 0.5f;
+	float cx = Game::kScreenWidth * 0.5f;
+	//「戻る」の分だけ左へ寄せて全体を真ん中に
+	if (m_isShowBackGuide)
+	{
+		cx -= 54.0f;
+	}
 	const float iconX = cx - 110.0f;
 	const float iconY = kGuideY - kGuideIconSize * 0.5f;
 	//背景を消すので先に暗い板
-	DrawBox(ToScreenX(iconX - 12.0f), ToScreenY(iconY - 2.0f), ToScreenX(cx + 120.0f), ToScreenY(iconY + kGuideIconSize + 2.0f), GetColor(kBgR, kBgG, kBgB), TRUE);
+	float boardRight = cx + 120.0f;
+	if (m_isShowBackGuide)
+	{
+		boardRight = cx + 228.0f;
+	}
+	DrawBox(ToScreenX(iconX - 12.0f), ToScreenY(iconY - 2.0f), ToScreenX(boardRight), ToScreenY(iconY + kGuideIconSize + 2.0f), GetColor(kBgR, kBgG, kBgB), TRUE);
 	DrawExtendGraph(ToScreenX(iconX), ToScreenY(iconY), ToScreenX(iconX + kGuideIconSize), ToScreenY(iconY + kGuideIconSize), m_buttonAHandle, TRUE);
 	DrawStringToHandle(ToScreenX(iconX + kGuideIconSize + 6.0f), ToScreenY(iconY + 2.0f), "決定", red, m_smallFont);
 	DrawStringToHandle(ToScreenX(cx + 10.0f), ToScreenY(iconY + 2.0f), "↑↓ 選択", red, m_smallFont);
+	if (m_isShowBackGuide)
+	{
+		const float backX = cx + 138.0f;
+		DrawExtendGraph(ToScreenX(backX), ToScreenY(iconY), ToScreenX(backX + kGuideIconSize), ToScreenY(iconY + kGuideIconSize), m_buttonBHandle, TRUE);
+		DrawStringToHandle(ToScreenX(backX + kGuideIconSize + 6.0f), ToScreenY(iconY + 2.0f), "戻る", red, m_smallFont);
+	}
 }
 
 void MenuUI::DrawFrame(float x1, float y1, float x2, float y2, int r, int g, int b)

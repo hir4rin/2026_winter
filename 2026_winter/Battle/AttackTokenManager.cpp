@@ -7,15 +7,18 @@
 namespace
 {
     constexpr float kGlobalAttackInterval = 15.0f;//攻撃権を渡す間隔(同時に斬りかからないように)
+    //同時に使える重さの合計
+    constexpr int kMaxMeleeCost = 2;
+    constexpr int kMaxShootCost = 1;//撃つのは1体だけ
 }
 
-bool AttackTokenManager::Request(EnemyBase& enemy, int cost)
+bool AttackTokenManager::Request(EnemyBase& enemy, int cost, AttackTokenType type)
 {
 	//すでに持っている
 	if (HasToken(enemy))return true;
-	if (!CanRequest(cost))return false;
+	if (!CanRequest(cost, type))return false;
 
-	m_holders.push_back({ enemy.GetWeakPtr(), cost });
+	m_holders.push_back({ enemy.GetWeakPtr(), cost, type });
 	m_globalInterval = kGlobalAttackInterval;
 	return true;
 }
@@ -43,12 +46,12 @@ bool AttackTokenManager::HasToken(const EnemyBase& enemy) const
 		});
 }
 
-bool AttackTokenManager::CanRequest(int cost) const
+bool AttackTokenManager::CanRequest(int cost, AttackTokenType type) const
 {
 	//攻撃間隔中
 	if (m_globalInterval > 0.0f)return false;
 	//重さの上限を超える
-	if (GetUsedCost() + cost > m_maxCost)return false;
+	if (GetUsedCost(type) + cost > GetMaxCost(type))return false;
 	return true;
 }
 
@@ -74,11 +77,18 @@ void AttackTokenManager::Update()
 		});
 }
 
-int AttackTokenManager::GetUsedCost() const
+int AttackTokenManager::GetMaxCost(AttackTokenType type) const
+{
+	if (type == AttackTokenType::Shoot)return kMaxShootCost;
+	return kMaxMeleeCost;
+}
+
+int AttackTokenManager::GetUsedCost(AttackTokenType type) const
 {
 	int used = 0;
 	for (const auto& holder : m_holders)
 	{
+		if (holder.type != type)continue;
 		used += holder.cost;
 	}
 	return used;

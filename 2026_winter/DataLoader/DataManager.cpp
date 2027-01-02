@@ -835,6 +835,8 @@ bool DataManager::StringToPhaseEvent(const std::string& str, PhaseEvent& outEven
     if (str == "GameClear") { outEvent = PhaseEvent::GameClear; return true; }
     if (str == "Tutorial") { outEvent = PhaseEvent::Tutorial; return true; }
     if (str == "Ending") { outEvent = PhaseEvent::Ending; return true; }
+    if (str == "GateOpen") { outEvent = PhaseEvent::GateOpen; return true; }
+    if (str == "MidBossAppear") { outEvent = PhaseEvent::MidBossAppear; return true; }
     return false;
 }
 
